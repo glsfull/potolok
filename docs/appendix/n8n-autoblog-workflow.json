@@ -1,5 +1,5 @@
 {
-  "name": "Мастер потолочник — автоблог (таблица тем → DeepSeek → черновик на сайте)",
+  "name": "Натяжные потолки — автоблог (таблица тем → DeepSeek → черновик на сайте)",
   "nodes": [
     {
       "parameters": {
@@ -7,13 +7,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 6 * * 1,3,5"
+              "expression": "0 6 * * 1-5"
             }
           ]
         }
       },
-      "id": "9f940c0d-f22b-5ea3-871d-d1915717861d",
-      "name": "Расписание: пн, ср, пт 06:00",
+      "id": "645ec1ea-fd7e-5c9a-a92a-9ccb69671f8a",
+      "name": "Расписание: пн–пт 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -28,13 +28,13 @@
             {
               "id": "aa3b4fb1-d751-5874-aa84-8d3a93510ab9",
               "name": "SITE_URL",
-              "value": "https://master-potolochnik.ru",
+              "value": "https://natyazhnyye-potolki.ru",
               "type": "string"
             },
             {
               "id": "ba8a03a8-9124-5dc9-904a-022c35c9dd62",
               "name": "API_BASE",
-              "value": "/index.php?route=api/mp/autoblog",
+              "value": "/index.php?route=api/np/autoblog",
               "type": "string"
             },
             {
@@ -102,6 +102,12 @@
               "name": "LOOKAHEAD_WEEKS",
               "value": 2,
               "type": "number"
+            },
+            {
+              "id": "c32ab32c-964a-50f3-9afa-85749d8e780b",
+              "name": "MAX_IN_REVIEW",
+              "value": 8,
+              "type": "number"
             }
           ]
         },
@@ -149,7 +155,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Берём одну тему со статусом ready и самой ранней неделей публикации,\n// но не дальше LOOKAHEAD_WEEKS недель вперёд: ритм публикаций задаёт таблица, а не cron.\nconst cfg = $('Настройки').first().json;\nfunction isoWeek(d) {\n  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));\n  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); // четверг этой недели\n  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));\n  const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);\n  return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\nconst horizon = isoWeek(new Date(Date.now() + Number(cfg.LOOKAHEAD_WEEKS || 0) * 7 * 86400000));\nconst all = $input.all().map((i) => i.json).filter((r) => r && r.id);\n// Шаг 1 из 2.5.3: тема не должна дублировать уже взятую в работу или опубликованную статью.\nconst norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();\nconst taken = new Set(all.filter((r) => ['generating', 'review', 'published'].includes(r.status)).map((r) => norm(r.main_keyword)));\nconst rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))\n  && /^\\d{4}-W\\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);\nif (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается\n\n// Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nconst used = (store.tokens && store.tokens[month]) || 0;\nif (used >= cfg.MONTHLY_TOKEN_BUDGET) {\n  throw new Error(`Бюджет токенов на ${month} исчерпан: ${used} из ${cfg.MONTHLY_TOKEN_BUDGET}`);\n}\n\nrows.sort((a, b) => String(a.publish_week).localeCompare(String(b.publish_week)) || String(a.id).localeCompare(String(b.id)));\nconst topic = rows[0];\n// Порядковый номер темы внутри своей недели: 0 → пн, 1 → ср, 2 → пт, 3 → вт, 4 → чт.\nconst publish_slot = all.filter((r) => r.publish_week === topic.publish_week && String(r.id) < String(topic.id)).length;\nreturn [{ json: { topic: { ...topic, publish_slot }, job_id: `${topic.id}-${cfg.PROMPT_VERSION}` } }];\n"
+        "jsCode": "// Берём одну тему со статусом ready и самой ранней неделей публикации,\n// но не дальше LOOKAHEAD_WEEKS недель вперёд: ритм публикаций задаёт таблица, а не cron.\nconst cfg = $('Настройки').first().json;\nfunction isoWeek(d) {\n  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));\n  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); // четверг этой недели\n  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));\n  const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);\n  return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\nconst horizon = isoWeek(new Date(Date.now() + Number(cfg.LOOKAHEAD_WEEKS || 0) * 7 * 86400000));\nconst all = $input.all().map((i) => i.json).filter((r) => r && r.id);\n// Шаг 1 из 2.5.3: тема не должна дублировать уже взятую в работу или опубликованную статью.\nconst norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();\nconst taken = new Set(all.filter((r) => ['generating', 'review', 'published'].includes(r.status)).map((r) => norm(r.main_keyword)));\nconst rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))\n  && /^\\d{4}-W\\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);\nif (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается\n// Риск 23 в 2.10: модерация не успевает — новые черновики не генерируем, пока очередь review не разберут.\nconst inReview = all.filter((r) => r.status === 'review').length;\nif (inReview >= Number(cfg.MAX_IN_REVIEW || Infinity)) return [];\n\n// Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nconst used = (store.tokens && store.tokens[month]) || 0;\nif (used >= cfg.MONTHLY_TOKEN_BUDGET) {\n  throw new Error(`Бюджет токенов на ${month} исчерпан: ${used} из ${cfg.MONTHLY_TOKEN_BUDGET}`);\n}\n\nrows.sort((a, b) => String(a.publish_week).localeCompare(String(b.publish_week)) || String(a.id).localeCompare(String(b.id)));\nconst topic = rows[0];\n// Порядковый номер темы внутри своей недели: 0 → пн, 1 → ср, 2 → пт, 3 → вт, 4 → чт.\nconst publish_slot = all.filter((r) => r.publish_week === topic.publish_week && String(r.id) < String(topic.id)).length;\nreturn [{ json: { topic: { ...topic, publish_slot }, job_id: `${topic.id}-${cfg.PROMPT_VERSION}` } }];\n"
       },
       "id": "f5858989-662b-5edb-91dc-6b0842b7ef6e",
       "name": "Выбрать тему и проверить бюджет",
@@ -241,7 +247,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -269,7 +275,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -278,7 +284,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Настройки').first().json;\nconst { topic, job_id } = $('Выбрать тему и проверить бюджет').first().json;\n// Ответы сайта: { links: [{url, anchor}] } и { placeholders: [{key, title}] }\nconst links = ($('Сайт: GET /links').first().json.links || []).map((l) => l.url);\nconst placeholders = ($json.placeholders || []).map((p) => `{{price:${p.key}}}`);\nconst allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')]\n  .map((s) => s.trim()).filter(Boolean)\n  .concat(links.slice(0, 40));\nconst allowedLinks = [...new Set(allowed)];\n\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Составь план статьи для блога компании. Верни строго JSON:',\n  '{\"h1\": \"...\", \"sections\": [{\"h2\": \"...\", \"h3\": [\"...\"], \"theses\": [\"...\"]}], \"faq_questions\": [\"...\"]}.',\n  'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',\n].join('\\n');\nconst user = [\n  `Тема: ${topic.title}`,\n  `Основной ключ: ${topic.main_keyword}`,\n  `Дополнительные ключи: ${topic.secondary_keywords || '—'}`,\n  `Интент: ${topic.intent}`,\n  `Целевой объём: ${topic.target_chars} знаков без пробелов`,\n  `Заметки редактора: ${topic.notes || '—'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    ctx: { topic, job_id, allowedLinks, placeholders, attempt: 1, remarks: [] },\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst { topic, job_id } = $('Выбрать тему и проверить бюджет').first().json;\n// Ответы сайта: { links: [{url, anchor}] } и { placeholders: [{key, title}] }\nconst links = ($('Сайт: GET /links').first().json.links || []).map((l) => l.url);\nconst placeholders = ($json.placeholders || []).map((p) => `{{price:${p.key}}}`);\nconst allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')]\n  .map((s) => s.trim()).filter(Boolean)\n  .concat(links.slice(0, 40));\nconst allowedLinks = [...new Set(allowed)];\n\nconst system = [\n  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',\n  'Составь план статьи для блога компании. Верни строго JSON:',\n  '{\"h1\": \"...\", \"sections\": [{\"h2\": \"...\", \"h3\": [\"...\"], \"theses\": [\"...\"]}], \"faq_questions\": [\"...\"]}.',\n  'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',\n].join('\\n');\nconst user = [\n  `Тема: ${topic.title}`,\n  `Основной ключ: ${topic.main_keyword}`,\n  `Дополнительные ключи: ${topic.secondary_keywords || '—'}`,\n  `Интент: ${topic.intent}`,\n  `Целевой объём: ${topic.target_chars} знаков без пробелов`,\n  `Заметки редактора: ${topic.notes || '—'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    ctx: { topic, job_id, allowedLinks, placeholders, attempt: 1, remarks: [] },\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
       },
       "id": "12f1d0b2-9993-578c-963d-02f4a4d2ecec",
       "name": "Промпт: план статьи",
@@ -322,7 +328,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Настройки').first().json;\n// Первый проход — сюда пришёл ответ DeepSeek с планом; повтор — контекст с замечаниями QC.\nlet ctx;\nif ($json.choices) {\n  ctx = { ...$('Промпт: план статьи').first().json.ctx };\n  ctx.plan = JSON.parse($json.choices[0].message.content);\n  ctx.tokens = ($json.usage && $json.usage.total_tokens) || 0;\n} else {\n  ctx = $json.ctx;\n}\nconst t = ctx.topic;\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',\n  'Требования:',\n  '- Ответ на главный вопрос — в первых двух предложениях.',\n  '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',\n  `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,\n  `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,\n  `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,\n  '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',\n  '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',\n  '- Верни строго JSON по схеме: {\"h1\",\"meta_title\",\"meta_description\",\"lead\",\"html\",\"faq\":[{\"q\",\"a\"}],\"tags\":[],\"image_hints\":[]}.',\n  '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',\n].join('\\n');\nconst user = [\n  `Тема: ${t.title}`,\n  `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,\n  `План: ${JSON.stringify(ctx.plan)}`,\n  ctx.remarks.length ? `Исправь замечания предыдущей попытки:\\n- ${ctx.remarks.join('\\n- ')}` : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{\n  json: {\n    ctx,\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      max_tokens: 8000,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+        "jsCode": "const cfg = $('Настройки').first().json;\n// Первый проход — сюда пришёл ответ DeepSeek с планом; повтор — контекст с замечаниями QC.\nlet ctx;\nif ($json.choices) {\n  ctx = { ...$('Промпт: план статьи').first().json.ctx };\n  ctx.plan = JSON.parse($json.choices[0].message.content);\n  ctx.tokens = ($json.usage && $json.usage.total_tokens) || 0;\n} else {\n  ctx = $json.ctx;\n}\nconst t = ctx.topic;\nconst system = [\n  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',\n  'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',\n  'Требования:',\n  '- Ответ на главный вопрос — в первых двух предложениях.',\n  '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',\n  `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,\n  `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,\n  `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,\n  '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',\n  '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',\n  '- Верни строго JSON по схеме: {\"h1\",\"meta_title\",\"meta_description\",\"lead\",\"html\",\"faq\":[{\"q\",\"a\"}],\"tags\":[],\"image_hints\":[]}.',\n  '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',\n].join('\\n');\nconst user = [\n  `Тема: ${t.title}`,\n  `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,\n  `План: ${JSON.stringify(ctx.plan)}`,\n  ctx.remarks.length ? `Исправь замечания предыдущей попытки:\\n- ${ctx.remarks.join('\\n- ')}` : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{\n  json: {\n    ctx,\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      max_tokens: 8000,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
       },
       "id": "053b7c3d-f7a4-54dc-8c36-76c70577e8e8",
       "name": "Промпт: текст статьи",
@@ -584,7 +590,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -884,13 +890,13 @@
             {
               "id": "226a9cc9-c79e-585a-8544-a0dc7b9c2986",
               "name": "SITE_URL",
-              "value": "https://master-potolochnik.ru",
+              "value": "https://natyazhnyye-potolki.ru",
               "type": "string"
             },
             {
               "id": "4b3f8238-55ef-5cd1-ab14-7a3701f8f51e",
               "name": "API_BASE",
-              "value": "/index.php?route=api/mp/autoblog",
+              "value": "/index.php?route=api/np/autoblog",
               "type": "string"
             },
             {
@@ -983,7 +989,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -1095,7 +1101,7 @@
     }
   ],
   "connections": {
-    "Расписание: пн, ср, пт 06:00": {
+    "Расписание: пн–пт 06:00": {
       "main": [
         [
           {

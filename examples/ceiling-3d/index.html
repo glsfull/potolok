@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Как устроен натяжной потолок: 3D-разрез — прототип np_ceiling3d</title>
+  <meta name="description" content="Прототип 3D-сцены «Потолок в разрезе» (ТЗ 2.6.11): полотно MSD, пластиковый багет, парящий профиль, ниша под шторы, светильники по клику.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <p class="hero__kicker">Натяжные потолки · Москва</p>
+    <h1>Как устроен натяжной потолок</h1>
+    <p class="hero__lead">Прокрутите вниз: покажем потолок в разрезе — от плёнки MSD до ниши под шторы. Нажмите на любой светильник или узел, чтобы узнать, что это и сколько стоит.</p>
+    <p class="hero__hint" aria-hidden="true">↓ Прокрутите</p>
+  </header>
+
+  <!-- Секция np_ceiling3d. Тексты шагов — обычный HTML (индексируются), сцена — «остров» поверх. -->
+  <section class="c3d" id="ceiling3d" aria-label="Потолок в разрезе">
+    <div class="c3d__stage">
+      <div class="c3d__viewport" aria-hidden="false">
+        <div class="c3d__world" id="world"></div>
+      </div>
+      <div class="c3d__textures" id="textures" role="group" aria-label="Фактура полотна">
+        <button type="button" data-texture="matte" aria-pressed="true">Мат</button>
+        <button type="button" data-texture="satin" aria-pressed="false">Сатин</button>
+        <button type="button" data-texture="glossy" aria-pressed="false">Глянец</button>
+        <span class="c3d__texture-price" id="texturePrice"></span>
+      </div>
+      <ol class="c3d__dots" id="dots" aria-label="Шаги"></ol>
+    </div>
+    <div class="c3d__steps" id="steps"></div>
+  </section>
+
+  <div class="c3d__card" id="card" role="dialog" aria-modal="false" aria-labelledby="cardTitle" hidden>
+    <button type="button" class="c3d__card-close" id="cardClose" aria-label="Закрыть">×</button>
+    <p class="c3d__card-kind" id="cardKind"></p>
+    <h2 id="cardTitle"></h2>
+    <p id="cardText"></p>
+    <p class="c3d__card-price" id="cardPrice"></p>
+    <p class="c3d__card-links">
+      <a id="cardMore" href="#">Подробнее</a>
+      <a id="cardCalc" class="btn" href="#">Рассчитать с этим узлом</a>
+    </p>
+  </div>
+
+  <footer class="after">
+    <p>Прототип сценария модуля <code>np_ceiling3d</code> (ТЗ, раздел 2.6.11). Отрисовка — CSS 3D без зависимостей; в продакшене — Three.js с той же конфигурацией <code>scene-config.json</code>.
+      Режимы: <a href="?mode=2d">2D-вариант</a> · <a href="?">3D</a>. Цели Метрики пишутся в <code>window.__ceiling3dEvents</code>.</p>
+  </footer>
+
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

@@ -42,7 +42,7 @@ def sheet_ref(cfg=CFG):
 
 
 SHEET, TAB = sheet_ref()
-SITE_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_SITE_TOKEN_CREDENTIAL', 'name': 'Сайт: Bearer-токен mp_autoblog_api'}}
+SITE_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_SITE_TOKEN_CREDENTIAL', 'name': 'Сайт: Bearer-токен np_autoblog_api'}}
 LLM_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_DEEPSEEK_CREDENTIAL', 'name': 'DeepSeek API (Authorization: Bearer …)'}}
 TEXTRU_AUTH = {'httpCustomAuth': {'id': 'REPLACE_TEXTRU_CREDENTIAL', 'name': 'Text.ru API (userkey в теле)'}}
 TG_AUTH = {'telegramApi': {'id': 'REPLACE_TELEGRAM_CREDENTIAL', 'name': 'Telegram-бот уведомлений'}}
@@ -84,12 +84,12 @@ def code(name, js, pos):
 
 
 # ---------- 1. Запуск и настройки ----------
-node('Расписание: пн, ср, пт 06:00', 'n8n-nodes-base.scheduleTrigger', 1.2,
-     {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 6 * * 1,3,5'}]}}, [0, 300])
+node('Расписание: пн–пт 06:00', 'n8n-nodes-base.scheduleTrigger', 1.2,
+     {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 6 * * 1-5'}]}}, [0, 300])
 node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignments': [
     {'id': nid('cfg:' + k), 'name': k, 'value': v, 'type': t} for k, v, t in [
-        ('SITE_URL', 'https://master-potolochnik.ru', 'string'),
-        ('API_BASE', '/index.php?route=api/mp/autoblog', 'string'),
+        ('SITE_URL', 'https://natyazhnyye-potolki.ru', 'string'),
+        ('API_BASE', '/index.php?route=api/np/autoblog', 'string'),
         ('TOPICS_SHEET_ID', 'REPLACE_WITH_GOOGLE_SHEET_ID', 'string'),
         ('TOPICS_SHEET_TAB', 'topics', 'string'),
         ('LLM_BASE_URL', 'https://api.deepseek.com', 'string'),
@@ -101,6 +101,7 @@ node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignme
         ('EDITOR_CHAT_ID', 'REPLACE_WITH_TELEGRAM_CHAT_ID', 'string'),
         ('PUBLISH_HOUR_MSK', 9, 'number'),
         ('LOOKAHEAD_WEEKS', 2, 'number'),
+        ('MAX_IN_REVIEW', 8, 'number'),
     ]]}, 'options': {}}, [220, 300])
 node('Таблица тем: прочитать', 'n8n-nodes-base.googleSheets', 4.5, {
     'operation': 'read', 'documentId': SHEET, 'sheetName': TAB, 'options': {}},
@@ -125,6 +126,9 @@ const taken = new Set(all.filter((r) => ['generating', 'review', 'published'].in
 const rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))
   && /^\d{4}-W\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);
 if (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается
+// Риск 23 в 2.10: модерация не успевает — новые черновики не генерируем, пока очередь review не разберут.
+const inReview = all.filter((r) => r.status === 'review').length;
+if (inReview >= Number(cfg.MAX_IN_REVIEW || Infinity)) return [];
 
 // Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.
 const store = $getWorkflowStaticData('global');
@@ -158,7 +162,7 @@ const allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')
 const allowedLinks = [...new Set(allowed)];
 
 const system = [
-  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',
+  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',
   'Составь план статьи для блога компании. Верни строго JSON:',
   '{"h1": "...", "sections": [{"h2": "...", "h3": ["..."], "theses": ["..."]}], "faq_questions": ["..."]}.',
   'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',
@@ -200,7 +204,7 @@ if ($json.choices) {
 }
 const t = ctx.topic;
 const system = [
-  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',
+  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',
   'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',
   'Требования:',
   '- Ответ на главный вопрос — в первых двух предложениях.',
@@ -440,8 +444,8 @@ node('Ежедневно 07:00: синхронизация статусов', 'n
      {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 7 * * *'}]}}, [0, 900])
 node('Настройки синхронизации', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignments': [
     {'id': nid('sync:' + k), 'name': k, 'value': v, 'type': 'string'} for k, v in [
-        ('SITE_URL', 'https://master-potolochnik.ru'),
-        ('API_BASE', '/index.php?route=api/mp/autoblog'),
+        ('SITE_URL', 'https://natyazhnyye-potolki.ru'),
+        ('API_BASE', '/index.php?route=api/np/autoblog'),
         ('TOPICS_SHEET_ID', 'REPLACE_WITH_GOOGLE_SHEET_ID'),
         ('TOPICS_SHEET_TAB', 'topics'),
     ]]}, 'options': {}}, [220, 900])
@@ -479,7 +483,7 @@ sheet_update('Таблица тем: итоговый статус', [1320, 900]
     'last_error': '={{ $json.last_error }}'}, cfg=SYNC_CFG)
 
 # ---------- связи ----------
-chain = ['Расписание: пн, ср, пт 06:00', 'Настройки', 'Таблица тем: прочитать', 'Выбрать тему и проверить бюджет',
+chain = ['Расписание: пн–пт 06:00', 'Настройки', 'Таблица тем: прочитать', 'Выбрать тему и проверить бюджет',
          'Таблица тем: status = generating', 'Сайт: GET /links', 'Сайт: GET /prices', 'Промпт: план статьи',
          'DeepSeek: план', 'Промпт: текст статьи', 'DeepSeek: текст', 'QC-1: автопроверки', 'QC-1 пройден?']
 for a, b in zip(chain, chain[1:]):
@@ -505,7 +509,7 @@ for a, b in zip(sync, sync[1:]):
     link(a, b)
 
 workflow = {
-    'name': 'Мастер потолочник — автоблог (таблица тем → DeepSeek → черновик на сайте)',
+    'name': 'Натяжные потолки — автоблог (таблица тем → DeepSeek → черновик на сайте)',
     'nodes': nodes,
     'connections': connections,
     'pinData': {},

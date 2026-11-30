@@ -1,51 +1,106 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculate, estimatePerimeter, toLeadPayload, DEFAULT_PRICING } from './calculator.mjs';
+import {
+  calculate, estimatePerimeter, toLeadPayload, tierIndex, canvasPricePerM2, installment, DEFAULT_PRICING, AREA_TIERS,
+} from './calculator.mjs';
 
-test('базовый матовый потолок 18 м², 4 угла: только полотно', () => {
-  const r = calculate({ area: 18, canvas: 'matte' });
-  assert.equal(r.subtotal, 18 * 390);
-  assert.equal(r.total, 7020);
-  assert.equal(r.minOrderApplied, false);
-  assert.equal(r.lines.length, 1);
+test('ступени площади как на master-bobr.ru: от 100 / 40 / 25 / 15 / 5 м²', () => {
+  assert.deepEqual(AREA_TIERS, [100, 40, 25, 15, 5]);
+  assert.equal(tierIndex(150), 0);
+  assert.equal(tierIndex(100), 0);
+  assert.equal(tierIndex(99.5), 1);
+  assert.equal(tierIndex(40), 1);
+  assert.equal(tierIndex(25), 2);
+  assert.equal(tierIndex(20), 3);
+  assert.equal(tierIndex(5), 4);
+  assert.equal(tierIndex(3), 4); // меньше 5 м² — по самой дорогой ступени
+  assert.equal(canvasPricePerM2('matte', 120), 337); // «от 337 ₽/м²» на сайте
+  assert.equal(canvasPricePerM2('glossy', 20), 516);
+  assert.equal(canvasPricePerM2('clipso', 10), 1465);
 });
 
-test('доплата за углы сверх 4 и позиции освещения', () => {
-  const r = calculate({ area: 20, canvas: 'glossy', corners: 6, items: { spotLight: 6, chandelier: 1, pipe: 2 } });
-  // 20*420 + 2*150 + 6*350 + 600 + 2*300
-  assert.equal(r.total, 8400 + 300 + 2100 + 600 + 600);
+test('пример из 2.6.3: кухня 20 м², глянец, P = 18 м, 6 углов, 6 светильников, люстра, 2 трубы', () => {
+  const r = calculate({
+    area: 20, canvas: 'glossy', perimeter: 18, corners: 6, items: { spotLight: 6, chandelier: 1, pipe: 2 },
+  });
+  // 20×516 + 20×150 + 18×244 + 18×60 + 2×150 + 6×520 + 592 + 2×353
+  assert.equal(r.total, 10320 + 3000 + 4392 + 1080 + 300 + 3120 + 592 + 706);
+  assert.equal(r.total, 23510);
+  assert.equal(r.tier, 15);
+  assert.deepEqual(r.lines.map((l) => l.code), ['canvas', 'install', 'profile', 'insert', 'corners', 'spotLight', 'chandelier', 'pipe']);
 });
 
-test('периметр оценивается как 4√S, если не задан', () => {
-  assert.equal(estimatePerimeter(16), 16);
-  const r = calculate({ area: 16, canvas: 'matte', profile: 'shadow' });
+test('ПВХ без доп. позиций: полотно + натяжка + профиль + вставка по оценённому периметру', () => {
+  const r = calculate({ area: 20, canvas: 'glossy' });
   assert.equal(r.perimeterEstimated, true);
-  assert.equal(r.perimeter, 16);
-  assert.equal(r.total, 16 * 390 + 16 * 900);
+  assert.equal(r.perimeter, 17.89);
+  assert.equal(r.total, Math.round(20 * 516) + 20 * 150 + Math.round(17.89 * 244) + Math.round(17.89 * 60));
+  assert.equal(r.total, 18758);
 });
 
-test('явный периметр имеет приоритет над оценкой', () => {
-  const r = calculate({ area: 16, canvas: 'matte', profile: 'floating', perimeter: 20 });
-  assert.equal(r.perimeterEstimated, false);
-  assert.equal(r.total, 16 * 390 + 20 * 1600);
+test('тканевое полотно: монтаж 871 ₽/м² вместо натяжки ПВХ', () => {
+  const r = calculate({ area: 25, canvas: 'descor', perimeter: 20 });
+  assert.equal(r.lines.find((l) => l.code === 'install').unitPrice, 871);
+  assert.equal(r.total, 25 * 587 + 25 * 871 + 20 * 244 + 20 * 60);
 });
 
-test('коэффициенты высоты и многоуровневости перемножаются', () => {
-  const r = calculate({ area: 30, canvas: 'matte', heightOver3m: true, multiLevel: true });
-  assert.equal(r.subtotal, Math.round(30 * 390 * 1.15 * 1.35));
+test('периметр оценивается как 4√S, если не задан; явный периметр имеет приоритет', () => {
+  assert.equal(estimatePerimeter(16), 16);
+  const est = calculate({ area: 16, canvas: 'matte' });
+  assert.equal(est.perimeter, 16);
+  const explicit = calculate({ area: 16, canvas: 'matte', perimeter: 20 });
+  assert.equal(explicit.perimeterEstimated, false);
+  assert.equal(explicit.perimeter, 20);
 });
 
-test('скидка по акции применяется к сумме после коэффициентов', () => {
-  const r = calculate({ area: 40, canvas: 'satin', promoPercent: 10 });
-  assert.equal(r.subtotal, 16800);
-  assert.equal(r.discount, 1680);
-  assert.equal(r.total, 15120);
+test('специальный профиль заменяет стандартный и вставку', () => {
+  const r = calculate({ area: 16, canvas: 'matte', profile: 'floating', perimeter: 16 });
+  assert.equal(r.lines.some((l) => l.code === 'insert'), false);
+  assert.equal(r.total, 16 * 438 + 16 * 150 + 16 * 1600);
+});
+
+test('цветная вставка и надбавка за монтаж в кафель', () => {
+  const r = calculate({ area: 16, canvas: 'matte', perimeter: 16, insert: 'color', wall: 'tile' });
+  assert.equal(r.total, 16 * 438 + 16 * 150 + 16 * 244 + 16 * 160 + 16 * 313);
+});
+
+test('второй уровень, ниша под шторы и подсветка считаются по погонным метрам', () => {
+  const base = calculate({ area: 30, canvas: 'satin', perimeter: 22 }).total;
+  const r = calculate({ area: 30, canvas: 'satin', perimeter: 22, items: { secondLevelLitM: 6, curtainNicheM: 4, ledStripM: 6 } });
+  assert.equal(r.total - base, 6 * 2900 + 4 * 276 + 6 * 400);
+});
+
+test('коэффициент высоты применяется к сумме работ', () => {
+  const plain = calculate({ area: 30, canvas: 'matte', perimeter: 22 });
+  const high = calculate({ area: 30, canvas: 'matte', perimeter: 22, heightOver3m: true });
+  assert.equal(high.subtotal, Math.round(plain.subtotal * 1.15));
+});
+
+test('скидки по акциям суммируются (−3% + −3%) и применяются к сумме после коэффициентов', () => {
+  const r = calculate({ area: 40, canvas: 'satin', perimeter: 26, promoPercent: [3, 3] });
+  const subtotal = 40 * 390 + 40 * 150 + 26 * 244 + 26 * 60;
+  assert.equal(r.subtotal, subtotal);
+  assert.equal(r.discount, Math.round(subtotal * 0.06));
+  assert.equal(r.total, subtotal - r.discount);
+  assert.equal(calculate({ area: 40, canvas: 'satin', perimeter: 26, promoPercent: 6 }).total, r.total);
+});
+
+test('рассрочка 0% на 4–8 месяцев', () => {
+  assert.equal(installment(23510, 4), 5878);
+  assert.equal(installment(23510, 8), 2939);
+  assert.throws(() => installment(23510, 0), RangeError);
 });
 
 test('минимальная сумма заказа', () => {
-  const r = calculate({ area: 5, canvas: 'matte' });
+  const r = calculate({ area: 2, canvas: 'matte', perimeter: 6 });
   assert.equal(r.minOrderApplied, true);
   assert.equal(r.total, DEFAULT_PRICING.minOrder);
+});
+
+test('цены собственных позиций помечены own, а позиции образца — нет', () => {
+  assert.equal(DEFAULT_PRICING.items.pipe.own, undefined);
+  assert.equal(DEFAULT_PRICING.items.trackM.own, true);
+  assert.equal(DEFAULT_PRICING.profile.floating.own, true);
 });
 
 test('валидация входных данных', () => {
@@ -57,13 +112,16 @@ test('валидация входных данных', () => {
   assert.throws(() => calculate({ area: 10, canvas: 'matte', items: { rocket: 1 } }), RangeError);
   assert.throws(() => calculate({ area: 10, canvas: 'matte', items: { spotLight: -1 } }), RangeError);
   assert.throws(() => calculate({ area: 10, canvas: 'matte', promoPercent: 60 }), RangeError);
+  assert.throws(() => calculate({ area: 10, canvas: 'matte', promoPercent: [30, 30] }), RangeError);
+  assert.throws(() => calculate({ area: 10, canvas: 'matte', insert: 'gold' }), RangeError);
+  assert.throws(() => calculate({ area: 10, canvas: 'matte', wall: 'glass' }), RangeError);
   assert.throws(() => calculate({ area: '10', canvas: 'matte' }), RangeError);
 });
 
 test('payload для заявки содержит входные данные и итог', () => {
-  const input = { area: 12, canvas: 'matte', items: { spotLight: 4 } };
+  const input = { area: 12, canvas: 'matte', perimeter: 14, items: { spotLight: 4 } };
   const payload = JSON.parse(toLeadPayload(input, calculate(input)));
-  assert.equal(payload.v, 1);
+  assert.equal(payload.v, 2);
   assert.deepEqual(payload.input, input);
-  assert.equal(payload.total, 12 * 390 + 4 * 350);
+  assert.equal(payload.total, 12 * 487 + 12 * 150 + 14 * 244 + 14 * 60 + 4 * 520);
 });
