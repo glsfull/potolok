@@ -12,7 +12,7 @@ The directory covers metro, MCC and MCD lines. Official line numbers and the
 numbers). The legacy "Каховская" line is skipped: since 2023 its three stations
 belong to the Big Circle Line (БКЛ) and are already listed there.
 At stage 1 the list is checked against the official scheme on mosmetro.ru
-(acceptance criterion S12).
+(acceptance criterion S13).
 """
 import csv
 import json
