@@ -2,14 +2,15 @@
   "name": "potolok",
   "version": "1.0.0",
   "private": true,
-  "description": "ТЗ на SEO-сайт «Мастер потолочник» (natyazhnyye-potolki.ru) с приложениями и автопроверками",
+  "description": "ТЗ на SEO-сайт «Натяжные потолки» (natyazhnyye-potolki.ru) с приложениями, прототипами и автопроверками",
   "type": "module",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test examples/calculator/calculator.test.mjs examples/n8n-autoblog/workflow.test.mjs && node scripts/check-docs.mjs",
+    "test": "node --test examples/calculator/calculator.test.mjs examples/n8n-autoblog/workflow.test.mjs examples/ceiling-3d/scene.test.mjs && node scripts/check-docs.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "build:appendix": "python3 experiments/build_appendix_csv.py && python3 experiments/build_n8n_workflow.py"
+    "build:appendix": "python3 experiments/build_appendix_csv.py && python3 experiments/build_n8n_workflow.py",
+    "build:metro": "python3 -I experiments/build_metro_csv.py"
   }
 }
