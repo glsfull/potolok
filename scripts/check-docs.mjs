@@ -162,6 +162,64 @@ for (const [, ref] of wfSection.matchAll(/«([^»]+)»/g)) {
   if (/^(Ежедневно|Настройки|Таблица тем|Темы на|Сайт:|Сопоставить)/.test(ref)) check(names.includes(ref), `2.12.3: узла «${ref}» нет в JSON`);
 }
 
+// ---------- Бюджет 2.9.2 и 2.9.3: арифметика таблиц ----------
+const num = (c) => { const v = c.replace(/\*\*/g, '').replace(/\s/g, ''); return v === '—' ? 0 : Number(v); };
+const tableRows = (text) => text.split('\n').filter((l) => l.startsWith('| ') && !/^\|[-|]+\|$/.test(l))
+  .map((l) => l.slice(2, -2).split(' | ').map((c) => c.trim()));
+const budRows = tableRows(section('2.9.3. Бюджет разработки')).slice(1);
+const roleRows = budRows.filter((r) => /^\d[\d\s]*$/.test(r[1]));
+const rates = roleRows.map((r) => num(r[1]));
+check(roleRows.length >= 10, `2.9.3: найдено только ${roleRows.length} ролей`);
+const sums = [0, 0, 0];
+const days = [0, 0, 0];
+for (const r of roleRows) {
+  for (let v = 0; v < 3; v += 1) {
+    const d = num(r[2 + v * 2]);
+    const rub = num(r[3 + v * 2]);
+    check(d * num(r[1]) === rub, `2.9.3: «${r[0]}», вариант ${v + 1}: ${d} × ${r[1]} ≠ ${r[3 + v * 2]}`);
+    sums[v] += rub;
+    days[v] += d;
+  }
+}
+const workRow = budRows.find((r) => r[0] === '**Итого работы**');
+const reserveRow = budRows.find((r) => r[0].startsWith('Резерв на риски'));
+const grandRow = budRows.find((r) => r[0] === '**Итого с резервом**');
+check(workRow && reserveRow && grandRow, '2.9.3: нет строк «Итого работы», «Резерв», «Итого с резервом»');
+const fixedRows = budRows.slice(budRows.indexOf(workRow) + 1, budRows.indexOf(reserveRow));
+for (let v = 0; v < 3; v += 1) {
+  check(num(workRow[2 + v * 2]) === days[v] && num(workRow[3 + v * 2]) === sums[v], `2.9.3: «Итого работы», вариант ${v + 1} не равно сумме строк`);
+  const subtotal = sums[v] + fixedRows.reduce((a, r) => a + num(r[3 + v * 2]), 0);
+  const reserve = num(reserveRow[3 + v * 2]);
+  check(reserve === Math.round(subtotal * 0.15 / 1000) * 1000, `2.9.3: резерв варианта ${v + 1} не равен 15%`);
+  check(num(grandRow[3 + v * 2]) === subtotal + reserve, `2.9.3: «Итого с резервом», вариант ${v + 1} не сходится`);
+}
+const stageRows = tableRows(section('2.9.2. Сроки и трудозатраты')).slice(1);
+const stageTotal = stageRows.find((r) => r[0] === '**Итого**');
+const stages = stageRows.filter((r) => r !== stageTotal);
+check(stages.length >= 9 && stageTotal, `2.9.2: найдено ${stages.length} этапов, строка «Итого» ${stageTotal ? 'есть' : 'не найдена'}`);
+const colSum = rates.map(() => 0);
+let stageDays = 0;
+let stageRub = 0;
+for (const r of stages) {
+  const d = r.slice(2, 2 + rates.length).map(num);
+  check(d.length === rates.length && r.length === rates.length + 4, `2.9.2: «${r[0]}» — неверное число столбцов`);
+  d.forEach((x, i) => { colSum[i] += x; });
+  const total = d.reduce((a, x) => a + x, 0);
+  const rub = d.reduce((a, x, i) => a + x * rates[i], 0);
+  check(num(r[rates.length + 2]) === total, `2.9.2: «${r[0]}» — сумма чел.-дней ${total}, в таблице ${r[rates.length + 2]}`);
+  check(num(r[rates.length + 3]) === rub, `2.9.2: «${r[0]}» — стоимость ${rub}, в таблице ${r[rates.length + 3]}`);
+  stageDays += total;
+  stageRub += rub;
+}
+if (stageTotal) {
+  colSum.forEach((x, i) => {
+    check(num(stageTotal[2 + i]) === x, `2.9.2: «Итого» по столбцу ${i + 1}: ${x}, в таблице ${stageTotal[2 + i]}`);
+    check(num(roleRows[i][4]) === x, `2.9.3: «${roleRows[i][0]}», оптимальный — ${roleRows[i][4]} чел.-дн., а в 2.9.2 ${x}`);
+  });
+  check(num(stageTotal[rates.length + 2]) === stageDays && stageDays === days[1], '2.9.2: итог чел.-дней не совпадает с 2.9.3');
+  check(num(stageTotal[rates.length + 3]) === stageRub && stageRub === sums[1], '2.9.2: итог стоимости не совпадает с 2.9.3');
+}
+
 // ---------- Локальные ссылки в Markdown ----------
 for (const file of ['README.md', 'docs/TZ.md']) {
   const text = read(file);
