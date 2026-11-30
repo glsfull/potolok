@@ -52,8 +52,9 @@ const qSet = new Set(qIds);
 const qStart = lines.findIndex((l) => l === '## Открытые вопросы к заказчику');
 const assumptionLines = lines
   .map((l, i) => ({ l, n: i + 1 }))
-  .filter(({ l, n }) => n - 1 < qStart && /\*\*Допущени|\(Допущени/.test(l) && !l.startsWith('> '));
-check(assumptionLines.length >= 10, `Допущения: найдено только ${assumptionLines.length}`);
+  .filter(({ l, n }) => n - 1 < qStart && /\*\*Допущени|\(Допущени|\*\*Решение заказчика/.test(l) && !l.startsWith('> '));
+// С версии 2.0 часть допущений заменена решениями заказчика («Решение заказчика (Qn)»): считаем оба вида.
+check(assumptionLines.length >= 10, `Допущения и решения заказчика: найдено только ${assumptionLines.length}`);
 const referenced = new Set();
 for (const { l, n } of assumptionLines) {
   const refs = l.match(/Q\d+/g) || [];

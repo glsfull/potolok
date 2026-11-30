@@ -1,5 +1,5 @@
 {
-  "name": "Мастер потолочник — автоблог (таблица тем → DeepSeek → черновик на сайте)",
+  "name": "Натяжные потолки — автоблог (таблица тем → DeepSeek → черновик на сайте)",
   "nodes": [
     {
       "parameters": {
@@ -28,13 +28,13 @@
             {
               "id": "aa3b4fb1-d751-5874-aa84-8d3a93510ab9",
               "name": "SITE_URL",
-              "value": "https://master-potolochnik.ru",
+              "value": "https://natyazhnyye-potolki.ru",
               "type": "string"
             },
             {
               "id": "ba8a03a8-9124-5dc9-904a-022c35c9dd62",
               "name": "API_BASE",
-              "value": "/index.php?route=api/mp/autoblog",
+              "value": "/index.php?route=api/np/autoblog",
               "type": "string"
             },
             {
@@ -241,7 +241,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -269,7 +269,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -278,7 +278,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Настройки').first().json;\nconst { topic, job_id } = $('Выбрать тему и проверить бюджет').first().json;\n// Ответы сайта: { links: [{url, anchor}] } и { placeholders: [{key, title}] }\nconst links = ($('Сайт: GET /links').first().json.links || []).map((l) => l.url);\nconst placeholders = ($json.placeholders || []).map((p) => `{{price:${p.key}}}`);\nconst allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')]\n  .map((s) => s.trim()).filter(Boolean)\n  .concat(links.slice(0, 40));\nconst allowedLinks = [...new Set(allowed)];\n\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Составь план статьи для блога компании. Верни строго JSON:',\n  '{\"h1\": \"...\", \"sections\": [{\"h2\": \"...\", \"h3\": [\"...\"], \"theses\": [\"...\"]}], \"faq_questions\": [\"...\"]}.',\n  'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',\n].join('\\n');\nconst user = [\n  `Тема: ${topic.title}`,\n  `Основной ключ: ${topic.main_keyword}`,\n  `Дополнительные ключи: ${topic.secondary_keywords || '—'}`,\n  `Интент: ${topic.intent}`,\n  `Целевой объём: ${topic.target_chars} знаков без пробелов`,\n  `Заметки редактора: ${topic.notes || '—'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    ctx: { topic, job_id, allowedLinks, placeholders, attempt: 1, remarks: [] },\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst { topic, job_id } = $('Выбрать тему и проверить бюджет').first().json;\n// Ответы сайта: { links: [{url, anchor}] } и { placeholders: [{key, title}] }\nconst links = ($('Сайт: GET /links').first().json.links || []).map((l) => l.url);\nconst placeholders = ($json.placeholders || []).map((p) => `{{price:${p.key}}}`);\nconst allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')]\n  .map((s) => s.trim()).filter(Boolean)\n  .concat(links.slice(0, 40));\nconst allowedLinks = [...new Set(allowed)];\n\nconst system = [\n  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',\n  'Составь план статьи для блога компании. Верни строго JSON:',\n  '{\"h1\": \"...\", \"sections\": [{\"h2\": \"...\", \"h3\": [\"...\"], \"theses\": [\"...\"]}], \"faq_questions\": [\"...\"]}.',\n  'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',\n].join('\\n');\nconst user = [\n  `Тема: ${topic.title}`,\n  `Основной ключ: ${topic.main_keyword}`,\n  `Дополнительные ключи: ${topic.secondary_keywords || '—'}`,\n  `Интент: ${topic.intent}`,\n  `Целевой объём: ${topic.target_chars} знаков без пробелов`,\n  `Заметки редактора: ${topic.notes || '—'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    ctx: { topic, job_id, allowedLinks, placeholders, attempt: 1, remarks: [] },\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
       },
       "id": "12f1d0b2-9993-578c-963d-02f4a4d2ecec",
       "name": "Промпт: план статьи",
@@ -322,7 +322,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Настройки').first().json;\n// Первый проход — сюда пришёл ответ DeepSeek с планом; повтор — контекст с замечаниями QC.\nlet ctx;\nif ($json.choices) {\n  ctx = { ...$('Промпт: план статьи').first().json.ctx };\n  ctx.plan = JSON.parse($json.choices[0].message.content);\n  ctx.tokens = ($json.usage && $json.usage.total_tokens) || 0;\n} else {\n  ctx = $json.ctx;\n}\nconst t = ctx.topic;\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',\n  'Требования:',\n  '- Ответ на главный вопрос — в первых двух предложениях.',\n  '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',\n  `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,\n  `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,\n  `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,\n  '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',\n  '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',\n  '- Верни строго JSON по схеме: {\"h1\",\"meta_title\",\"meta_description\",\"lead\",\"html\",\"faq\":[{\"q\",\"a\"}],\"tags\":[],\"image_hints\":[]}.',\n  '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',\n].join('\\n');\nconst user = [\n  `Тема: ${t.title}`,\n  `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,\n  `План: ${JSON.stringify(ctx.plan)}`,\n  ctx.remarks.length ? `Исправь замечания предыдущей попытки:\\n- ${ctx.remarks.join('\\n- ')}` : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{\n  json: {\n    ctx,\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      max_tokens: 8000,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+        "jsCode": "const cfg = $('Настройки').first().json;\n// Первый проход — сюда пришёл ответ DeepSeek с планом; повтор — контекст с замечаниями QC.\nlet ctx;\nif ($json.choices) {\n  ctx = { ...$('Промпт: план статьи').first().json.ctx };\n  ctx.plan = JSON.parse($json.choices[0].message.content);\n  ctx.tokens = ($json.usage && $json.usage.total_tokens) || 0;\n} else {\n  ctx = $json.ctx;\n}\nconst t = ctx.topic;\nconst system = [\n  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',\n  'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',\n  'Требования:',\n  '- Ответ на главный вопрос — в первых двух предложениях.',\n  '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',\n  `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,\n  `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,\n  `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,\n  '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',\n  '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',\n  '- Верни строго JSON по схеме: {\"h1\",\"meta_title\",\"meta_description\",\"lead\",\"html\",\"faq\":[{\"q\",\"a\"}],\"tags\":[],\"image_hints\":[]}.',\n  '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',\n].join('\\n');\nconst user = [\n  `Тема: ${t.title}`,\n  `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,\n  `План: ${JSON.stringify(ctx.plan)}`,\n  ctx.remarks.length ? `Исправь замечания предыдущей попытки:\\n- ${ctx.remarks.join('\\n- ')}` : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{\n  json: {\n    ctx,\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      max_tokens: 8000,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
       },
       "id": "053b7c3d-f7a4-54dc-8c36-76c70577e8e8",
       "name": "Промпт: текст статьи",
@@ -584,7 +584,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,
@@ -884,13 +884,13 @@
             {
               "id": "226a9cc9-c79e-585a-8544-a0dc7b9c2986",
               "name": "SITE_URL",
-              "value": "https://master-potolochnik.ru",
+              "value": "https://natyazhnyye-potolki.ru",
               "type": "string"
             },
             {
               "id": "4b3f8238-55ef-5cd1-ab14-7a3701f8f51e",
               "name": "API_BASE",
-              "value": "/index.php?route=api/mp/autoblog",
+              "value": "/index.php?route=api/np/autoblog",
               "type": "string"
             },
             {
@@ -983,7 +983,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
-          "name": "Сайт: Bearer-токен mp_autoblog_api"
+          "name": "Сайт: Bearer-токен np_autoblog_api"
         }
       },
       "retryOnFail": true,

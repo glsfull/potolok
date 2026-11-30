@@ -42,7 +42,7 @@ def sheet_ref(cfg=CFG):
 
 
 SHEET, TAB = sheet_ref()
-SITE_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_SITE_TOKEN_CREDENTIAL', 'name': 'Сайт: Bearer-токен mp_autoblog_api'}}
+SITE_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_SITE_TOKEN_CREDENTIAL', 'name': 'Сайт: Bearer-токен np_autoblog_api'}}
 LLM_AUTH = {'httpHeaderAuth': {'id': 'REPLACE_DEEPSEEK_CREDENTIAL', 'name': 'DeepSeek API (Authorization: Bearer …)'}}
 TEXTRU_AUTH = {'httpCustomAuth': {'id': 'REPLACE_TEXTRU_CREDENTIAL', 'name': 'Text.ru API (userkey в теле)'}}
 TG_AUTH = {'telegramApi': {'id': 'REPLACE_TELEGRAM_CREDENTIAL', 'name': 'Telegram-бот уведомлений'}}
@@ -88,8 +88,8 @@ node('Расписание: пн, ср, пт 06:00', 'n8n-nodes-base.scheduleTri
      {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 6 * * 1,3,5'}]}}, [0, 300])
 node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignments': [
     {'id': nid('cfg:' + k), 'name': k, 'value': v, 'type': t} for k, v, t in [
-        ('SITE_URL', 'https://master-potolochnik.ru', 'string'),
-        ('API_BASE', '/index.php?route=api/mp/autoblog', 'string'),
+        ('SITE_URL', 'https://natyazhnyye-potolki.ru', 'string'),
+        ('API_BASE', '/index.php?route=api/np/autoblog', 'string'),
         ('TOPICS_SHEET_ID', 'REPLACE_WITH_GOOGLE_SHEET_ID', 'string'),
         ('TOPICS_SHEET_TAB', 'topics', 'string'),
         ('LLM_BASE_URL', 'https://api.deepseek.com', 'string'),
@@ -158,7 +158,7 @@ const allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')
 const allowedLinks = [...new Set(allowed)];
 
 const system = [
-  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',
+  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',
   'Составь план статьи для блога компании. Верни строго JSON:',
   '{"h1": "...", "sections": [{"h2": "...", "h3": ["..."], "theses": ["..."]}], "faq_questions": ["..."]}.',
   'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',
@@ -200,7 +200,7 @@ if ($json.choices) {
 }
 const t = ctx.topic;
 const system = [
-  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',
+  'Ты — технолог компании «Натяжные потолки» (natyazhnyye-potolki.ru, Москва): собственная профессиональная бригада монтирует натяжные потолки на плёнке MSD.',
   'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',
   'Требования:',
   '- Ответ на главный вопрос — в первых двух предложениях.',
@@ -440,8 +440,8 @@ node('Ежедневно 07:00: синхронизация статусов', 'n
      {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 7 * * *'}]}}, [0, 900])
 node('Настройки синхронизации', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignments': [
     {'id': nid('sync:' + k), 'name': k, 'value': v, 'type': 'string'} for k, v in [
-        ('SITE_URL', 'https://master-potolochnik.ru'),
-        ('API_BASE', '/index.php?route=api/mp/autoblog'),
+        ('SITE_URL', 'https://natyazhnyye-potolki.ru'),
+        ('API_BASE', '/index.php?route=api/np/autoblog'),
         ('TOPICS_SHEET_ID', 'REPLACE_WITH_GOOGLE_SHEET_ID'),
         ('TOPICS_SHEET_TAB', 'topics'),
     ]]}, 'options': {}}, [220, 900])
@@ -505,7 +505,7 @@ for a, b in zip(sync, sync[1:]):
     link(a, b)
 
 workflow = {
-    'name': 'Мастер потолочник — автоблог (таблица тем → DeepSeek → черновик на сайте)',
+    'name': 'Натяжные потолки — автоблог (таблица тем → DeepSeek → черновик на сайте)',
     'nodes': nodes,
     'connections': connections,
     'pinData': {},
