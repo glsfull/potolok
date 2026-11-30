@@ -1,0 +1,1472 @@
+{
+  "name": "Мастер потолочник — автоблог (таблица тем → DeepSeek → черновик на сайте)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1,3,5"
+            }
+          ]
+        }
+      },
+      "id": "9f940c0d-f22b-5ea3-871d-d1915717861d",
+      "name": "Расписание: пн, ср, пт 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aa3b4fb1-d751-5874-aa84-8d3a93510ab9",
+              "name": "SITE_URL",
+              "value": "https://master-potolochnik.ru",
+              "type": "string"
+            },
+            {
+              "id": "ba8a03a8-9124-5dc9-904a-022c35c9dd62",
+              "name": "API_BASE",
+              "value": "/index.php?route=api/mp/autoblog",
+              "type": "string"
+            },
+            {
+              "id": "02ef4648-c62c-5065-8d08-533a7baf8a79",
+              "name": "TOPICS_SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "5e042986-3b84-5b0a-a64e-c47baa9c6b8d",
+              "name": "TOPICS_SHEET_TAB",
+              "value": "topics",
+              "type": "string"
+            },
+            {
+              "id": "1b678d94-21b9-5956-a06b-2d88e85f1683",
+              "name": "LLM_BASE_URL",
+              "value": "https://api.deepseek.com",
+              "type": "string"
+            },
+            {
+              "id": "f7cbdc99-2f9f-59ae-a404-37c3c3e18c87",
+              "name": "LLM_MODEL",
+              "value": "deepseek-chat",
+              "type": "string"
+            },
+            {
+              "id": "23e6b867-84b0-5550-8977-33d8b52795a4",
+              "name": "PROMPT_VERSION",
+              "value": "blog-v3",
+              "type": "string"
+            },
+            {
+              "id": "fc4820fd-c799-56a0-8d67-4ffa5f8a7e88",
+              "name": "MIN_UNIQUENESS",
+              "value": 85,
+              "type": "number"
+            },
+            {
+              "id": "94a0e751-6195-5962-870c-0dd7e90ea38f",
+              "name": "MAX_ATTEMPTS",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "f5482049-984a-56aa-89ff-87b4a8670533",
+              "name": "MONTHLY_TOKEN_BUDGET",
+              "value": 2000000,
+              "type": "number"
+            },
+            {
+              "id": "92865b05-1930-568c-91ee-57866b87b018",
+              "name": "EDITOR_CHAT_ID",
+              "value": "REPLACE_WITH_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "aaf6b34d-c4a9-5e16-ad12-64ed2f8811e9",
+              "name": "PUBLISH_HOUR_MSK",
+              "value": 9,
+              "type": "number"
+            },
+            {
+              "id": "3cc096fd-bc76-563f-8f83-971a64cd2986",
+              "name": "LOOKAHEAD_WEEKS",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2c1a6219-7b69-54a6-aa39-ff1189bef03c",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "cf968c53-bd98-5e52-b23b-65d0a5fe70d6",
+      "name": "Таблица тем: прочитать",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Берём одну тему со статусом ready и самой ранней неделей публикации,\n// но не дальше LOOKAHEAD_WEEKS недель вперёд: ритм публикаций задаёт таблица, а не cron.\nconst cfg = $('Настройки').first().json;\nfunction isoWeek(d) {\n  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));\n  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); // четверг этой недели\n  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));\n  const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);\n  return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\nconst horizon = isoWeek(new Date(Date.now() + Number(cfg.LOOKAHEAD_WEEKS || 0) * 7 * 86400000));\nconst all = $input.all().map((i) => i.json).filter((r) => r && r.id);\n// Шаг 1 из 2.5.3: тема не должна дублировать уже взятую в работу или опубликованную статью.\nconst norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();\nconst taken = new Set(all.filter((r) => ['generating', 'review', 'published'].includes(r.status)).map((r) => norm(r.main_keyword)));\nconst rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))\n  && /^\\d{4}-W\\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);\nif (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается\n\n// Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nconst used = (store.tokens && store.tokens[month]) || 0;\nif (used >= cfg.MONTHLY_TOKEN_BUDGET) {\n  throw new Error(`Бюджет токенов на ${month} исчерпан: ${used} из ${cfg.MONTHLY_TOKEN_BUDGET}`);\n}\n\nrows.sort((a, b) => String(a.publish_week).localeCompare(String(b.publish_week)) || String(a.id).localeCompare(String(b.id)));\nconst topic = rows[0];\n// Порядковый номер темы внутри своей недели: 0 → пн, 1 → ср, 2 → пт, 3 → вт, 4 → чт.\nconst publish_slot = all.filter((r) => r.publish_week === topic.publish_week && String(r.id) < String(topic.id)).length;\nreturn [{ json: { topic: { ...topic, publish_slot }, job_id: `${topic.id}-${cfg.PROMPT_VERSION}` } }];\n"
+      },
+      "id": "f5858989-662b-5edb-91dc-6b0842b7ef6e",
+      "name": "Выбрать тему и проверить бюджет",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Выбрать тему и проверить бюджет').first().json.topic.id }}",
+            "status": "generating"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5851be5c-053a-5888-bf36-5d46608e8249",
+      "name": "Таблица тем: status = generating",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Настройки').first().json.SITE_URL + $('Настройки').first().json.API_BASE + '/links' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "a9b8563d-17f8-56f8-8a60-8f55f6fa68d9",
+      "name": "Сайт: GET /links",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
+          "name": "Сайт: Bearer-токен mp_autoblog_api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Настройки').first().json.SITE_URL + $('Настройки').first().json.API_BASE + '/prices' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "eba80045-3256-5bbe-af8c-d99f56e3e8b1",
+      "name": "Сайт: GET /prices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
+          "name": "Сайт: Bearer-токен mp_autoblog_api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst { topic, job_id } = $('Выбрать тему и проверить бюджет').first().json;\n// Ответы сайта: { links: [{url, anchor}] } и { placeholders: [{key, title}] }\nconst links = ($('Сайт: GET /links').first().json.links || []).map((l) => l.url);\nconst placeholders = ($json.placeholders || []).map((p) => `{{price:${p.key}}}`);\nconst allowed = [topic.target_url, ...String(topic.extra_links || '').split(';')]\n  .map((s) => s.trim()).filter(Boolean)\n  .concat(links.slice(0, 40));\nconst allowedLinks = [...new Set(allowed)];\n\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Составь план статьи для блога компании. Верни строго JSON:',\n  '{\"h1\": \"...\", \"sections\": [{\"h2\": \"...\", \"h3\": [\"...\"], \"theses\": [\"...\"]}], \"faq_questions\": [\"...\"]}.',\n  'Разделов H2 — от 4 до 10. Вопросов FAQ — от 3 до 6.',\n].join('\\n');\nconst user = [\n  `Тема: ${topic.title}`,\n  `Основной ключ: ${topic.main_keyword}`,\n  `Дополнительные ключи: ${topic.secondary_keywords || '—'}`,\n  `Интент: ${topic.intent}`,\n  `Целевой объём: ${topic.target_chars} знаков без пробелов`,\n  `Заметки редактора: ${topic.notes || '—'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    ctx: { topic, job_id, allowedLinks, placeholders, attempt: 1, remarks: [] },\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+      },
+      "id": "12f1d0b2-9993-578c-963d-02f4a4d2ecec",
+      "name": "Промпт: план статьи",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.LLM_BASE_URL + '/chat/completions' }}",
+        "options": {
+          "timeout": 120000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "51a2adbc-d923-5091-af2a-e495abc7dc50",
+      "name": "DeepSeek: план",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_DEEPSEEK_CREDENTIAL",
+          "name": "DeepSeek API (Authorization: Bearer …)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json;\n// Первый проход — сюда пришёл ответ DeepSeek с планом; повтор — контекст с замечаниями QC.\nlet ctx;\nif ($json.choices) {\n  ctx = { ...$('Промпт: план статьи').first().json.ctx };\n  ctx.plan = JSON.parse($json.choices[0].message.content);\n  ctx.tokens = ($json.usage && $json.usage.total_tokens) || 0;\n} else {\n  ctx = $json.ctx;\n}\nconst t = ctx.topic;\nconst system = [\n  'Ты — технолог компании «Мастер потолочник» (Москва), 12 лет монтируешь натяжные потолки.',\n  'Пиши статью на русском для блога компании. Аудитория — владельцы квартир в Москве.',\n  'Требования:',\n  '- Ответ на главный вопрос — в первых двух предложениях.',\n  '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',\n  `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,\n  `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,\n  `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,\n  '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',\n  '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',\n  '- Верни строго JSON по схеме: {\"h1\",\"meta_title\",\"meta_description\",\"lead\",\"html\",\"faq\":[{\"q\",\"a\"}],\"tags\":[],\"image_hints\":[]}.',\n  '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',\n].join('\\n');\nconst user = [\n  `Тема: ${t.title}`,\n  `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,\n  `План: ${JSON.stringify(ctx.plan)}`,\n  ctx.remarks.length ? `Исправь замечания предыдущей попытки:\\n- ${ctx.remarks.join('\\n- ')}` : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{\n  json: {\n    ctx,\n    body: {\n      model: cfg.LLM_MODEL,\n      temperature: 0.7,\n      max_tokens: 8000,\n      response_format: { type: 'json_object' },\n      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],\n    },\n  },\n}];\n"
+      },
+      "id": "053b7c3d-f7a4-54dc-8c36-76c70577e8e8",
+      "name": "Промпт: текст статьи",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.LLM_BASE_URL + '/chat/completions' }}",
+        "options": {
+          "timeout": 180000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "5f26b01e-3d61-5407-80ce-d95e7cb537a6",
+      "name": "DeepSeek: текст",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_DEEPSEEK_CREDENTIAL",
+          "name": "DeepSeek API (Authorization: Bearer …)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Автопроверки из 2.5.3 (шаг 5). Результат: ok + список замечаний для перегенерации.\nconst ctx = { ...$('Промпт: текст статьи').first().json.ctx };\nconst t = ctx.topic;\nconst remarks = [];\nconst usage = $json.usage || {};\nctx.tokens = (ctx.tokens || 0) + (usage.total_tokens || 0);\nctx.tokens_in = (ctx.tokens_in || 0) + (usage.prompt_tokens || 0);\nctx.tokens_out = (ctx.tokens_out || 0) + (usage.completion_tokens || 0);\n\n// учёт месячного бюджета токенов\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nstore.tokens = store.tokens || {};\nstore.tokens[month] = (store.tokens[month] || 0) + (usage.total_tokens || 0);\n\nlet a = null;\ntry {\n  a = JSON.parse($json.choices[0].message.content);\n} catch (e) {\n  remarks.push('Ответ не является валидным JSON по заданной схеме');\n}\n\nif (a) {\n  const html = String(a.html || '');\n  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  const chars = plain.replace(/\\s/g, '').length;\n  const target = Number(t.target_chars) || 7000;\n  if (chars < target * 0.8 || chars > target * 1.2) {\n    remarks.push(`Объём ${chars} знаков без пробелов, нужно ${Math.round(target * 0.8)}–${Math.round(target * 1.2)}`);\n  }\n  if (!a.h1) remarks.push('Пустое поле h1');\n  if (/<h1[\\s>]/i.test(html)) remarks.push('В html не должно быть тега H1 — он берётся из поля h1');\n  const h2 = (html.match(/<h2[\\s>]/gi) || []).length;\n  if (h2 < 4 || h2 > 10) remarks.push(`Разделов H2: ${h2}, нужно от 4 до 10`);\n  if (!/<table[\\s>]/i.test(html)) remarks.push('Нужна минимум одна таблица');\n  if (!/<(ul|ol)[\\s>]/i.test(html)) remarks.push('Нужен минимум один список');\n\n  // Основной ключ: сравниваем по основам слов (без окончаний), чтобы допускать словоформы.\n  const stems = String(t.main_keyword).toLowerCase().replace(/ё/g, 'е').split(/\\s+/)\n    .filter((w) => w.length > 3).map((w) => w.slice(0, Math.max(4, w.length - 2)));\n  const hasKey = (s) => stems.every((w) => String(s || '').toLowerCase().replace(/ё/g, 'е').includes(w));\n  const firstP = (html.match(/<p[^>]*>([\\s\\S]*?)<\\/p>/i) || [])[1] || '';\n  if (!hasKey(a.h1)) remarks.push('Основной ключ не найден в h1');\n  if (!hasKey(a.meta_title)) remarks.push('Основной ключ не найден в meta_title');\n  if (!hasKey(`${a.lead || ''} ${firstP}`)) remarks.push('Основной ключ не найден в первом абзаце');\n\n  if (!a.meta_title || a.meta_title.length > 70) remarks.push('meta_title пустой или длиннее 70 символов');\n  if (!a.meta_description || a.meta_description.length > 160) remarks.push('meta_description пустой или длиннее 160 символов');\n  if (!Array.isArray(a.faq) || a.faq.length < 3) remarks.push('В FAQ нужно минимум 3 вопроса');\n\n  // Цены числом запрещены — только плейсхолдеры {{price:...}}\n  const noPlaceholders = `${plain} ${a.lead || ''}`.replace(/\\{\\{[^}]+\\}\\}/g, '');\n  if (/\\d[\\d\\s.,]*\\s?(₽|руб)/i.test(noPlaceholders)) remarks.push('Найдены цены числом — замени их плейсхолдерами');\n\n  const stop = ['как ии', 'как языковая модель', 'в заключение хочется отметить', 'данная статья', 'в современном мире'];\n  for (const s of stop) if (plain.toLowerCase().includes(s)) remarks.push(`Стоп-фраза: «${s}»`);\n\n  const hrefs = [...html.matchAll(/href\\s*=\\s*\"([^\"]*)\"/gi)].map((m) => m[1]);\n  for (const h of hrefs) {\n    if (!h.startsWith('/')) remarks.push(`Внешняя ссылка запрещена: ${h}`);\n    else if (!ctx.allowedLinks.includes(h)) remarks.push(`Ссылки нет в whitelist: ${h}`);\n  }\n  if (hrefs.length < 2 || hrefs.length > 5) remarks.push(`Внутренних ссылок ${hrefs.length}, нужно 2–5`);\n  ctx.plain_text = plain;\n}\n\nctx.article = a;\nctx.remarks = remarks;\nreturn [{ json: { ok: remarks.length === 0, remarks, ctx } }];\n"
+      },
+      "id": "9bee9e75-5516-54a3-a5e2-ed595899a183",
+      "name": "QC-1: автопроверки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ae9ae747-9e67-5689-927e-7b0e3fd5bb9d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bc2f9d94-2b4f-599f-8032-761ab76344d7",
+      "name": "QC-1 пройден?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.text.ru/post",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{ $json.ctx.plain_text }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "2fc6931b-761b-5315-bcf4-a4863b5e2b7d",
+      "name": "Text.ru: отправить текст",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        200
+      ],
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "REPLACE_TEXTRU_CREDENTIAL",
+          "name": "Text.ru API (userkey в теле)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "amount": 120,
+        "unit": "seconds"
+      },
+      "id": "1f9b3755-e6cf-599d-bd9b-f1f6f33e0955",
+      "name": "Ждать проверку 120 с",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        200
+      ],
+      "webhookId": "6c8de595-cfaf-5dc0-98d0-c5c0b558b336"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.text.ru/post",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "uid",
+              "value": "={{ $('Text.ru: отправить текст').first().json.text_uid }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "1decea59-637c-5f6d-b69a-2591fd4f0232",
+      "name": "Text.ru: результат",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        200
+      ],
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "REPLACE_TEXTRU_CREDENTIAL",
+          "name": "Text.ru API (userkey в теле)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 30000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst ctx = { ...$('QC-1: автопроверки').first().json.ctx };\n// Text.ru возвращает text_unique (строка с процентом) или error_code (181 — проверка ещё не завершена).\nconst unique = $json.text_unique !== undefined ? Number($json.text_unique) : null;\nctx.uniqueness = unique;\nif (unique === null) {\n  // Проверка не успела завершиться: статья идёт к редактору с пометкой, QC-3 проверит вручную.\n  ctx.uniqueness_note = `Text.ru: ${$json.error_desc || 'нет результата'} — проверить уникальность вручную`;\n  return [{ json: { ok: true, remarks: [], ctx } }];\n}\nconst ok = unique >= cfg.MIN_UNIQUENESS;\nctx.remarks = ok ? [] : [`Уникальность ${unique}% ниже ${cfg.MIN_UNIQUENESS}% — перепиши своими словами, добавь практические примеры`];\nreturn [{ json: { ok, remarks: ctx.remarks, ctx } }];\n"
+      },
+      "id": "1f93f14a-7669-5b29-8d46-ad1716275371",
+      "name": "QC-2: уникальность",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "2be4ba45-30c4-528d-ad03-103d8b573263",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6bb710f5-c26a-530b-acb4-44037fd35b5d",
+      "name": "Уникальность ≥ порога?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst ctx = $json.ctx;\nconst a = ctx.article;\nconst t = ctx.topic;\n// Транслитерация по таблице 2.2.4\nconst map = { а:'a', б:'b', в:'v', г:'g', д:'d', е:'e', ё:'e', ж:'zh', з:'z', и:'i', й:'y', к:'k', л:'l', м:'m',\n  н:'n', о:'o', п:'p', р:'r', с:'s', т:'t', у:'u', ф:'f', х:'h', ц:'c', ч:'ch', ш:'sh', щ:'shch', ъ:'',\n  ы:'y', ь:'', э:'e', ю:'yu', я:'ya' };\nconst slug = String(t.main_keyword || a.h1).toLowerCase().split('').map((c) => (c in map ? map[c] : c)).join('')\n  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);\n\n// Дата публикации: будний день недели publish_week (ISO, напр. 2027-W29) по publish_slot, в PUBLISH_HOUR_MSK.\nfunction isoWeekMonday(w) {\n  const m = /^(\\d{4})-W(\\d{2})$/.exec(String(w || ''));\n  if (!m) return null;\n  const jan4 = new Date(Date.UTC(+m[1], 0, 4));\n  const monday = new Date(jan4);\n  monday.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (+m[2] - 1) * 7);\n  return monday;\n}\nconst monday = isoWeekMonday(t.publish_week);\nif (monday) monday.setUTCDate(monday.getUTCDate() + [0, 2, 4, 1, 3][(Number(t.publish_slot) || 0) % 5]);\nconst hh = String(cfg.PUBLISH_HOUR_MSK).padStart(2, '0');\nconst publish_at = monday ? `${monday.toISOString().slice(0, 10)}T${hh}:00:00+03:00` : null;\n\nconst body = {\n  job_id: ctx.job_id,\n  status: 'review',\n  category_slug: t.category,\n  slug,\n  h1: a.h1,\n  meta_title: a.meta_title,\n  meta_description: a.meta_description,\n  lead: a.lead,\n  html: a.html,\n  faq: a.faq,\n  main_keyword: t.main_keyword,\n  tags: a.tags || [],\n  image_hints: a.image_hints || [],\n  related_urls: [...new Set([t.target_url, ...String(t.extra_links || '').split(';').map((s) => s.trim())].filter(Boolean))],\n  ai: {\n    model: cfg.LLM_MODEL,\n    prompt_version: cfg.PROMPT_VERSION,\n    tokens_in: ctx.tokens_in || 0,\n    tokens_out: ctx.tokens_out || 0,\n    uniqueness: ctx.uniqueness,\n  },\n  publish_at,\n};\nreturn [{ json: { body, ctx } }];\n"
+      },
+      "id": "bb7e3c07-7e61-5403-995e-14e4eb6ba813",
+      "name": "Собрать черновик для сайта",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.SITE_URL + $('Настройки').first().json.API_BASE + '/article' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "31c33ceb-9c01-5e15-bdac-975d0812fcd6",
+      "name": "Сайт: POST /article (черновик)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4180,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
+          "name": "Сайт: Bearer-токен mp_autoblog_api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Собрать черновик для сайта').first().json.ctx.topic.id }}",
+            "status": "review",
+            "article_id": "={{ $json.article_id }}",
+            "admin_url": "={{ $json.admin_url }}",
+            "uniqueness": "={{ $('Собрать черновик для сайта').first().json.ctx.uniqueness }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "article_id",
+              "displayName": "article_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "admin_url",
+              "displayName": "admin_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "uniqueness",
+              "displayName": "uniqueness",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "280ebcdd-2742-56b1-93bf-b478abe80582",
+      "name": "Таблица тем: status = review",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4400,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Настройки').first().json.EDITOR_CHAT_ID }}",
+        "text": "=📝 Новый черновик статьи на модерацию\n<b>{{ $('Собрать черновик для сайта').first().json.body.h1 }}</b>\nКлюч: {{ $('Собрать черновик для сайта').first().json.body.main_keyword }}\nУникальность: {{ $('Собрать черновик для сайта').first().json.ctx.uniqueness ?? 'не проверена' }}%\n{{ $('Собрать черновик для сайта').first().json.ctx.uniqueness_note || '' }}\nОткрыть в админке: {{ $('Сайт: POST /article (черновик)').first().json.admin_url }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      },
+      "id": "5daf1db7-c903-54e6-b113-b6f12752541f",
+      "name": "Telegram: черновик готов",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4620,
+        100
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL",
+          "name": "Telegram-бот уведомлений"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json;\nconst ctx = { ...$json.ctx, remarks: $json.remarks };\nreturn [{ json: { retry: ctx.attempt < cfg.MAX_ATTEMPTS, ctx } }];\n"
+      },
+      "id": "c2998078-155a-5d64-8f22-cc6330f3ac41",
+      "name": "Попытки остались?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "af9b4e91-da66-5fba-8335-bc826145d2e0",
+              "leftValue": "={{ $json.retry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8a789926-177c-55d7-b2dd-d2b9dc15dfbb",
+      "name": "Повторить генерацию?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Следующая попытка: замечания QC уходят в промпт «Промпт: текст статьи».\nconst ctx = { ...$json.ctx, attempt: $json.ctx.attempt + 1 };\nreturn [{ json: { ctx } }];\n"
+      },
+      "id": "dffafb86-1d6b-5b34-9d3b-b3f4276a934f",
+      "name": "Добавить замечания к промпту",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.ctx.topic.id }}",
+            "status": "error",
+            "last_error": "={{ 'QC: ' + $json.ctx.remarks.join('; ') }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2802ef5c-88fc-563f-a781-047ed29126a3",
+      "name": "Таблица тем: status = error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3300,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Настройки').first().json.EDITOR_CHAT_ID }}",
+        "text": "=⚠️ Тема {{ $('Повторить генерацию?').first().json.ctx.topic.id }} не прошла проверки после {{ $('Повторить генерацию?').first().json.ctx.attempt }} попыток.\nЗамечания: {{ $('Повторить генерацию?').first().json.ctx.remarks.join('; ') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f6f6f908-6469-5e5f-9cea-5e63c82908af",
+      "name": "Telegram: ошибка генерации",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        420
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL",
+          "name": "Telegram-бот уведомлений"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "4677266e-99be-5d3b-9592-a4f195e93fea",
+      "name": "Ежедневно 07:00: синхронизация статусов",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "226a9cc9-c79e-585a-8544-a0dc7b9c2986",
+              "name": "SITE_URL",
+              "value": "https://master-potolochnik.ru",
+              "type": "string"
+            },
+            {
+              "id": "4b3f8238-55ef-5cd1-ab14-7a3701f8f51e",
+              "name": "API_BASE",
+              "value": "/index.php?route=api/mp/autoblog",
+              "type": "string"
+            },
+            {
+              "id": "997cd764-6411-5d30-9c20-64ff1df3608d",
+              "name": "TOPICS_SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "c14476fb-fbf9-5749-b4be-7ec3add6b7af",
+              "name": "TOPICS_SHEET_TAB",
+              "value": "topics",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6c6b559-aa96-554b-b983-8ac26d687445",
+      "name": "Настройки синхронизации",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки синхронизации').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки синхронизации').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "08efabec-d54e-5dec-b172-5c28e820befb",
+      "name": "Таблица тем: прочитать (синхронизация)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        900
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Статьи, которые ждут модерации или публикации на сайте.\nreturn $input.all().map((i) => i.json)\n  .filter((r) => r && r.id && r.status === 'review' && r.article_id)\n  .map((r) => ({ json: { id: r.id, article_id: r.article_id } }));\n"
+      },
+      "id": "2e2a6bee-cb35-5f41-a515-4a521b90f72f",
+      "name": "Темы на модерации",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Настройки синхронизации').first().json.SITE_URL + $('Настройки синхронизации').first().json.API_BASE + '/article/' + $json.article_id }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "7d19a5fe-c80e-57ad-89e7-616ac1ff6431",
+      "name": "Сайт: GET /article/{id}",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        900
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_SITE_TOKEN_CREDENTIAL",
+          "name": "Сайт: Bearer-токен mp_autoblog_api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ответ сайта: { article_id, status: draft|review|published|rejected, url, published_at, reject_reason }.\n// Возвращаем только строки, статус которых изменился.\nconst topics = $('Темы на модерации').all();\nconst out = [];\n$input.all().forEach((item, i) => {\n  const a = item.json;\n  const id = topics[i].json.id;\n  if (a.status === 'published') {\n    out.push({ json: { id, status: 'published', published_url: a.url, published_at: a.published_at, last_error: '' } });\n  } else if (a.status === 'rejected') {\n    out.push({ json: { id, status: 'rejected', last_error: `Отклонено редактором: ${a.reject_reason || 'без комментария'}` } });\n  }\n});\nreturn out;\n"
+      },
+      "id": "9a6d31a1-fc64-53bf-b643-10b384688335",
+      "name": "Сопоставить статусы",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Настройки синхронизации').first().json.TOPICS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Настройки синхронизации').first().json.TOPICS_SHEET_TAB }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "status": "={{ $json.status }}",
+            "published_url": "={{ $json.published_url }}",
+            "published_at": "={{ $json.published_at }}",
+            "last_error": "={{ $json.last_error }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "published_url",
+              "displayName": "published_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "published_at",
+              "displayName": "published_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "90183439-800b-5cb3-b8c1-9bca0f361e01",
+      "name": "Таблица тем: итоговый статус",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        900
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GOOGLE_CREDENTIAL",
+          "name": "Google Sheets: таблица тем"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Расписание: пн, ср, пт 06:00": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Таблица тем: прочитать",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Таблица тем: прочитать": {
+      "main": [
+        [
+          {
+            "node": "Выбрать тему и проверить бюджет",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Выбрать тему и проверить бюджет": {
+      "main": [
+        [
+          {
+            "node": "Таблица тем: status = generating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Таблица тем: status = generating": {
+      "main": [
+        [
+          {
+            "node": "Сайт: GET /links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сайт: GET /links": {
+      "main": [
+        [
+          {
+            "node": "Сайт: GET /prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сайт: GET /prices": {
+      "main": [
+        [
+          {
+            "node": "Промпт: план статьи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Промпт: план статьи": {
+      "main": [
+        [
+          {
+            "node": "DeepSeek: план",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek: план": {
+      "main": [
+        [
+          {
+            "node": "Промпт: текст статьи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Промпт: текст статьи": {
+      "main": [
+        [
+          {
+            "node": "DeepSeek: текст",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek: текст": {
+      "main": [
+        [
+          {
+            "node": "QC-1: автопроверки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC-1: автопроверки": {
+      "main": [
+        [
+          {
+            "node": "QC-1 пройден?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC-1 пройден?": {
+      "main": [
+        [
+          {
+            "node": "Text.ru: отправить текст",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Попытки остались?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text.ru: отправить текст": {
+      "main": [
+        [
+          {
+            "node": "Ждать проверку 120 с",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ждать проверку 120 с": {
+      "main": [
+        [
+          {
+            "node": "Text.ru: результат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text.ru: результат": {
+      "main": [
+        [
+          {
+            "node": "QC-2: уникальность",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC-2: уникальность": {
+      "main": [
+        [
+          {
+            "node": "Уникальность ≥ порога?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Уникальность ≥ порога?": {
+      "main": [
+        [
+          {
+            "node": "Собрать черновик для сайта",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Попытки остались?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Собрать черновик для сайта": {
+      "main": [
+        [
+          {
+            "node": "Сайт: POST /article (черновик)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сайт: POST /article (черновик)": {
+      "main": [
+        [
+          {
+            "node": "Таблица тем: status = review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Таблица тем: status = review": {
+      "main": [
+        [
+          {
+            "node": "Telegram: черновик готов",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Попытки остались?": {
+      "main": [
+        [
+          {
+            "node": "Повторить генерацию?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повторить генерацию?": {
+      "main": [
+        [
+          {
+            "node": "Добавить замечания к промпту",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Таблица тем: status = error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Добавить замечания к промпту": {
+      "main": [
+        [
+          {
+            "node": "Промпт: текст статьи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Таблица тем: status = error": {
+      "main": [
+        [
+          {
+            "node": "Telegram: ошибка генерации",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ежедневно 07:00: синхронизация статусов": {
+      "main": [
+        [
+          {
+            "node": "Настройки синхронизации",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки синхронизации": {
+      "main": [
+        [
+          {
+            "node": "Таблица тем: прочитать (синхронизация)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Таблица тем: прочитать (синхронизация)": {
+      "main": [
+        [
+          {
+            "node": "Темы на модерации",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Темы на модерации": {
+      "main": [
+        [
+          {
+            "node": "Сайт: GET /article/{id}",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сайт: GET /article/{id}": {
+      "main": [
+        [
+          {
+            "node": "Сопоставить статусы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сопоставить статусы": {
+      "main": [
+        [
+          {
+            "node": "Таблица тем: итоговый статус",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
