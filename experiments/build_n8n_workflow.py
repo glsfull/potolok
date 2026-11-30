@@ -84,8 +84,8 @@ def code(name, js, pos):
 
 
 # ---------- 1. Запуск и настройки ----------
-node('Расписание: пн, ср, пт 06:00', 'n8n-nodes-base.scheduleTrigger', 1.2,
-     {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 6 * * 1,3,5'}]}}, [0, 300])
+node('Расписание: пн–пт 06:00', 'n8n-nodes-base.scheduleTrigger', 1.2,
+     {'rule': {'interval': [{'field': 'cronExpression', 'expression': '0 6 * * 1-5'}]}}, [0, 300])
 node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignments': [
     {'id': nid('cfg:' + k), 'name': k, 'value': v, 'type': t} for k, v, t in [
         ('SITE_URL', 'https://natyazhnyye-potolki.ru', 'string'),
@@ -101,6 +101,7 @@ node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignme
         ('EDITOR_CHAT_ID', 'REPLACE_WITH_TELEGRAM_CHAT_ID', 'string'),
         ('PUBLISH_HOUR_MSK', 9, 'number'),
         ('LOOKAHEAD_WEEKS', 2, 'number'),
+        ('MAX_IN_REVIEW', 8, 'number'),
     ]]}, 'options': {}}, [220, 300])
 node('Таблица тем: прочитать', 'n8n-nodes-base.googleSheets', 4.5, {
     'operation': 'read', 'documentId': SHEET, 'sheetName': TAB, 'options': {}},
@@ -125,6 +126,9 @@ const taken = new Set(all.filter((r) => ['generating', 'review', 'published'].in
 const rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))
   && /^\d{4}-W\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);
 if (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается
+// Риск 23 в 2.10: модерация не успевает — новые черновики не генерируем, пока очередь review не разберут.
+const inReview = all.filter((r) => r.status === 'review').length;
+if (inReview >= Number(cfg.MAX_IN_REVIEW || Infinity)) return [];
 
 // Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.
 const store = $getWorkflowStaticData('global');
@@ -479,7 +483,7 @@ sheet_update('Таблица тем: итоговый статус', [1320, 900]
     'last_error': '={{ $json.last_error }}'}, cfg=SYNC_CFG)
 
 # ---------- связи ----------
-chain = ['Расписание: пн, ср, пт 06:00', 'Настройки', 'Таблица тем: прочитать', 'Выбрать тему и проверить бюджет',
+chain = ['Расписание: пн–пт 06:00', 'Настройки', 'Таблица тем: прочитать', 'Выбрать тему и проверить бюджет',
          'Таблица тем: status = generating', 'Сайт: GET /links', 'Сайт: GET /prices', 'Промпт: план статьи',
          'DeepSeek: план', 'Промпт: текст статьи', 'DeepSeek: текст', 'QC-1: автопроверки', 'QC-1 пройден?']
 for a, b in zip(chain, chain[1:]):

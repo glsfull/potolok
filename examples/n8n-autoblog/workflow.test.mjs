@@ -90,6 +90,15 @@ test('выбор темы: исчерпанный месячный бюджет 
   assert.throws(() => select(topics, store), /Бюджет токенов/);
 });
 
+test('выбор темы: очередь модерации заполнена (MAX_IN_REVIEW) — новые черновики не генерируем', () => {
+  setNow('2027-04-12T03:00:00Z');
+  const ids = new Set(topics.slice(0, settings.MAX_IN_REVIEW).map((t) => t.id));
+  const full = topics.map((t) => (ids.has(t.id) ? { ...t, status: 'review' } : t));
+  assert.deepEqual(select(full), []);
+  const almost = topics.map((t) => (t.id === topics[0].id ? { ...t, status: 'review' } : t));
+  assert.equal(select(almost).length, 1);
+});
+
 // ---------- QC-1 ----------
 const lightingTopic = { ...topics.find((t) => t.id === 'BLOG-032'), publish_slot: 0 };
 const allowedLinks = [lightingTopic.target_url, ...lightingTopic.extra_links.split(';').map((s) => s.trim())];
