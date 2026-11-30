@@ -7,13 +7,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 6 * * 1,3,5"
+              "expression": "0 6 * * 1-5"
             }
           ]
         }
       },
-      "id": "9f940c0d-f22b-5ea3-871d-d1915717861d",
-      "name": "Расписание: пн, ср, пт 06:00",
+      "id": "645ec1ea-fd7e-5c9a-a92a-9ccb69671f8a",
+      "name": "Расписание: пн–пт 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -102,6 +102,12 @@
               "name": "LOOKAHEAD_WEEKS",
               "value": 2,
               "type": "number"
+            },
+            {
+              "id": "c32ab32c-964a-50f3-9afa-85749d8e780b",
+              "name": "MAX_IN_REVIEW",
+              "value": 8,
+              "type": "number"
             }
           ]
         },
@@ -149,7 +155,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Берём одну тему со статусом ready и самой ранней неделей публикации,\n// но не дальше LOOKAHEAD_WEEKS недель вперёд: ритм публикаций задаёт таблица, а не cron.\nconst cfg = $('Настройки').first().json;\nfunction isoWeek(d) {\n  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));\n  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); // четверг этой недели\n  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));\n  const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);\n  return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\nconst horizon = isoWeek(new Date(Date.now() + Number(cfg.LOOKAHEAD_WEEKS || 0) * 7 * 86400000));\nconst all = $input.all().map((i) => i.json).filter((r) => r && r.id);\n// Шаг 1 из 2.5.3: тема не должна дублировать уже взятую в работу или опубликованную статью.\nconst norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();\nconst taken = new Set(all.filter((r) => ['generating', 'review', 'published'].includes(r.status)).map((r) => norm(r.main_keyword)));\nconst rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))\n  && /^\\d{4}-W\\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);\nif (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается\n\n// Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nconst used = (store.tokens && store.tokens[month]) || 0;\nif (used >= cfg.MONTHLY_TOKEN_BUDGET) {\n  throw new Error(`Бюджет токенов на ${month} исчерпан: ${used} из ${cfg.MONTHLY_TOKEN_BUDGET}`);\n}\n\nrows.sort((a, b) => String(a.publish_week).localeCompare(String(b.publish_week)) || String(a.id).localeCompare(String(b.id)));\nconst topic = rows[0];\n// Порядковый номер темы внутри своей недели: 0 → пн, 1 → ср, 2 → пт, 3 → вт, 4 → чт.\nconst publish_slot = all.filter((r) => r.publish_week === topic.publish_week && String(r.id) < String(topic.id)).length;\nreturn [{ json: { topic: { ...topic, publish_slot }, job_id: `${topic.id}-${cfg.PROMPT_VERSION}` } }];\n"
+        "jsCode": "// Берём одну тему со статусом ready и самой ранней неделей публикации,\n// но не дальше LOOKAHEAD_WEEKS недель вперёд: ритм публикаций задаёт таблица, а не cron.\nconst cfg = $('Настройки').first().json;\nfunction isoWeek(d) {\n  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));\n  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); // четверг этой недели\n  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));\n  const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);\n  return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\nconst horizon = isoWeek(new Date(Date.now() + Number(cfg.LOOKAHEAD_WEEKS || 0) * 7 * 86400000));\nconst all = $input.all().map((i) => i.json).filter((r) => r && r.id);\n// Шаг 1 из 2.5.3: тема не должна дублировать уже взятую в работу или опубликованную статью.\nconst norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();\nconst taken = new Set(all.filter((r) => ['generating', 'review', 'published'].includes(r.status)).map((r) => norm(r.main_keyword)));\nconst rows = all.filter((r) => r.status === 'ready' && !taken.has(norm(r.main_keyword))\n  && /^\\d{4}-W\\d{2}$/.test(String(r.publish_week)) && String(r.publish_week) <= horizon);\nif (rows.length === 0) return []; // нечего генерировать — воркфлоу тихо завершается\n// Риск 23 в 2.10: модерация не успевает — новые черновики не генерируем, пока очередь review не разберут.\nconst inReview = all.filter((r) => r.status === 'review').length;\nif (inReview >= Number(cfg.MAX_IN_REVIEW || Infinity)) return [];\n\n// Месячный бюджет токенов (2.5.3): счётчик хранится в static data активного воркфлоу.\nconst store = $getWorkflowStaticData('global');\nconst month = new Date().toISOString().slice(0, 7);\nconst used = (store.tokens && store.tokens[month]) || 0;\nif (used >= cfg.MONTHLY_TOKEN_BUDGET) {\n  throw new Error(`Бюджет токенов на ${month} исчерпан: ${used} из ${cfg.MONTHLY_TOKEN_BUDGET}`);\n}\n\nrows.sort((a, b) => String(a.publish_week).localeCompare(String(b.publish_week)) || String(a.id).localeCompare(String(b.id)));\nconst topic = rows[0];\n// Порядковый номер темы внутри своей недели: 0 → пн, 1 → ср, 2 → пт, 3 → вт, 4 → чт.\nconst publish_slot = all.filter((r) => r.publish_week === topic.publish_week && String(r.id) < String(topic.id)).length;\nreturn [{ json: { topic: { ...topic, publish_slot }, job_id: `${topic.id}-${cfg.PROMPT_VERSION}` } }];\n"
       },
       "id": "f5858989-662b-5edb-91dc-6b0842b7ef6e",
       "name": "Выбрать тему и проверить бюджет",
@@ -1095,7 +1101,7 @@
     }
   ],
   "connections": {
-    "Расписание: пн, ср, пт 06:00": {
+    "Расписание: пн–пт 06:00": {
       "main": [
         [
           {
