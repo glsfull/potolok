@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Стиль сайта «Свет на графите» — natyazhnyye-potolki.ru</title>
+<!-- Страница для согласования стиля с заказчиком. Использует боевой site.css заглушки,
+     поэтому всё, что здесь видно, совпадает с сайтом. На хостинг не выкладывается. -->
+<link rel="stylesheet" href="../public_html/assets/css/site.css">
+<style>
+  .sg-head { padding-block: 3.5rem 3rem; }
+  .sg-head h1 { max-width: 46rem; }
+  .sg-section { padding-block: 3rem; border-bottom: 1px solid var(--border); }
+  .sg-section > .container > h2 { margin-bottom: .35em; }
+  .sg-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: 1.5rem; }
+  .sg-swatch { border-radius: var(--radius); overflow: hidden; background: var(--white); box-shadow: var(--shadow); font-size: .875rem; }
+  .sg-swatch__color { height: 96px; display: flex; align-items: flex-end; padding: .6rem .8rem; font-weight: 800; font-size: 1.125rem; }
+  .sg-swatch__body { padding: .75rem .9rem 1rem; }
+  .sg-swatch__body b { display: block; }
+  .sg-swatch__body span { color: var(--muted); display: block; }
+  .sg-type { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
+  .sg-type > div { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: baseline; border-bottom: 1px dashed var(--border); padding-bottom: 1rem; }
+  .sg-type small { color: var(--muted); font-size: .8125rem; }
+  .sg-type .sg-sample { margin: 0; }
+  .sg-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1.25rem; }
+  .sg-panel { border-radius: var(--radius); padding: 1.5rem; }
+  .sg-panel--dark { background: var(--graphite-900); color: var(--paper); --focus: var(--cta); }
+  .sg-two { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.5rem; }
+  .sg-label { font-size: .8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .75rem; }
+  .sg-panel--dark .sg-label { color: var(--muted-dark); }
+  .sg-focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .sg-led { position: relative; height: 140px; border-radius: var(--radius); background: radial-gradient(120% 90% at 80% 0%, var(--graphite-700) 0%, var(--graphite-900) 55%); overflow: hidden; margin-top: 1.5rem; }
+  .sg-led .hero__light { top: 36px; }
+  .sg-rules { display: grid; gap: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.5rem; }
+  .sg-rules ul { margin: 0; padding-left: 1.2rem; }
+  .sg-rules li { margin-bottom: .4rem; }
+  .sg-do { border-top: 3px solid var(--success); }
+  .sg-dont { border-top: 3px solid var(--danger); }
+  .sg-joke { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  @media (max-width: 760px) { .sg-two, .sg-rules { grid-template-columns: 1fr; } .sg-type > div { grid-template-columns: 1fr; gap: .25rem; } }
+</style>
+</head>
+<body>
+
+<header class="hero sg-head">
+  <div class="hero__light" aria-hidden="true"></div>
+  <div class="container">
+    <p class="eyebrow">Стиль сайта · на согласование · 01.12.2026</p>
+    <h1>«Свет на графите»</h1>
+    <p class="lead">Тёмный графит — как потолок вечером, тёплая световая линия — как светодиодная подсветка, которую мы монтируем. Светлые «бумажные» блоки для текста и форм. Стиль рабочий: он используется на заглушке и в макетах этапа 3, а финальный логотип и брендбук утверждаются на этапе 3.</p>
+    <div class="sg-row">
+      <a class="logo" href="#" aria-label="Логотип">
+        <svg class="logo__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M8 13h24" stroke="#F6F4F0" stroke-width="2.5" stroke-linecap="round"/><path d="M11 20h18" stroke="#FFC76A" stroke-width="3" stroke-linecap="round"/><path d="M14 27h12" stroke="#F6F4F0" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <span class="logo__text"><span class="logo__name">Натяжные потолки</span><span class="logo__domain">Natyazhnyye-potolki.ru</span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="sg-section">
+  <div class="container">
+    <h2>1. Палитра</h2>
+    <p class="muted">Контраст указан по WCAG 2.1 для основной пары «текст/фон»: для обычного текста нужно ≥ 4,5:1, для рамок и иконок ≥ 3:1. Проверка — <code>experiments/contrast_check.py</code>.</p>
+    <div class="sg-grid">
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#111418;color:#F6F4F0">Aa</div><div class="sg-swatch__body"><b>Графит 900 · #111418</b><span>Первый экран, тёмные секции, подвал</span><span>Бумажный текст: 16,8:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#1A1F26;color:#A9B0BB">Aa</div><div class="sg-swatch__body"><b>Графит 800 · #1A1F26</b><span>Карточки на тёмном, cookie-баннер, кольцо фокуса</span><span>Серый текст: 7,6:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#2A313B;color:#F6F4F0">Aa</div><div class="sg-swatch__body"><b>Графит 700 · #2A313B</b><span>Линии и рамки на тёмном</span><span>Бумажный текст: 11,9:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#F6F4F0;color:#161A20;box-shadow:inset 0 0 0 1px #DDD8CF">Aa</div><div class="sg-swatch__body"><b>Бумага · #F6F4F0</b><span>Фон светлых секций и документов</span><span>Основной текст: 15,9:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#161A20;color:#F6F4F0">Aa</div><div class="sg-swatch__body"><b>Чернила · #161A20</b><span>Основной текст, текст на кнопке</span><span>На бумаге: 15,9:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#FFC76A;color:#161A20">Aa</div><div class="sg-swatch__body"><b>Световая линия · #FFC76A</b><span>Подсветка, акценты и цифры на тёмном</span><span>На графите: 12,0:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#F2A93B;color:#161A20">Aa</div><div class="sg-swatch__body"><b>Кнопка · #F2A93B</b><span>Только главное действие (замер). Наведение #FFB952</span><span>Чернила на кнопке: 8,7:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#8A4F00;color:#FFFFFF">Aa</div><div class="sg-swatch__body"><b>Ссылка · #8A4F00</b><span>Ссылки в тексте на светлом</span><span>На бумаге: 6,0:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#5A6270;color:#FFFFFF">Aa</div><div class="sg-swatch__body"><b>Приглушённый · #5A6270</b><span>Подписи и пояснения на светлом</span><span>На бумаге: 5,6:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#A9B0BB;color:#111418">Aa</div><div class="sg-swatch__body"><b>Приглушённый тёмный · #A9B0BB</b><span>Подписи на графите</span><span>На графите: 8,5:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#C2362B;color:#FFFFFF">Aa</div><div class="sg-swatch__body"><b>Ошибка · #C2362B</b><span>Ошибки в форме</span><span>На белом: 5,5:1</span></div></div>
+      <div class="sg-swatch"><div class="sg-swatch__color" style="background:#2E7D4F;color:#FFFFFF">Aa</div><div class="sg-swatch__body"><b>Успех · #2E7D4F</b><span>Заявка отправлена</span><span>На белом: 5,1:1</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sg-section">
+  <div class="container">
+    <h2>2. Шрифт и размеры</h2>
+    <p class="muted">Manrope (свободная лицензия OFL, кириллица). Один шрифт на весь сайт, хранится на нашем сервере: быстро и без внешних запросов. Заголовки — 800, текст — 400, акценты — 600–700. Размеры заголовков плавно меняются от телефона к десктопу.</p>
+    <div class="sg-type">
+      <div><small>H1 · 32–56 px · 800</small><p class="sg-sample" style="font-size:var(--fs-h1);font-weight:800;letter-spacing:-.02em;line-height:1.15">Натяжные потолки за&nbsp;1&nbsp;день</p></div>
+      <div><small>H2 · 24–36 px · 800</small><p class="sg-sample" style="font-size:var(--fs-h2);font-weight:800;letter-spacing:-.02em;line-height:1.15">Как проходит монтаж</p></div>
+      <div><small>H3 · 20 px · 700</small><p class="sg-sample h3">Бесплатный замер</p></div>
+      <div><small>Лид · 17–20 px · 400</small><p class="sg-sample lead">Монтирует наша бригада, без субподряда. Цена фиксируется в&nbsp;договоре.</p></div>
+      <div><small>Текст · 16 px · 400, интерлиньяж 1,6</small><p class="sg-sample">Замерщик приезжает с&nbsp;образцами полотен, считает смету на&nbsp;месте и&nbsp;оставляет её вам. <a href="#">Ссылка в&nbsp;тексте</a>.</p></div>
+      <div><small>Подпись · 13–14 px</small><p class="sg-sample eyebrow" style="margin:0">Москва · собственная бригада</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sg-section">
+  <div class="container">
+    <h2>3. Кнопки</h2>
+    <p class="muted">Оранжевая кнопка — одна на экран и только для главного действия «вызвать замерщика». Остальные действия — контурные кнопки. Высота не меньше 48 px, чтобы удобно попадать пальцем. Фокус с клавиатуры виден всегда.</p>
+    <div class="sg-two">
+      <div class="sg-panel card">
+        <p class="sg-label">На светлом</p>
+        <div class="sg-row" style="margin-top:0">
+          <button class="btn btn--cta" type="button">Вызвать замерщика</button>
+          <button class="btn btn--ghost" type="button">Написать в&nbsp;Telegram</button>
+        </div>
+        <div class="sg-row">
+          <button class="btn btn--cta sg-focus" type="button">Фокус с клавиатуры</button>
+          <button class="btn btn--cta" type="button" disabled>Неактивна</button>
+        </div>
+      </div>
+      <div class="sg-panel sg-panel--dark">
+        <p class="sg-label">На графите</p>
+        <div class="sg-row" style="margin-top:0">
+          <button class="btn btn--cta" type="button" style="background:var(--cta-hover);box-shadow:var(--glow)">Наведение: свечение</button>
+          <button class="btn btn--ghost" type="button">Позвонить</button>
+        </div>
+        <div class="sg-row">
+          <button class="btn btn--ghost sg-focus" type="button">Фокус с клавиатуры</button>
+          <button class="btn btn--ghost btn--sm" type="button">Маленькая</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sg-section">
+  <div class="container">
+    <h2>4. Форма заявки</h2>
+    <p class="muted">Минимум полей: имя, телефон с маской +7, комментарий по желанию и согласие на обработку данных. Ошибка показывается под полем словами, а не только цветом.</p>
+    <div class="sg-two">
+      <div class="card">
+        <div class="field"><label for="sg-a">Как к вам обращаться</label><input id="sg-a" type="text" placeholder="Анна"></div>
+        <div class="field"><label for="sg-b">Телефон — в фокусе</label><input id="sg-b" type="tel" value="+7 (916" style="border-color:var(--graphite-800);box-shadow:0 0 0 3px rgba(242,169,59,.45)"></div>
+        <div class="field"><label for="sg-c">Комментарий <span class="muted">— необязательно</span></label><textarea id="sg-c" rows="2" placeholder="Например: 2 комнаты, около 35 м²"></textarea></div>
+      </div>
+      <div class="card">
+        <div class="field field--error"><label for="sg-d">Телефон — ошибка</label><input id="sg-d" type="tel" value="+7 (916) 12" aria-invalid="true"><p class="field__error">Проверьте номер: нужен российский телефон из 10 цифр после +7.</p></div>
+        <div class="field"><label class="check"><input type="checkbox" checked><span>Даю <a href="#">согласие на обработку персональных данных</a> и принимаю <a href="#">политику</a></span></label></div>
+        <button class="btn btn--cta btn--block" type="button">Вызвать замерщика бесплатно</button>
+        <p class="form-status form-status--ok">Заявка принята. Перезвоним в рабочее время.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section--dark sg-section" style="border-bottom:0">
+  <div class="container">
+    <h2>5. Мотив: световая линия</h2>
+    <p class="lead">Тонкая тёплая линия с мягким свечением — главный узнаваемый элемент. Она стоит в верхней части тёмных блоков, как подсветка вдоль потолка. Не больше одной линии на экран.</p>
+    <div class="sg-led"><div class="hero__light" aria-hidden="true"></div></div>
+    <div class="sg-two">
+      <div>
+        <p class="sg-label">Цена и факты</p>
+        <p class="price-badge"><span class="price-badge__value">от&nbsp;337&nbsp;₽/м²</span><span class="price-badge__note">матовое полотно MSD; итог — после замера, в&nbsp;договоре</span></p>
+        <ul class="hero__facts">
+          <li><b>1 день</b><span>монтаж в&nbsp;квартире</span></li>
+          <li><b>0 ₽</b><span>замер и&nbsp;образцы</span></li>
+          <li><b>Договор</b><span>цена не&nbsp;меняется</span></li>
+        </ul>
+      </div>
+      <div>
+        <p class="sg-label">Шаги</p>
+        <ol class="steps">
+          <li><b>Заявка</b><span>оставляете телефон или звоните</span></li>
+          <li><b>Замер</b><span>бесплатно, с&nbsp;образцами полотен</span></li>
+          <li><b>Договор</b><span>фиксируем цену и&nbsp;дату</span></li>
+          <li><b>Монтаж</b><span>за&nbsp;1&nbsp;день, чисто</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sg-section">
+  <div class="container">
+    <h2>6. Карточки</h2>
+    <ul class="features">
+      <li class="feature"><span class="feature__icon" aria-hidden="true">01</span><h3>Своя бригада</h3><p>Монтируют наши мастера, без субподряда. За&nbsp;результат отвечает одна команда.</p></li>
+      <li class="feature"><span class="feature__icon" aria-hidden="true">02</span><h3>Полотна MSD</h3><p>Матовые, сатиновые и&nbsp;глянцевые полотна с&nbsp;сертификатами. Образцы привезём на&nbsp;замер.</p></li>
+      <li class="feature"><span class="feature__icon" aria-hidden="true">03</span><h3>Цена в&nbsp;договоре</h3><p>Считаем на&nbsp;замере, фиксируем в&nbsp;договоре. Доплат «по&nbsp;факту» не&nbsp;будет.</p></li>
+      <li class="feature"><span class="feature__icon" aria-hidden="true">04</span><h3>Гарантия</h3><p>Письменная гарантия на&nbsp;монтаж и&nbsp;на&nbsp;полотно.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sg-section">
+  <div class="container">
+    <h2>7. Правила</h2>
+    <div class="sg-rules">
+      <div class="card sg-do">
+        <h3>Делаем</h3>
+        <ul>
+          <li>Графит — фон «вау-блоков» (первый экран, шаги, подвал), бумага — фон для чтения и форм.</li>
+          <li>Оранжевый — только главное действие. Световая линия — акцент, а не заливка.</li>
+          <li>Реальные фото объектов (этап 3) — тёплый свет, без стоковых интерьеров.</li>
+          <li>Цифры конкретные и проверяемые: «от 337 ₽/м² за полотно», «1 день».</li>
+          <li>Шутки — по одной на экран и только из согласованного списка ТЗ.</li>
+        </ul>
+        <p class="sg-joke">Натягиваем потолки, а&nbsp;не&nbsp;сроки.</p>
+      </div>
+      <div class="card sg-dont">
+        <h3>Не делаем</h3>
+        <ul>
+          <li>Неон, кислотные цвета, градиенты «радуга» и мигающие баннеры.</li>
+          <li>Две оранжевые кнопки рядом или оранжевый текст на светлом фоне (он нечитаем).</li>
+          <li>Серый текст светлее #5A6270 на бумаге — проваливает контраст.</li>
+          <li>Всплывающие окна поверх формы и автозапуск видео.</li>
+          <li>Обещания без договора: «бесплатно навсегда», «самые низкие цены в Москве».</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+</body>
+</html>
