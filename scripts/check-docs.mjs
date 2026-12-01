@@ -6,6 +6,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, parseRows } from '../examples/n8n-autoblog/csv.mjs';
+import { loadAndRender, JSON_PATH as FORMS_JSON, MD_PATH as FORMS_MD } from '../experiments/render_forms_map.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(resolve(root, p), 'utf8');
@@ -285,9 +286,26 @@ if (stageTotal) {
   check(num(stageTotal[rates.length + 3]) === stageRub && stageRub === sums[1], '2.9.2: итог стоимости не совпадает с 2.9.3');
 }
 
+// ---------- Этап 2: карта форм и целей Метрики ----------
+const formsData = JSON.parse(read(FORMS_JSON));
+check(read(FORMS_MD) === loadAndRender(root), `${FORMS_MD} не совпадает с ${FORMS_JSON}: node experiments/render_forms_map.mjs`);
+const formIdSet = new Set(formsData.forms.map((f) => f.id));
+const goalIdSet = new Set(formsData.goals.map((g) => g.id));
+check(formIdSet.size === formsData.forms.length && goalIdSet.size === formsData.goals.length, `${FORMS_JSON}: повторяются коды форм или целей`);
+for (const f of formsData.forms) {
+  for (const g of f.goals) check(goalIdSet.has(g), `${FORMS_JSON}: форма ${f.id} ссылается на неизвестную цель ${g}`);
+}
+for (const p of formsData.pages) {
+  for (const f of p.forms) check(formIdSet.has(f), `${FORMS_JSON}: шаблон ${p.id} — неизвестная форма ${f}`);
+  for (const g of p.goals) check(goalIdSet.has(g), `${FORMS_JSON}: шаблон ${p.id} — неизвестная цель ${g}`);
+}
+const usedGoals = new Set([...formsData.forms.flatMap((f) => f.goals), ...formsData.pages.flatMap((p) => p.goals)]);
+for (const g of goalIdSet) check(usedGoals.has(g), `${FORMS_JSON}: цель ${g} не привязана ни к форме, ни к шаблону`);
+
 // ---------- Локальные ссылки в Markdown ----------
-const stageDocs = readdirSync(resolve(root, 'docs/stage-1')).filter((f) => f.endsWith('.md')).map((f) => `docs/stage-1/${f}`);
-for (const file of ['README.md', 'docs/TZ.md', 'site/stub/README.md', ...stageDocs]) {
+const mdIn = (dir) => (existsSync(resolve(root, dir)) ? readdirSync(resolve(root, dir)).filter((f) => f.endsWith('.md')).map((f) => `${dir}/${f}`) : []);
+const stageDocs = [...mdIn('docs/stage-1'), ...mdIn('docs/stage-2')];
+for (const file of ['README.md', 'docs/TZ.md', 'site/stub/README.md', 'site/staging/README.md', ...stageDocs]) {
   const text = read(file);
   for (const [, href] of text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
     if (/^[a-z]+:/i.test(href)) continue;
