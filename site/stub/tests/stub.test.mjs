@@ -242,3 +242,26 @@ test('без config.php: данные заказчика из settings.php, се
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('тестовый стенд: noindex на всех страницах, ссылки на адрес стенда', { skip, timeout: 30_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'np-stub-staging-'));
+  const server = await startPhp(writeConfig(dir, {
+    storage_dir: join(dir, 'storage'), base_url: 'https://naketano.ru/', noindex: true,
+  }));
+  try {
+    for (const path of ['/', '/politika-konfidencialnosti/', '/politika-cookie/', '/soglasie-na-obrabotku-personalnyh-dannyh/']) {
+      const res = await fetch(`${server.base}${path}`);
+      assert.equal(res.status, 200, path);
+      assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path);
+      const html = await res.text();
+      assert.match(html, /<meta name="robots" content="noindex, nofollow">/, path);
+      assert.match(html, /<link rel="canonical" href="https:\/\/naketano\.ru\//, path);
+    }
+  } finally {
+    server.proc.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // На боевом домене (без noindex) главная открыта для индексации.
+  const prod = await (await fetch(`${base}/`)).text();
+  assert.match(prod, /<meta name="robots" content="index, follow">/);
+});

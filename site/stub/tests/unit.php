@@ -151,12 +151,17 @@ same('Notifier: URL Bot API и чаты', [['https://tg.example/bot1:x/sendMessa
 $n = new Notifier($tgConfig(false), static fn (): bool => false);
 same('Notifier: сбой Telegram → false', ['telegram' => false], $n->send($lead, 'db-1'));
 $mails = [];
-$n = new Notifier(['mail' => ['enabled' => true, 'to' => ['m@example.test'], 'from' => 'no-reply@example.test']], null, static function (string $to, string $subject, string $body) use (&$mails): bool {
-    $mails[] = [$to, $body];
+$mailer = static function (string $to, string $subject, string $body) use (&$mails): bool {
+    $mails[] = [$to, $body, $subject];
     return true;
-});
+};
+$n = new Notifier(['mail' => ['enabled' => true, 'to' => ['m@example.test'], 'from' => 'no-reply@example.test']], null, $mailer);
 same('Notifier: e-mail', ['mail' => true], $n->send($lead, 'db-2'));
 check('Notifier: в письме полный номер и версия согласия', str_contains($mails[0][1] ?? '', '+7 (916) 123-45-67') && str_contains($mails[0][1] ?? '', '2026-12-01'));
+$subject = static fn (string $encoded): string => base64_decode(substr($encoded, 10, -2));
+same('Notifier: тема письма — боевой домен по умолчанию', 'Заявка db-2 с natyazhnyye-potolki.ru', $subject($mails[0][2] ?? ''));
+(new Notifier(['base_url' => 'https://naketano.ru/', 'mail' => ['enabled' => true, 'to' => ['m@example.test'], 'from' => 'no-reply@example.test']], null, $mailer))->send($lead, 'db-3');
+same('Notifier: тема письма со стенда — домен стенда', 'Заявка db-3 с naketano.ru', $subject($mails[1][2] ?? ''));
 
 // ---------- LeadStore ----------
 $dir = tmpdir();

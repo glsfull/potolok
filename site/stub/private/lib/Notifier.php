@@ -68,7 +68,9 @@ final class Notifier
 
         $mail = $this->config['mail'] ?? [];
         if (!empty($mail['enabled']) && !empty($mail['to'])) {
-            $subject = '=?UTF-8?B?' . base64_encode('Заявка ' . $id . ' с natyazhnyye-potolki.ru') . '?=';
+            // В теме — домен из base_url: заявки с тестового стенда не спутать с боевыми.
+            $host = (string) (parse_url((string) ($this->config['base_url'] ?? ''), PHP_URL_HOST) ?: 'natyazhnyye-potolki.ru');
+            $subject = '=?UTF-8?B?' . base64_encode('Заявка ' . $id . ' с ' . $host) . '?=';
             $meta = $lead['meta'] ?? [];
             $body = implode("\n", [
                 'Новая заявка на бесплатный замер (сайт-заглушка).',

@@ -185,6 +185,11 @@ function np_render(string $template, array $page, array $vars = []): void
 {
     http_response_code($page['status'] ?? 200);
     header('Content-Type: text/html; charset=UTF-8');
+    if (np_cfg('noindex', false) === true) {
+        // Тестовый стенд: ни одна страница не попадает в индекс.
+        header('X-Robots-Tag: noindex, nofollow');
+        $page['robots'] = 'noindex, nofollow';
+    }
     $page['content'] = np_partial($template, $vars + ['page' => $page]);
     echo np_partial('layout', ['page' => $page]);
 }

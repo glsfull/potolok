@@ -16,6 +16,11 @@ return [
     // Канонический адрес сайта (без www, со слешем в конце).
     'base_url' => 'https://natyazhnyye-potolki.ru/',
 
+    // Тестовый стенд (например, naketano.ru): true закрывает все страницы от индексации
+    // (meta robots и заголовок X-Robots-Tag «noindex, nofollow»), чтобы копия не стала
+    // зеркалом боевого домена. Включается в config.php стенда; на боевом домене — false.
+    'noindex' => false,
+
     // Секрет подписи токена формы. Пусто — берётся/создаётся storage/secret.key.
     // Задать вручную можно в config.php: php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
     'secret' => '',
