@@ -2,7 +2,7 @@
 // Проверка согласованности ТЗ и приложений: структура разделов, допущения ↔ открытые вопросы,
 // CSV-шаблоны (ядро, темы блога), воркфлоу n8n, локальные ссылки. Без зависимостей.
 // Запуск: node scripts/check-docs.mjs  (код выхода 1 при ошибках)
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, parseRows } from '../examples/n8n-autoblog/csv.mjs';
@@ -142,6 +142,71 @@ const sortedWeeks = blog.map((r) => r.publish_week);
 check(sortedWeeks.join() === [...sortedWeeks].sort().join(), 'blog-topics.csv: темы должны идти по publish_week');
 check(tz.includes(`${blog.length} статей`) || tz.includes(`${blog.length} тем`), `ТЗ: число тем блога (${blog.length}) не упоминается в тексте`);
 
+// ---------- Полное ядро этапа 1 (критерии 2–3 флажка F1) ----------
+// Собирается experiments/build_semantic_core.py: формат 2.12.1 + частотности и источник.
+const FULL_HEADER = [...CORE_HEADER, 'freq_exact_ru', 'freq_base_ru', 'freq_region1_est', 'source'];
+const SERVICE_URLS = /^\/(blog|politika-|soglasie-|polzovatelskoe-|rekvizity|spasibo|karta-sayta)/;
+const CLASS_OF = (f) => (f >= 1000 ? 'ВЧ' : f >= 100 ? 'СЧ' : 'НЧ');
+const FREQ_CLASS = { 'ВЧ': '>=1000', 'СЧ': '100-999', 'НЧ': '<100' };
+const fullText = read('docs/appendix/semantic-core-full.csv');
+check(parseRows(fullText)[0].join() === FULL_HEADER.join(), 'semantic-core-full.csv: заголовок не совпадает с 2.12.1 + доп. столбцы');
+const full = parseCsv(fullText);
+check(full.length >= 1500, `semantic-core-full.csv: ${full.length} фраз, для F1 нужно ≥ 1 500`);
+const fullQueries = new Set();
+const fullClusters = new Map();
+full.forEach((r, i) => {
+  const at = `semantic-core-full.csv:${i + 2}`;
+  check(r.intent === 'коммерческий', `${at}: в коммерческом ядре intent «${r.intent}»`);
+  check(mapUrls.has(r.url) && !SERVICE_URLS.test(r.url), `${at}: URL ${r.url} нет в карте 2.3.3 или это блог/служебная страница`);
+  check(!fullQueries.has(r.query), `${at}: запрос «${r.query}» повторяется`);
+  fullQueries.add(r.query);
+  // Класс — по реальной частотности Wordstat, а пока её нет — по оценке для региона 1.
+  const f = r.freq_exact_ws === '' ? Number(r.freq_region1_est) : Number(r.freq_exact_ws);
+  check(/^\d+$/.test(r.freq_region1_est) && (r.freq_exact_ws === '' || /^\d+$/.test(r.freq_exact_ws)), `${at}: частотности должны быть целыми числами`);
+  check(f >= 5, `${at}: частотность ${f} < 5 — фраза должна быть вычищена (2.4.1, шаг 3)`);
+  check(r.query_type === CLASS_OF(f) && r.freq_class_estimate === FREQ_CLASS[r.query_type], `${at}: класс ${r.query_type} не соответствует частотности ${f}`);
+  check(['0', '1'].includes(r.is_main), `${at}: is_main «${r.is_main}»`);
+  if (r.is_main === '1') {
+    check(r.title.length >= 50 && r.title.length <= 70, `${at}: title ${r.title.length} символов (нужно 50–70)`);
+    check(r.description.length >= 120 && r.description.length <= 160, `${at}: description ${r.description.length} символов (нужно 120–160)`);
+    check(r.h1 && r.h1 !== r.title, `${at}: H1 пустой или совпадает с title`);
+  } else {
+    check(!r.title && !r.h1 && !r.description, `${at}: метатеги заполняются только в строке is_main=1`);
+  }
+  if (!fullClusters.has(r.cluster)) fullClusters.set(r.cluster, []);
+  fullClusters.get(r.cluster).push(r);
+});
+const fullUrlOwner = new Map();
+for (const [cluster, rows] of fullClusters) {
+  check(rows.filter((r) => r.is_main === '1').length === 1, `Полное ядро: в кластере «${cluster}» должна быть ровно одна строка is_main=1`);
+  const urls = new Set(rows.map((r) => r.url));
+  check(urls.size === 1, `Полное ядро: у кластера «${cluster}» несколько URL`);
+  const [u] = urls;
+  check(!fullUrlOwner.has(u), `Полное ядро: URL ${u} у двух кластеров`);
+  fullUrlOwner.set(u, cluster);
+  // Название кластера и URL — те же, что в черновике 2.12.1 (метатеги берутся оттуда).
+  check(urlOwner.get(u) === cluster, `Полное ядро: кластер «${cluster}» ↔ ${u} не совпадает с semantic-core.csv`);
+}
+for (const t of blog) check(!fullQueries.has(t.main_keyword), `blog-topics.csv: main_keyword «${t.main_keyword}» есть в коммерческом ядре (каннибализация)`);
+const blogPhrases = parseCsv(read('docs/appendix/semantic-core-blog.csv'));
+for (const [i, r] of blogPhrases.entries()) {
+  const at = `semantic-core-blog.csv:${i + 2}`;
+  check(!fullQueries.has(r.query), `${at}: «${r.query}» одновременно в коммерческом ядре`);
+  check(blogCategories.has(r.category), `${at}: категории /blog/${r.category}/ нет в карте 2.3.3`);
+  check(r.blog_topic === '' || ids.has(r.blog_topic), `${at}: темы ${r.blog_topic} нет в blog-topics.csv`);
+}
+const coreReport = JSON.parse(read('docs/stage-1/yadro-otchet.json'));
+check(coreReport.core_total === full.length && coreReport.core_clusters === fullClusters.size && coreReport.info_total === blogPhrases.length,
+  'yadro-otchet.json: цифры не совпадают с CSV — перезапустите experiments/build_semantic_core.py');
+// «2 645» в тексте = 2645: пробелы между разрядами не мешают сверке.
+const digits = (text) => text.replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, '$1');
+const tzDigits = digits(tz);
+check(tzDigits.includes(`${full.length} фраз`) && tzDigits.includes(`${fullClusters.size} коммерческ`),
+  `ТЗ: числа полного ядра в тексте не совпадают с файлом (${full.length} фраз, ${fullClusters.size} коммерческих кластеров)`);
+const coreDoc = digits(read('docs/stage-1/semanticheskoe-yadro.md'));
+check(coreDoc.includes(`${full.length} фраз`) && coreDoc.includes(`${fullClusters.size} кластер`) && coreDoc.includes(`${blogPhrases.length} информационн`),
+  'semanticheskoe-yadro.md: числа не совпадают с CSV — перезапустите experiments/render_core_report.py');
+
 // ---------- Воркфлоу n8n ----------
 const wf = JSON.parse(read('docs/appendix/n8n-autoblog-workflow.json'));
 const names = wf.nodes.map((n) => n.name);
@@ -221,7 +286,8 @@ if (stageTotal) {
 }
 
 // ---------- Локальные ссылки в Markdown ----------
-for (const file of ['README.md', 'docs/TZ.md']) {
+const stageDocs = readdirSync(resolve(root, 'docs/stage-1')).filter((f) => f.endsWith('.md')).map((f) => `docs/stage-1/${f}`);
+for (const file of ['README.md', 'docs/TZ.md', 'site/stub/README.md', ...stageDocs]) {
   const text = read(file);
   for (const [, href] of text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
     if (/^[a-z]+:/i.test(href)) continue;
@@ -234,4 +300,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  ✗ ${e}`);
   process.exit(1);
 }
-console.log(`check-docs: OK — ${checks} проверок (запросов ядра: ${core.length}, кластеров: ${byCluster.size}, тем блога: ${blog.length}, узлов n8n: ${names.length}, открытых вопросов: ${qIds.length}, допущений: ${assumptionLines.length})`);
+console.log(`check-docs: OK — ${checks} проверок (запросов черновика ядра: ${core.length}, кластеров: ${byCluster.size}, полное ядро: ${full.length} фраз в ${fullClusters.size} кластерах, тем блога: ${blog.length}, узлов n8n: ${names.length}, открытых вопросов: ${qIds.length}, допущений: ${assumptionLines.length})`);
