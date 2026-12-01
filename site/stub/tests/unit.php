@@ -16,6 +16,7 @@ use Np\Stub\LeadValidator;
 use Np\Stub\Notifier;
 use Np\Stub\Phone;
 use Np\Stub\RateLimiter;
+use Np\Stub\Requisites;
 
 $failures = 0;
 $count = 0;
@@ -96,7 +97,7 @@ try {
 } catch (InvalidArgumentException) {
     $threw = true;
 }
-check('FormToken: секрет-заглушка из config.sample.php не принимается', $threw);
+check('FormToken: секрет-заглушка REPLACE_WITH_RANDOM_64_HEX не принимается', $threw);
 
 // ---------- LeadValidator ----------
 $valid = ['name' => ' Анна ', 'phone' => '+7 (916) 123-45-67', 'comment' => '<b>2 комнаты</b>', 'consent' => '1', 'utm_source' => 'yandex', 'page_url' => '/'];
@@ -244,6 +245,42 @@ $svc = new LeadService($config, new FormToken($secret), new RateLimiter(tmpdir()
 same('LeadService: нет хранилища, но Telegram доставил — 200', 200, @$svc->handle($form(), '10.0.0.1', $now + 10)['status']);
 $svc = new LeadService($config, new FormToken($secret), new RateLimiter(tmpdir()), new LeadStore([], $blocked . '/leads'), new Notifier($config, static fn (): bool => false));
 same('LeadService: не сохранили и не доставили — 500', 500, @$svc->handle($form(), '10.0.0.1', $now + 10)['status']);
+
+// ---------- Настройки: settings.php + config.php, автосекрет, реквизиты ----------
+$settings = require __DIR__ . '/../private/settings.php';
+same('settings: телефон заказчика (issue #7)', '+79969771843', $settings['company']['phone']);
+same('settings: e-mail для заявок (Q27)', ['glsfull@ya.ru'], $settings['mail']['to']);
+check('settings: e-mail-уведомления включены без config.php', $settings['mail']['enabled'] === true);
+same('settings: цена «от» 319 ₽/м² (Q9)', '319', $settings['company']['price_from']);
+same('settings: пн–пт 09:00–18:00 (Q16)', [['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], '09:00', '18:00'],
+    [$settings['company']['days'], $settings['company']['opens'], $settings['company']['closes']]);
+same('settings: WhatsApp и Telegram по номеру', ['https://wa.me/79969771843', 'https://t.me/+79969771843'],
+    [$settings['company']['whatsapp'], $settings['company']['telegram']]);
+check('settings: до уведомления РКН полные данные в Telegram не уходят', $settings['telegram']['rkn_cross_border_notified'] === false);
+check('settings: секретов в файле нет', $settings['secret'] === '' && $settings['db']['password'] === '' && $settings['telegram']['bot_token'] === '');
+
+$merged = np_merge_config($settings, ['db' => ['dsn' => 'mysql:x'], 'telegram' => ['enabled' => true, 'chat_ids' => ['-1']], 'mail' => ['to' => []]]);
+same('np_merge_config: вложенный ключ перекрывается, соседние остаются', ['mysql:x', ''], [$merged['db']['dsn'], $merged['db']['user']]);
+same('np_merge_config: список заменяется целиком', [['-1'], []], [$merged['telegram']['chat_ids'], $merged['mail']['to']]);
+same('np_merge_config: остальное из settings.php', ['https://api.telegram.org', '+79969771843'], [$merged['telegram']['api_base'], $merged['company']['phone']]);
+
+$secretDir = tmpdir() . '/storage';
+$s1 = np_secret(['secret' => '', 'storage_dir' => $secretDir]);
+check('np_secret: без секрета создаётся storage/secret.key (64 hex)', preg_match('/^[0-9a-f]{64}$/', $s1) === 1 && is_file($secretDir . '/secret.key'), $s1);
+same('np_secret: файл секрета с правами 0600', '600', substr(sprintf('%o', fileperms($secretDir . '/secret.key')), -3));
+same('np_secret: при повторном вызове секрет тот же', $s1, np_secret(['secret' => 'REPLACE_WITH_RANDOM_64_HEX', 'storage_dir' => $secretDir]));
+same('np_secret: секрет из config.php главнее файла', str_repeat('ef', 32), np_secret(['secret' => str_repeat('ef', 32), 'storage_dir' => $secretDir]));
+$blockedStorage = tmpdir() . '/file';
+touch($blockedStorage);
+same('np_secret: каталог недоступен — пусто (заявки выключатся)', '', @np_secret(['secret' => '', 'storage_dir' => $blockedStorage . '/storage']));
+
+check('Requisites: ИНН юрлица с верной контрольной цифрой', Requisites::isValidInn('7707083893'));
+check('Requisites: ИНН ИП/физлица (12 цифр)', Requisites::isValidInn('500100732259'));
+check('Requisites: ИНН 000000000 из issue #7 некорректен', !Requisites::isValidInn('000000000'));
+check('Requisites: ИНН из нулей и с неверной контрольной цифрой', !Requisites::isValidInn('0000000000') && !Requisites::isValidInn('7707083894'));
+check('Requisites: ОГРН юрлица (13 цифр)', Requisites::isValidOgrn('1027700132195'));
+check('Requisites: ОГРНИП (15 цифр)', Requisites::isValidOgrn('304500116000157'));
+check('Requisites: ОГРН с неверной контрольной цифрой и пустой', !Requisites::isValidOgrn('1027700132196') && !Requisites::isValidOgrn(''));
 
 echo "\n{$count} проверок, ошибок: {$failures}\n";
 exit($failures > 0 ? 1 : 0);

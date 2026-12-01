@@ -34,6 +34,35 @@ const freePort = () => new Promise((resolve, reject) => {
   });
 });
 
+const writeConfig = (dir, config) => {
+  const json = JSON.stringify(config).replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+  const path = join(dir, 'config.php');
+  writeFileSync(path, `<?php return json_decode('${json}', true, 512, JSON_THROW_ON_ERROR);\n`);
+  return path;
+};
+
+async function startPhp(configPath) {
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  const proc = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', join(stubDir, 'public_html')], {
+    env: { ...process.env, NP_STUB_CONFIG: configPath },
+    stdio: 'ignore',
+  });
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    try {
+      await fetch(`${url}/robots.txt`);
+      return { proc, base: url };
+    } catch (err) {
+      if (Date.now() > deadline) {
+        proc.kill();
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+}
+
 let php;
 let telegram;
 let base;
@@ -61,7 +90,7 @@ before(async () => {
     company: {
       name: 'Натяжные потолки', domain: 'Natyazhnyye-potolki.ru', phone: '+74950000000', email: 'info@example.test',
       address: 'Москва, ул. Люблинская, д. 141', street: 'ул. Люблинская, д. 141', postal_code: '', hours: 'Ежедневно с 9:00 до 21:00',
-      opens: '09:00', closes: '21:00', telegram: '', whatsapp: '', max: '', yandex_maps: '', price_from: '337',
+      opens: '09:00', closes: '21:00', telegram: '', whatsapp: '', max: '', yandex_maps: '', price_from: '345',
       price_note: 'матовое полотно MSD', legal_name: '', inn: '', ogrn: '',
     },
     yandex: { metrika_id: '', verification: '' },
@@ -74,26 +103,9 @@ before(async () => {
     mail: { enabled: false, to: [], from: 'no-reply@example.test' },
     storage_dir: join(work, 'storage'),
   };
-  const json = JSON.stringify(config).replaceAll('\\', '\\\\').replaceAll("'", "\\'");
-  const configPath = join(work, 'config.php');
-  writeFileSync(configPath, `<?php return json_decode('${json}', true, 512, JSON_THROW_ON_ERROR);\n`);
+  const configPath = writeConfig(work, config);
 
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', join(stubDir, 'public_html')], {
-    env: { ...process.env, NP_STUB_CONFIG: configPath },
-    stdio: 'ignore',
-  });
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    try {
-      await fetch(`${base}/robots.txt`);
-      break;
-    } catch (err) {
-      if (Date.now() > deadline) throw err;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+  ({ proc: php, base } = await startPhp(configPath));
 });
 
 after(() => {
@@ -124,7 +136,7 @@ test('страницы заглушки отвечают 200 и содержат
   assert.match(html, /<h1>Натяжные потолки в&nbsp;Москве/);
   assert.match(html, /<link rel="canonical" href="https:\/\/natyazhnyye-potolki\.ru\/">/);
   assert.match(html, /application\/ld\+json/);
-  assert.match(html, /от&nbsp;337&nbsp;₽\/м²/);
+  assert.match(html, /от&nbsp;345&nbsp;₽\/м²/, 'цена «от» берётся из config.php поверх settings.php');
   assert.match(html, /href="tel:\+74950000000"/);
   assert.doesNotMatch(html, /mc\.yandex\.ru\/metrika/, 'Метрика не грузится без номера счётчика и согласия');
   for (const path of ['/politika-konfidencialnosti/', '/soglasie-na-obrabotku-personalnyh-dannyh/', '/politika-cookie/', '/spasibo/']) {
@@ -196,4 +208,37 @@ test('заявка: ошибки полей, чужой Origin, GET и подд�
 
   const forged = await lead({ name: 'Анна', phone: '9161234568', consent: '1', token: '1800000000.' + '0'.repeat(64) }, { Accept: 'application/json' });
   assert.equal(forged.status, 400);
+});
+
+test('без config.php: данные заказчика из settings.php, секрет формы создаётся сам', { skip, timeout: 30_000 }, async () => {
+  // В конфиге только каталог хранилища (чтобы не писать в репозиторий) — всё остальное из settings.php.
+  const dir = mkdtempSync(join(tmpdir(), 'np-stub-default-'));
+  const storage = join(dir, 'storage');
+  const server = await startPhp(writeConfig(dir, { storage_dir: storage }));
+  try {
+    const html = await (await fetch(`${server.base}/`)).text();
+    assert.match(html, /name="token" value="\d+\.[0-9a-f]{64}"/, 'форма получает токен без ручного секрета');
+    assert.match(readFileSync(join(storage, 'secret.key'), 'utf8'), /^[0-9a-f]{64}\n$/);
+    assert.match(html, /от&nbsp;319&nbsp;₽\/м²/);
+    assert.match(html, /href="tel:\+79969771843"/);
+    assert.match(html, /href="https:\/\/wa\.me\/79969771843"/);
+    assert.match(html, /href="https:\/\/t\.me\/\+79969771843"/);
+    assert.match(html, /glsfull@ya\.ru/);
+    assert.match(html, /Пн–Пт с 9:00 до 18:00, сб и вс — выходные/);
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.deepEqual(ld.openingHoursSpecification[0].dayOfWeek, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+    assert.equal(ld.openingHoursSpecification[0].closes, '18:00');
+    assert.equal(ld.priceRange, 'от 319 ₽/м²');
+    assert.equal(ld.telephone, '+79969771843');
+
+    const policy = await (await fetch(`${server.base}/politika-konfidencialnosti/`)).text();
+    assert.match(policy, /ООО «Ромашка»/);
+    assert.doesNotMatch(policy, /ИНН 000000000/, 'некорректный ИНН на сайт не выводится');
+    assert.match(policy, /Реквизиты оператора \(наименование, ИНН и ОГРН\) уточняются/);
+    const thanks = await (await fetch(`${server.base}/spasibo/`)).text();
+    assert.match(thanks, /перезвоним в&nbsp;ближайший рабочий день/);
+  } finally {
+    server.proc.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

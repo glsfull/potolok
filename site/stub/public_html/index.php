@@ -37,12 +37,12 @@ $org = array_filter([
     ],
     'openingHoursSpecification' => [[
         '@type' => 'OpeningHoursSpecification',
-        'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+        'dayOfWeek' => array_values((array) np_cfg('company.days', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])),
         'opens' => np_cfg('company.opens'),
         'closes' => np_cfg('company.closes'),
     ]],
     'sameAs' => array_values(array_filter([
-        np_cfg('company.yandex_maps'), np_cfg('company.telegram'), np_cfg('company.max'),
+        np_cfg('company.yandex_maps'), np_cfg('company.telegram'), np_cfg('company.whatsapp'), np_cfg('company.max'),
     ])) ?: null,
 ], static fn ($v) => $v !== null && $v !== '');
 

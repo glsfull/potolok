@@ -21,9 +21,9 @@ spl_autoload_register(static function (string $class): void {
 });
 
 /**
- * Конфиг: private/config.php; путь можно переопределить переменной окружения
- * NP_STUB_CONFIG (используют тесты). Без config.php берётся config.sample.php —
- * страницы работают, а приём заявок выключен до настройки секрета.
+ * Конфиг = private/settings.php (публичные данные, в Git) + private/config.php
+ * (секреты, не в Git; путь можно переопределить переменной окружения
+ * NP_STUB_CONFIG — так делают тесты). Без config.php заглушка тоже работает.
  *
  * @return array<string, mixed>
  */
@@ -31,13 +31,71 @@ function np_config(): array
 {
     static $config = null;
     if ($config === null) {
+        $config = require __DIR__ . '/settings.php';
         $path = getenv('NP_STUB_CONFIG') ?: __DIR__ . '/config.php';
-        if (!is_file($path)) {
-            $path = __DIR__ . '/config.sample.php';
+        if (is_file($path)) {
+            $config = np_merge_config($config, require $path);
         }
-        $config = require $path;
+        $config['secret'] = np_secret($config);
     }
     return $config;
+}
+
+/**
+ * Сливает настройки: ассоциативные массивы — рекурсивно, списки и скаляры — заменяются.
+ *
+ * @param array<string, mixed> $base
+ * @param array<string, mixed> $override
+ * @return array<string, mixed>
+ */
+function np_merge_config(array $base, array $override): array
+{
+    foreach ($override as $key => $value) {
+        if (is_array($value) && !array_is_list($value) && isset($base[$key]) && is_array($base[$key]) && !array_is_list($base[$key])) {
+            $base[$key] = np_merge_config($base[$key], $value);
+        } else {
+            $base[$key] = $value;
+        }
+    }
+    return $base;
+}
+
+/**
+ * Секрет формы: из конфига, а если там пусто или заглушка — из storage/secret.key.
+ * Файл создаётся при первом обращении (права 0600), поэтому после выкладки
+ * «руками» ничего генерировать не нужно. Пустая строка — каталог недоступен
+ * для записи, тогда приём заявок выключается (lead.php отвечает 503).
+ *
+ * @param array<string, mixed> $config
+ */
+function np_secret(array $config): string
+{
+    $secret = (string) ($config['secret'] ?? '');
+    if (strlen($secret) >= 32 && !str_starts_with($secret, 'REPLACE_')) {
+        return $secret;
+    }
+    $dir = (string) ($config['storage_dir'] ?? __DIR__ . '/storage');
+    $file = $dir . '/secret.key';
+    if (is_file($file)) {
+        $stored = trim((string) @file_get_contents($file));
+        if (preg_match('/^[0-9a-f]{64}$/', $stored) === 1) {
+            return $stored;
+        }
+    }
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        return '';
+    }
+    $fresh = bin2hex(random_bytes(32));
+    // x — не перезаписывать файл, если параллельный запрос успел его создать.
+    $fh = @fopen($file, 'x');
+    if ($fh === false) {
+        $stored = trim((string) @file_get_contents($file));
+        return preg_match('/^[0-9a-f]{64}$/', $stored) === 1 ? $stored : '';
+    }
+    fwrite($fh, $fresh . "\n");
+    fclose($fh);
+    @chmod($file, 0600);
+    return $fresh;
 }
 
 /** Значение конфига по пути через точку: np_cfg('company.phone'). */
@@ -80,6 +138,22 @@ function np_form_token(): ?string
     } catch (InvalidArgumentException) {
         return null;
     }
+}
+
+/**
+ * Реквизиты оператора для показа: ИНН и ОГРН — только если проходят проверку
+ * контрольных цифр. complete=false — реквизиты ещё уточняются.
+ *
+ * @return array{legal: string, inn: string, ogrn: string, complete: bool}
+ */
+function np_requisites(): array
+{
+    $legal = trim((string) np_cfg('company.legal_name'));
+    $inn = trim((string) np_cfg('company.inn'));
+    $ogrn = trim((string) np_cfg('company.ogrn'));
+    $inn = Np\Stub\Requisites::isValidInn($inn) ? $inn : '';
+    $ogrn = Np\Stub\Requisites::isValidOgrn($ogrn) ? $ogrn : '';
+    return ['legal' => $legal, 'inn' => $inn, 'ogrn' => $ogrn, 'complete' => $legal !== '' && $inn !== '' && $ogrn !== ''];
 }
 
 /** Телефон для ссылки tel: и для показа. */

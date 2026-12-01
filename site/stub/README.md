@@ -23,7 +23,8 @@ site/stub/
 │   └── assets/           site.css, site.js, шрифт Manrope (OFL), логотип, OG-картинка, иконки
 ├── private/              ← вне веб-корня: код, шаблоны, конфиг, заявки
 │   ├── bootstrap.php, lib/*.php, templates/*.php
-│   ├── config.sample.php образец настроек (config.php в Git не попадает)
+│   ├── settings.php      публичные настройки: контакты, режим, цена, реквизиты, e-mail для заявок
+│   ├── config.sample.php образец необязательного config.php с секретами (в Git не попадает)
 │   └── schema.sql        таблица заявок np_stub_lead для MySQL
 ├── design/               исходники картинок и гайд по стилю (на хостинг не выкладываются)
 └── tests/                PHP-юнит-тесты и интеграционный тест (npm test)
@@ -56,18 +57,23 @@ site/stub/
    - В phpMyAdmin выполните `private/schema.sql`.
 
    Без базы заявки тоже не теряются: они пишутся в JSONL-файлы в `private/storage/`.
-5. **Конфиг.** Скопируйте `private/config.sample.php` в `private/config.php`. Права файла — 600. Заполните:
-   - `secret`. Выполните в SSH `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` и вставьте результат. Пока секрет короче 32 символов, кнопка формы выключена, а под ней написано «Приём заявок через сайт ещё настраивается. Позвоните или напишите нам».
-   - `company.phone`, `company.email`, `company.legal_name`, `company.inn`, `company.ogrn`. Данные даёт заказчик (Q16). Пустые поля на сайте не показываются.
-   - `company.price_from` и `company.price_note`. Цену «от» утверждает заказчик. Сейчас 337 ₽/м²: это цена полотна у референса, без профиля и монтажа. Пустое значение скрывает цену.
-   - `db.dsn`, `db.user`, `db.password`, например `mysql:host=localhost;dbname=LOGIN_np;charset=utf8mb4`.
-   - `telegram.bot_token` и `telegram.chat_ids`, затем `telegram.enabled => true`. Бота создают через @BotFather и добавляют в чат менеджеров. Пока заказчик не подал в РКН уведомление о трансграничной передаче, `rkn_cross_border_notified` остаётся `false`. Телефон в Telegram при этом уходит с маской `+7 (916) ***-**-67`, а полный номер есть в базе и в письме.
-   - `mail.to` и `mail.enabled => true`. Используется функция `mail()` хостинга. Отправителя `no-reply@natyazhnyye-potolki.ru` лучше создать в «Почте» Beget, чтобы письма не попадали в спам.
+5. **Настройки.** Данные заказчика уже лежат в `private/settings.php` (issue #7): телефон +7 996 977-18-43, WhatsApp и Telegram по этому номеру, e-mail glsfull@ya.ru, режим пн–пт 9:00–18:00, цена «от» 319 ₽/м², заявки на glsfull@ya.ru. Поэтому после загрузки файлов заглушка работает сразу:
+   - секрет формы создаётся сам в `private/storage/secret.key` (права 600) при первом открытии главной;
+   - заявки пишутся в `private/storage/leads/*.jsonl` и уходят на e-mail функцией `mail()` хостинга.
+
+   ИНН и ОГРН показываются на сайте, только если проходят проверку контрольных цифр. ИНН «000000000» из issue #7 проверку не проходит (у ООО 10 цифр), поэтому в политике сейчас видна пометка «реквизиты уточняются». Когда придут настоящие ИНН и ОГРН, впишите их в `company.inn` и `company.ogrn` в `settings.php`.
+
+   `private/config.php` нужен, только чтобы подключить MySQL или Telegram-бота. Скопируйте `private/config.sample.php` в `private/config.php` (права 600) и заполните:
+   - `db.dsn`, `db.user`, `db.password`, например `mysql:host=localhost;dbname=LOGIN_np;charset=utf8mb4`;
+   - `telegram.bot_token` и `telegram.chat_ids`, затем `telegram.enabled => true`. Бота создают через @BotFather и добавляют в чат менеджеров. Заказчик решил не подавать в РКН уведомление о трансграничной передаче (Q14/Q15), поэтому `rkn_cross_border_notified` остаётся `false`: телефон в Telegram уходит с маской `+7 (916) ***-**-67`, а полный номер есть в письме и в базе;
+   - при желании `secret` — свой секрет вместо автоматического.
+
+   Всё, что задано в `config.php`, перекрывает `settings.php`; остальное берётся из `settings.php`. Отправителя `no-reply@natyazhnyye-potolki.ru` лучше создать в «Почте» Beget, чтобы письма не попадали в спам.
 6. **Права.** Каталог `private/storage/` создаётся сам с правами 700. Если PHP не может в него писать, создайте его вручную и выдайте права 700.
 7. **Проверка после выкладки.**
    - `http://www.natyazhnyye-potolki.ru/` → один 301 на `https://natyazhnyye-potolki.ru/`.
    - Главная открывается. Запрос `https://natyazhnyye-potolki.ru/private/config.php` даёт 404: каталог вне веб-корня.
-   - Тестовая заявка доходит в Telegram и на почту, а запись появляется в `np_stub_lead`. После проверки удалите её.
+   - Тестовая заявка доходит на почту glsfull@ya.ru (и в Telegram, если он подключён), а запись появляется в `np_stub_lead` или в `private/storage/leads/`. После проверки удалите её.
    - `https://natyazhnyye-potolki.ru/robots.txt` и `/sitemap.xml` открываются.
 
 ## Яндекс: Метрика, Вебмастер, Бизнес
@@ -76,7 +82,7 @@ site/stub/
 
 1. **Метрика.**
    - Создайте счётчик для `natyazhnyye-potolki.ru` с Вебвизором.
-   - Номер счётчика впишите в `yandex.metrika_id`.
+   - Номер счётчика впишите в `yandex.metrika_id` в `private/settings.php`.
    - Счётчик загружается только после согласия на аналитические cookie (ТЗ, 2.6.1).
    - Создайте JavaScript-цели:
      - `lead_zamer` — заявка принята;
@@ -84,13 +90,13 @@ site/stub/
      - `click_tg`, `click_wa`, `click_max` — клик по мессенджерам.
 2. **Вебмастер.**
    - Добавьте сайт `https://natyazhnyye-potolki.ru`.
-   - Выберите подтверждение мета-тегом: код из тега впишите в `yandex.verification`.
+   - Выберите подтверждение мета-тегом: код из тега впишите в `yandex.verification` в `private/settings.php`.
    - После подтверждения:
      - добавьте sitemap `https://natyazhnyye-potolki.ru/sitemap.xml`;
      - укажите регион «Москва» (для заглушки — через карточку в Яндекс Бизнесе);
      - в «Индексирование → Переобход страниц» отправьте главную.
 3. **Яндекс Бизнес.**
-   - Заведите карточку организации: адрес Люблинская, 141, телефон, сайт, часы работы.
+   - Заведите карточку организации: адрес Люблинская, 141, телефон +7 996 977-18-43, сайт, часы пн–пт 9:00–18:00.
    - Ссылку на карточку впишите в `company.yandex_maps`.
    - Название — по правилам ТЗ 2.4.3: «Натяжные потолки» вместе с доменом.
 4. **IndexNow** для заглушки не нужен: страниц четыре, они почти не меняются. Протокол подключается на этапе 3 вместе с ocStore (ТЗ, 2.2.6).
@@ -115,7 +121,8 @@ PNG-картинки в `public_html/assets/img/` и `favicon.ico` собран�
 Запуск:
 
 ```bash
-cp site/stub/private/config.sample.php /tmp/np-config.php   # вписать secret
+# config.php не обязателен; здесь он только уводит storage/ из репозитория во /tmp
+echo "<?php return ['storage_dir' => '/tmp/np-storage'];" > /tmp/np-config.php
 NP_STUB_CONFIG=/tmp/np-config.php php -S 127.0.0.1:8090 -t site/stub/public_html
 ```
 
@@ -131,6 +138,8 @@ node --test site/stub/tests/     # только тесты заглушки
 
 - **`tests/unit.php`** — PHP-юнит-тесты без зависимостей. Проверяют:
   - разбор телефона;
+  - настройки заказчика в `settings.php`, слияние с `config.php` и автосекрет `storage/secret.key`;
+  - проверку ИНН и ОГРН по контрольным цифрам;
   - токен формы;
   - валидацию полей;
   - лимиты;
@@ -142,6 +151,9 @@ node --test site/stub/tests/     # только тесты заглушки
   - заявку через JSON и через обычную форму;
   - маску телефона в Telegram;
   - запись заявки в JSONL;
-  - ошибки полей, чужой `Origin`, запрос GET и поддельный токен.
+  - ошибки полей, чужой `Origin`, запрос GET и поддельный токен;
+  - запуск без `config.php`: контакты заказчика, режим пн–пт в JSON-LD, цену 319 ₽/м², автосекрет и скрытый некорректный ИНН.
 
 Если PHP не установлен, тест пропускается.
+
+Подробная пошаговая инструкция для выкладки «руками» (файловый менеджер Beget, SSL, Метрика, Вебмастер, sitemap, Яндекс Бизнес) — [docs/stage-1/vykladka-zaglushki.md](../../docs/stage-1/vykladka-zaglushki.md).
