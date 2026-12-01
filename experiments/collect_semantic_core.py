@@ -5,7 +5,8 @@
      2.4.1 (шаг 1) с базовой и точной «!» частотностью (вся Россия).
   2. Bukvarix /v1/site/: запросы, по которым конкуренты из konkurenty.md видны в Яндексе
      (замена Keys.so до выдачи доступа, Q25).
-  3. Справочник городов РФ api.hh.ru/areas/113 — чтобы вычистить другие города (2.4.1, шаг 3).
+  3. Справочник городов api.hh.ru/areas/{113,16,40,5} (Россия и соседние страны) — чтобы вычистить
+     другие города (2.4.1, шаг 3).
 
 В запросы уходят только общие фразы про натяжные потолки и домены конкурентов —
 никаких данных заказчика. Ответы сохраняются как есть, повторный запуск докачивает
@@ -24,7 +25,9 @@ import urllib.parse
 import urllib.request
 
 BUKVARIX = 'http://api.bukvarix.com/v1/{kind}/?q={q}&api_key=free&num={num}&format=csv'
-HH_AREAS = 'https://api.hh.ru/areas/113'
+HH_AREAS = 'https://api.hh.ru/areas/{id}'
+# 113 — Россия; 16, 40, 5 — Беларусь, Казахстан, Украина (их города тоже часто встречаются во фразах).
+HH_COUNTRIES = (113, 16, 40, 5)
 USER_AGENT = 'Mozilla/5.0 (compatible; keyword-research-script)'
 DELAY = 6  # бесплатный ключ Bukvarix отвечает 429 примерно после 10 быстрых запросов
 WAIT_429 = 90
@@ -104,14 +107,15 @@ def main() -> None:
     for domain in COMPETITORS:
         url = BUKVARIX.format(kind='site', q=urllib.parse.quote_plus(domain), num=5000)
         fetch(url, out / 'site' / f'{domain}.csv')
-    fetch(HH_AREAS, out / 'hh-areas-113.json')
+    for area in HH_COUNTRIES:
+        fetch(HH_AREAS.format(id=area), out / f'hh-areas-{area}.json')
     manifest = {
         'collected_at': time.strftime('%Y-%m-%d'),
         'seeds': SEEDS,
         'competitors': COMPETITORS,
         'sources': {'keywords': BUKVARIX.format(kind='keywords', q='<seed>', num=5000),
                     'site': BUKVARIX.format(kind='site', q='<domain>', num=5000),
-                    'areas': HH_AREAS},
+                    'areas': [HH_AREAS.format(id=a) for a in HH_COUNTRIES]},
     }
     (out / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
 
