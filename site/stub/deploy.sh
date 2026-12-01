@@ -18,6 +18,8 @@
 #      noindex для стенда). Секреты (MySQL, Telegram) вписываются в него вручную.
 #   4. Меняет каталоги местами. Прошлая версия остаётся в .deploy-prev/ (вне веб-корня);
 #      откат — вернуть оттуда public_html и private (storage перенести обратно).
+#      Каталоги public_html/staging и public_html/stand-* (этап 2) переносятся в новую
+#      версию без изменений: их выкладывает site/staging/deploy.sh.
 set -euo pipefail
 
 : "${SSH_CMD:?задайте SSH_CMD, например: ssh LOGIN@LOGIN.beget.tech}"
@@ -80,6 +82,11 @@ if [ '$STAND' = 1 ]; then
   printf 'User-agent: *\nDisallow: /\n' > \$NEW/public_html/robots.txt
   rm -f \$NEW/public_html/sitemap.xml
 fi
+# Стенды этапа 2 (staging ocStore и прототипы) живут в веб-корне, но выкладываются
+# своими скриптами (site/staging/deploy.sh): переносим их в новую версию как есть.
+for d in public_html/staging public_html/stand-*; do
+  if [ -d \"\$d\" ]; then mv \"\$d\" \$NEW/public_html/; fi
+done
 rm -rf .deploy-prev
 mkdir .deploy-prev
 if [ -d public_html ]; then mv public_html .deploy-prev/; fi
