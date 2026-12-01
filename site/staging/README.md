@@ -62,6 +62,15 @@ site/staging/
    - включает Basic-auth, ЧПУ, `robots.txt` с `Disallow: /` и заголовок `X-Robots-Tag: noindex`.
 6. Запустите `deploy.sh` с `WITH_SQL=1`.
 
+## Состояние стенда на 01.12.2026
+
+Проверено после `WITH_SQL=1 site/staging/deploy.sh`, выполненного дважды подряд:
+
+- в базе 34 таблицы `stg_np_*` и 42 внешних ключа; таблиц `oc_np_*` в базе старого сайта нет;
+- справочники после второго прогона не задвоились: 3 воронки, 23 этапа, 12 причин отказа, 1 бригада, 2 региона, 11 точек 3D-сцены;
+- дочерняя тема `naketano` активна (`theme_default_directory = naketano`): в `<head>` подключён `naketano.css`, шрифт Manrope грузится локально, запросов к Google Fonts нет;
+- в `prototip/` выкладывается `.htaccess` с `DirectoryIndex index.html`, потому что в корне стенда индекс — `index.php`.
+
 ## Что закрыто паролем
 
 Проверено запросами без пароля и с паролем (`curl -I`):
@@ -69,7 +78,8 @@ site/staging/
 | Что | Без пароля | С паролем |
 |---|---|---|
 | Страницы ocStore (`index.php`, ЧПУ), админка | 401 | 200 |
-| HTML-файлы, в том числе `/staging/prototip/*.html` | 401 | 200 |
+| HTML-файлы, в том числе `/staging/prototip/*.html`, и каталоги `/staging/prototip/`, `/staging/prototip/crm/` | 401 | 200 |
+| Шаблоны `.twig`, `.htaccess` | 403 | 403 |
 | `robots.txt`, `.css`, `.js`, `.png`, `.svg`, `.woff2` | 200 | 200 |
 
 Статику nginx Beget отдаёт сам, минуя Apache и его `.htaccess`. Поэтому стили, скрипты и картинки стенда доступны по прямой ссылке без пароля. В них нет ничего закрытого: тексты, цены и данные CRM-прототипов лежат только в HTML. Шаблоны `.twig`, логи, `.ini` и `.txt` (кроме `robots.txt`) Apache не отдаёт, а `system/storage` вынесен из веб-корня.

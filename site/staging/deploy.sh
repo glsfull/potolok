@@ -43,6 +43,9 @@ cp -R "$HERE/theme/naketano" "$STAGE/theme/naketano"
 # Прототипы — без тестов: на стенд идёт только то, что открывается в браузере.
 cp -R "$ROOT/site/prototypes" "$STAGE/prototip"
 rm -rf "$STAGE/prototip/tests"
+# В корне стенда DirectoryIndex — index.php; для /prototip/ и /prototip/crm/ нужен index.html.
+# Basic-auth наследуется из .htaccess стенда.
+printf 'DirectoryIndex index.html\nOptions -Indexes\n' > "$STAGE/prototip/.htaccess"
 if [ "$WITH_SQL" = 1 ]; then
   for f in np-schema.sql np-seed.sql; do
     # Только имена таблиц в обратных кавычках: `oc_np_…` → `stg_np_…`.
