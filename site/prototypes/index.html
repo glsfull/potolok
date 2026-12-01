@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Прототипы сайта «Натяжные потолки» — этап 2 (11 шаблонов)</title>
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body>
+<div class="proto-banner">Прототипы этапа 2 · критерий F2 «прототипы утверждены» · ТЗ 2.7.2</div>
+<main class="container" style="padding-top:24px;padding-bottom:40px">
+  <h1>Прототипы 11 шаблонов сайта</h1>
+  <p class="lead">Это чёрно-белые схемы страниц (вайрфреймы). Они показывают, <b>какие блоки</b> будут на каждой странице, <b>в каком порядке</b> и <b>какие формы</b> принимают заявки. Цвета, шрифты, фото и «вау»-эффекты появятся в дизайн-макетах на этапе 3.</p>
+  <h2>Как смотреть</h2>
+  <ul>
+    <li>Откройте шаблон из списка ниже. Серые прямоугольники с крестом — места для фото и видео. Серые метки <span class="proto-note">вот такие</span> поясняют, что это за блок и на какой пункт ТЗ он опирается.</li>
+    <li><b>Мобильная версия:</b> сузьте окно браузера до ширины телефона или откройте файл на телефоне. Тот же файл подстраивается под экран 360 px и 1440 px.</li>
+    <li>Кнопки «Заказать звонок», «Написать», меню, шаги калькулятора и поиск по метро работают. Формы ничего не отправляют: это прототип.</li>
+    <li>Ссылки в меню ведут на шаблон раздела (например, «Виды потолков» — на шаблон страницы вида). Страницы, которых нет среди прототипов, ведут на «#».</li>
+    <li>Что проверить: всё ли нужное есть на странице, понятен ли порядок блоков, нет ли лишнего. Замечания пишите списком: «шаблон 3, блок FAQ — …».</li>
+  </ul>
+  <h2>Шаблоны</h2>
+  <ol class="tpl-list">
+    <li><a href="glavnaya.html"><b>1. Главная</b><code>/</code><br><span class="small muted">Формы: Обратный звонок, Заявка с калькулятора, Вызов замерщика, Вопрос</span></a></li>
+    <li><a href="vid-potolka.html"><b>2. Тип потолка</b><code>/vidy/matovye/</code><br><span class="small muted">Формы: Обратный звонок, Заявка с калькулятора, Вызов замерщика, Вопрос</span></a></li>
+    <li><a href="pomeshchenie.html"><b>3. Помещение</b><code>/pomeshcheniya/na-kuhnyu/</code><br><span class="small muted">Формы: Обратный звонок, Заявка с калькулятора, Вызов замерщика, Вопрос</span></a></li>
+    <li><a href="usluga.html"><b>4. Услуга</b><code>/uslugi/sliv-vody/</code><br><span class="small muted">Формы: Обратный звонок, Вызов замерщика, Вопрос</span></a></li>
+    <li><a href="kalkulyator.html"><b>5. Калькулятор</b><code>/kalkulyator/</code><br><span class="small muted">Формы: Обратный звонок, Заявка с калькулятора</span></a></li>
+    <li><a href="portfolio.html"><b>6. Портфолио</b><code>/portfolio/</code><br><span class="small muted">Формы: Обратный звонок, Вызов замерщика</span></a></li>
+    <li><a href="proekt.html"><b>7. Карточка проекта</b><code>/portfolio/paryashchiy-potolok-zhk-lyublinskiy-park/</code><br><span class="small muted">Формы: Обратный звонок, Вызов замерщика</span></a></li>
+    <li><a href="statya.html"><b>8. Статья</b><code>/blog/kakoy-natyazhnoy-potolok-luchshe-matovyy-ili-glyancevyy/</code><br><span class="small muted">Формы: Обратный звонок, Вопрос</span></a></li>
+    <li><a href="kontakty.html"><b>9. Контакты</b><code>/kontakty/</code><br><span class="small muted">Формы: Обратный звонок, Вызов замерщика</span></a></li>
+    <li><a href="dlya-biznesa.html"><b>10. Для бизнеса (B2B)</b><code>/dlya-biznesa/</code><br><span class="small muted">Формы: Обратный звонок, Заявка от юрлица</span></a></li>
+    <li><a href="metro.html"><b>11. Метро</b><code>/metro/</code><br><span class="small muted">Формы: Обратный звонок, Замер у станции метро</span></a></li>
+  </ol>
+  <h2>CRM</h2>
+  <p>Прототипы 4 экранов собственной CRM (канбан, карточка сделки, календарь, мобильный интерфейс замерщика): <a href="crm/index.html">открыть прототипы CRM</a>.</p>
+  <h2>Формы и цели Метрики</h2>
+  <p class="small">Набор форм и целей на каждой странице совпадает с картой <code>docs/stage-2/formy-i-celi.json</code>. Автопроверка: <code>node --test site/prototypes/tests/prototypes.test.mjs</code>. Скриншоты: <code>docs/screenshots/stage-2-proto-*.png</code>.</p>
+</main>
+</body>
+</html>

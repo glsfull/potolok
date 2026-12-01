@@ -12,7 +12,7 @@
 
 **Источник кадров.** Кадры сняты с рабочего прототипа [`examples/ceiling-3d/`](../../examples/ceiling-3d/) скриптом [`experiments/stage2_3d_storyboard.mjs`](../../experiments/stage2_3d_storyboard.mjs). Размеры: desktop 1440×900, mobile 360×740.
 
-- **Что задаёт конфиг.** Тексты, ракурсы, точки и ссылки берутся из [`scene-config.json`](../../examples/ceiling-3d/scene-config.json). Это формат ответа модуля `np_ceiling3d` (`GET /index.php?route=api/np/ceiling3d`, см. [api.openapi.json](api.openapi.json)) и таблиц `oc_np_ceiling3d_*` (см. [model-dannyh.md](model-dannyh.md)).
+- **Что задаёт конфиг.** Тексты, ракурсы, точки и ссылки берутся из [`scene-config.json`](../../examples/ceiling-3d/scene-config.json). Это формат ответа модуля `np_ceiling3d` (`GET /index.php?route=api/np/ceiling3d/config`, см. [api.openapi.json](api.openapi.json)) и таблиц `oc_np_ceiling3d_*` (см. [model-dannyh.md](model-dannyh.md)).
 - **Откуда цены.** Цены берутся из прайса калькулятора (`oc_np_calc_price`): если цену поменять в админке, она поменяется и в карточке.
 - **Чем отличается прототип от боевой сцены.** Прототип сделан на CSS 3D. Боевая сцена будет на Three.js с GLB-моделью, но ракурсы, порядок шагов и тексты те же.
 
