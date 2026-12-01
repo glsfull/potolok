@@ -29,7 +29,9 @@ $phone = np_phone();
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#111418">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/assets/img/favicon-120.png" sizes="120x120" type="image/png">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(np_asset('assets/css/site.css')) ?>">
 <?php if (!empty($page['json_ld'])): ?>
