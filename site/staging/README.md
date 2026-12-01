@@ -29,8 +29,8 @@ site/staging/
 ## Как работаем с Git
 
 1. Код темы, модулей и SQL лежит в репозитории, в `site/staging/`. На сервере ничего не правим руками.
-2. Изменения идут через ветку и pull request. Перед слиянием CI запускает `npm test`.
-3. После слияния выкладка делается из `main`:
+2. Изменения идут через ветку и pull request. Перед слиянием CI ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) запускает `npm test` на Node 20 и PHP 7.4.
+3. После слияния в `main` выкладку делает GitHub Actions ([`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml), раздел «Деплой из GitHub Actions» ниже). Вручную из `main` то же самое делается так:
 
    ```bash
    SSH_CMD="ssh LOGIN@LOGIN.beget.tech" site/staging/deploy.sh            # тема и прототипы
@@ -41,6 +41,20 @@ site/staging/
 5. SQL идемпотентен: `CREATE TABLE IF NOT EXISTS`, а справочники вставляются через `INSERT … ON DUPLICATE KEY UPDATE`. Повторный `WITH_SQL=1` безопасен.
 
 Заглушка (`site/stub/deploy.sh`) при выкладке переносит каталог `public_html/staging` в новую версию без изменений. Поэтому выкладки заглушки и стенда друг другу не мешают.
+
+## Деплой из GitHub Actions
+
+Workflow `Deploy staging` запускается после слияния в `main`, если менялись тема, SQL, `deploy.sh` или прототипы. Его можно запустить и вручную: Actions → Deploy staging → Run workflow. Флажок `with_sql` применяет таблицы `np_*`. Перед выкладкой workflow ещё раз прогоняет `npm test`.
+
+Workflow нужны три секрета репозитория (Settings → Secrets and variables → Actions). Пока их нет, задача падает с сообщением, каких секретов не хватает.
+
+| Секрет | Что положить | Как получить |
+|---|---|---|
+| `BEGET_SSH_KEY` | Закрытый ключ без пароля, только для деплоя | `ssh-keygen -t ed25519 -N '' -C deploy-staging -f beget-deploy`. Открытую часть `beget-deploy.pub` допишите в `~/.ssh/authorized_keys` на Beget |
+| `BEGET_SSH_TARGET` | `LOGIN@LOGIN.beget.tech` | Логин из панели Beget |
+| `BEGET_SSH_KNOWN_HOSTS` | Отпечатки сервера | `ssh-keyscan LOGIN.beget.tech` |
+
+Ключ деплоя не зависит от пароля Beget: смена пароля деплой не ломает. Чтобы отозвать доступ CI, удалите строку ключа из `authorized_keys`.
 
 ## Установка с нуля
 

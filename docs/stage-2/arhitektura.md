@@ -22,7 +22,7 @@
 | Формы и цели Метрики | [karta-form-i-celey.md](karta-form-i-celey.md) | [`formy-i-celi.json`](formy-i-celi.json); тест [`prototypes.test.mjs`](../../site/prototypes/tests/prototypes.test.mjs) |
 | Прототипы 11 шаблонов сайта | [site/prototypes/](../../site/prototypes/) | тест `prototypes.test.mjs` |
 | Прототипы 4 экранов CRM | [site/prototypes/crm/](../../site/prototypes/crm/) | тест [`crm.test.mjs`](../../site/prototypes/tests/crm.test.mjs) |
-| Раскадровка 3D-сцены | [raskadrovka-3d.md](raskadrovka-3d.md) | [`site/stub/public_html/ceiling3d/scene-config.json`](../../site/stub/public_html/ceiling3d/scene-config.json) |
+| Раскадровка 3D-сцены | [raskadrovka-3d.md](raskadrovka-3d.md) | [`examples/ceiling-3d/scene-config.json`](../../examples/ceiling-3d/scene-config.json) |
 | Staging на Beget, деплой | [site/staging/README.md](../../site/staging/README.md) | [`deploy.sh`](../../site/staging/deploy.sh), [`install.sh`](../../site/staging/install.sh) |
 
 ## 1. Окружение: ТЗ и факт
@@ -37,7 +37,7 @@
 | Префикс таблиц | `oc_`, `oc_np_` | staging — `stg_` и `stg_np_` в базе старого сайта, где уже лежат его таблицы `oc_*`. `install.sh` отказывается ставить стенд с префиксом `oc_` | DDL записан с префиксом `oc_`, деплой меняет его одной заменой `sed`. Прод — в отдельной базе с префиксом `oc_` |
 | `system/storage` | Вне веб-корня (2.2.6) | `~/staging-storage/` вне `public_html` | Выполнено на staging |
 | Закрытие стенда | Basic-auth (F2, критерий 5) | Basic-auth на весь `/staging/`, `X-Robots-Tag: noindex, nofollow`, `robots.txt` с `Disallow: /` | Выполнено, таблица доступов — в [site/staging/README.md](../../site/staging/README.md) |
-| Деплой | Git, SSH, `rsync` или `git pull` из CI | `site/staging/deploy.sh`: `rsync` по SSH, идемпотентная установка DDL и сида, выкладка темы и прототипов | Выполнено. Деплой из CI — после подключения секретов Beget в GitHub Actions на этапе 3 |
+| Деплой | Git, SSH, `rsync` или `git pull` из CI | `site/staging/deploy.sh`: архив `tar` по SSH, идемпотентная установка DDL и сида, выкладка темы и прототипов, откат из `~/.staging-prev/`. CI: [`ci.yml`](../../.github/workflows/ci.yml) — `npm test` на каждый push и PR; [`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml) — `deploy.sh` после слияния в `main` | Выполнено вручную из репозитория. Деплой из GitHub Actions заработает, когда владелец репозитория добавит 3 секрета Beget ([как](../../site/staging/README.md#деплой-из-github-actions)) |
 | Шрифты и внешние CDN | Не зависеть от CDN за рубежом | Штатный `default` грузил Google Fonts. В дочерней теме `naketano` Manrope лежит локально | Выполнено: на staging нет запросов к чужим доменам |
 
 ## 2. Слои

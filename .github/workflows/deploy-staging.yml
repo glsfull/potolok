@@ -1,0 +1,81 @@
+# Деплой staging на Beget (ТЗ 2.2.1: «деплой по SSH из CI», флажок F2, критерий 5).
+# Запускается после слияния в main, если менялись тема, SQL или прототипы, и вручную
+# (Actions → Deploy staging → Run workflow, с флажком «with_sql» для таблиц np_*).
+#
+# Нужны секреты репозитория (Settings → Secrets and variables → Actions):
+#   BEGET_SSH_KEY         — закрытый ключ, открытая часть которого лежит в ~/.ssh/authorized_keys на Beget;
+#   BEGET_SSH_TARGET      — LOGIN@LOGIN.beget.tech;
+#   BEGET_SSH_KNOWN_HOSTS — вывод `ssh-keyscan LOGIN.beget.tech`.
+# Пока секретов нет, задача падает с понятным сообщением: это шаг владельца репозитория.
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/staging/theme/**'
+      - 'site/staging/sql/**'
+      - 'site/staging/deploy.sh'
+      - 'site/prototypes/**'
+  workflow_dispatch:
+    inputs:
+      with_sql:
+        description: 'Применить np-schema.sql и np-seed.sql (WITH_SQL=1)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - name: Проверить секреты Beget
+        env:
+          KEY: ${{ secrets.BEGET_SSH_KEY }}
+          TARGET: ${{ secrets.BEGET_SSH_TARGET }}
+          KNOWN: ${{ secrets.BEGET_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$KEY" ] || missing="$missing BEGET_SSH_KEY"
+          [ -n "$TARGET" ] || missing="$missing BEGET_SSH_TARGET"
+          [ -n "$KNOWN" ] || missing="$missing BEGET_SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error title=Нет секретов Beget::Добавьте секреты репозитория:$missing (Settings → Secrets and variables → Actions). Как — site/staging/README.md, раздел «Деплой из GitHub Actions»."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - run: npm test
+      - name: SSH-ключ
+        env:
+          KEY: ${{ secrets.BEGET_SSH_KEY }}
+          KNOWN: ${{ secrets.BEGET_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/beget
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/beget ~/.ssh/known_hosts
+      - name: Выкладка
+        env:
+          TARGET: ${{ secrets.BEGET_SSH_TARGET }}
+          WITH_SQL: ${{ inputs.with_sql && '1' || '0' }}
+        run: |
+          SSH_CMD="ssh -i $HOME/.ssh/beget -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes $TARGET" \
+            site/staging/deploy.sh
+      - name: Удалить ключ
+        if: always()
+        run: rm -f ~/.ssh/beget
