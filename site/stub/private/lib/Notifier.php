@@ -6,6 +6,8 @@ namespace Np\Stub;
 /** Доставка заявки в Telegram и на e-mail (каналы включаются в config.php). */
 final class Notifier
 {
+    /** @var array<string, mixed> */
+    private $config;
     /** @var callable(string, array<string, string>): bool */
     private $httpPost;
     /** @var callable(string, string, string, string): bool */
@@ -14,8 +16,9 @@ final class Notifier
     /**
      * @param array<string, mixed> $config полный конфиг
      */
-    public function __construct(private readonly array $config, ?callable $httpPost = null, ?callable $mailer = null)
+    public function __construct(array $config, ?callable $httpPost = null, ?callable $mailer = null)
     {
+        $this->config = $config;
         $this->httpPost = $httpPost ?? [self::class, 'curlPost'];
         $this->mailer = $mailer ?? static fn (string $to, string $subject, string $body, string $headers): bool => mail($to, $subject, $body, $headers);
     }

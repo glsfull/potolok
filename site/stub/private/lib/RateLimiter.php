@@ -9,11 +9,18 @@ namespace Np\Stub;
  */
 final class RateLimiter
 {
-    public function __construct(
-        private readonly string $dir,
-        private readonly int $per10Min = 3,
-        private readonly int $perDay = 20,
-    ) {
+    /** @var string */
+    private $dir;
+    /** @var int */
+    private $per10Min;
+    /** @var int */
+    private $perDay;
+
+    public function __construct(string $dir, int $per10Min = 3, int $perDay = 20)
+    {
+        $this->dir = $dir;
+        $this->per10Min = $per10Min;
+        $this->perDay = $perDay;
     }
 
     /** Проверяет лимит и, если он не превышен, засчитывает попытку. */

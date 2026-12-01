@@ -13,9 +13,16 @@ final class LeadStore
 {
     private ?\PDO $pdo = null;
 
+    /** @var array{dsn?: string, user?: string, password?: string} */
+    private $db;
+    /** @var string */
+    private $fallbackDir;
+
     /** @param array{dsn?: string, user?: string, password?: string} $db */
-    public function __construct(private readonly array $db, private readonly string $fallbackDir)
+    public function __construct(array $db, string $fallbackDir)
     {
+        $this->db = $db;
+        $this->fallbackDir = $fallbackDir;
     }
 
     /**

@@ -33,7 +33,11 @@ function check(string $name, bool $ok, string $details = ''): void
     echo "not ok - {$name}" . ($details !== '' ? " ({$details})" : '') . "\n";
 }
 
-function same(string $name, mixed $expected, mixed $actual): void
+/**
+ * @param mixed $expected
+ * @param mixed $actual
+ */
+function same(string $name, $expected, $actual): void
 {
     check($name, $expected === $actual, 'ожидали ' . var_export($expected, true) . ', получили ' . var_export($actual, true));
 }
@@ -94,7 +98,7 @@ same('FormToken: мусор вместо токена', 'malformed', $tokens->ve
 $threw = false;
 try {
     new FormToken('REPLACE_WITH_RANDOM_64_HEX');
-} catch (InvalidArgumentException) {
+} catch (InvalidArgumentException $e) {
     $threw = true;
 }
 check('FormToken: секрет-заглушка REPLACE_WITH_RANDOM_64_HEX не принимается', $threw);
@@ -182,6 +186,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $saved = (new LeadStore(['dsn' => 'sqlite:' . $db], $dir . '/leads'))->save($lead + ['form_id' => 'zamer_stub', 'spam' => ['too_fast']]);
     same('LeadStore: запись в БД', 'db-1', $saved['id']);
     $dbRow = $pdo->query('SELECT is_spam, spam_reasons, meta FROM np_stub_lead')->fetch(PDO::FETCH_ASSOC);
+    $dbRow['is_spam'] = (int) $dbRow['is_spam']; // PDO SQLite до PHP 8.1 отдаёт числа строками
     same('LeadStore: флаг спама и meta в БД', ['is_spam' => 1, 'spam_reasons' => 'too_fast', 'meta' => '{"page_url":"/","utm_source":"yandex","utm_medium":"cpc"}'], $dbRow);
 }
 

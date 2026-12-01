@@ -12,8 +12,12 @@ namespace Np\Stub;
  */
 final class FormToken
 {
-    public function __construct(private readonly string $secret)
+    /** @var string */
+    private $secret;
+
+    public function __construct(string $secret)
     {
+        $this->secret = $secret;
         if (strlen($secret) < 32) {
             throw new \InvalidArgumentException('secret must be at least 32 characters');
         }

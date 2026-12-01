@@ -52,7 +52,7 @@ if ($origin !== '' && strtolower((string) parse_url($origin, PHP_URL_HOST)) !== 
 $config = np_config();
 try {
     $token = new FormToken((string) ($config['secret'] ?? ''));
-} catch (InvalidArgumentException) {
+} catch (InvalidArgumentException $e) {
     error_log('[np-stub] secret is not configured: leads are disabled');
     $respond(503, ['ok' => false, 'message' => 'Приём заявок через сайт ещё настраивается. Позвоните нам, пожалуйста.']);
     return;

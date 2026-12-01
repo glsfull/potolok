@@ -9,13 +9,24 @@ namespace Np\Stub;
  */
 final class LeadService
 {
-    public function __construct(
-        private readonly array $config,
-        private readonly FormToken $token,
-        private readonly RateLimiter $limiter,
-        private readonly LeadStore $store,
-        private readonly Notifier $notifier,
-    ) {
+    /** @var array<string, mixed> */
+    private $config;
+    /** @var FormToken */
+    private $token;
+    /** @var RateLimiter */
+    private $limiter;
+    /** @var LeadStore */
+    private $store;
+    /** @var Notifier */
+    private $notifier;
+
+    public function __construct(array $config, FormToken $token, RateLimiter $limiter, LeadStore $store, Notifier $notifier)
+    {
+        $this->config = $config;
+        $this->token = $token;
+        $this->limiter = $limiter;
+        $this->store = $store;
+        $this->notifier = $notifier;
     }
 
     /**

@@ -6,6 +6,26 @@ declare(strict_types=1);
  * private/ лежит вне веб-корня: ~/natyazhnyye-potolki.ru/private рядом с public_html.
  */
 
+// Хостинг тестового стенда (Beget, naketano.ru) отдаёт сайт на PHP 7.4 — заглушка совместима с 7.4+.
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $haystack, string $needle): bool
+    {
+        return strncmp($haystack, $needle, strlen($needle)) === 0;
+    }
+}
+if (!function_exists('str_contains')) {
+    function str_contains(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
+if (!function_exists('array_is_list')) {
+    function array_is_list(array $array): bool
+    {
+        return $array === [] || array_keys($array) === range(0, count($array) - 1);
+    }
+}
+
 if (!defined('NP_PUBLIC')) {
     define('NP_PUBLIC', dirname(__DIR__) . '/public_html');
 }
@@ -98,8 +118,13 @@ function np_secret(array $config): string
     return $fresh;
 }
 
-/** Значение конфига по пути через точку: np_cfg('company.phone'). */
-function np_cfg(string $path, mixed $default = ''): mixed
+/**
+ * Значение конфига по пути через точку: np_cfg('company.phone').
+ *
+ * @param mixed $default
+ * @return mixed
+ */
+function np_cfg(string $path, $default = '')
 {
     $value = np_config();
     foreach (explode('.', $path) as $key) {
@@ -111,7 +136,8 @@ function np_cfg(string $path, mixed $default = ''): mixed
     return $value;
 }
 
-function e(mixed $value): string
+/** @param mixed $value */
+function e($value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
@@ -135,7 +161,7 @@ function np_form_token(): ?string
 {
     try {
         return (new Np\Stub\FormToken((string) np_cfg('secret')))->issue();
-    } catch (InvalidArgumentException) {
+    } catch (InvalidArgumentException $e) {
         return null;
     }
 }
