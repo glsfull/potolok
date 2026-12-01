@@ -14,7 +14,7 @@ test('ступени площади как на master-bobr.ru: от 100 / 40 / 
   assert.equal(tierIndex(20), 3);
   assert.equal(tierIndex(5), 4);
   assert.equal(tierIndex(3), 4); // меньше 5 м² — по самой дорогой ступени
-  assert.equal(canvasPricePerM2('matte', 120), 337); // «от 337 ₽/м²» на сайте
+  assert.equal(canvasPricePerM2('matte', 120), 319); // «от 319 ₽/м²» на сайте (Q9)
   assert.equal(canvasPricePerM2('glossy', 20), 516);
   assert.equal(canvasPricePerM2('clipso', 10), 1465);
 });

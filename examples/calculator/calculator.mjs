@@ -17,7 +17,7 @@ export const DEFAULT_PRICING = Object.freeze({
   minOrder: 6000, // минимальная сумма заказа, ₽ (own)
   // цена полотна, ₽/м², по ступеням AREA_TIERS (от 100 / 40 / 25 / 15 / 5 м²)
   canvas: Object.freeze({
-    matte: { title: 'Матовое ПВХ (MSD)', material: 'pvc', tiers: [337, 365, 398, 438, 487] },
+    matte: { title: 'Матовое ПВХ (MSD)', material: 'pvc', tiers: [319, 365, 398, 438, 487] }, // 319 — цена «от» (Q9, 01.12.2026)
     satin: { title: 'Сатиновое ПВХ (MSD)', material: 'pvc', tiers: [360, 390, 425, 468, 520] },
     glossy: { title: 'Глянцевое ПВХ (MSD)', material: 'pvc', tiers: [397, 430, 469, 516, 573] },
     coldStretch: { title: 'ПВХ Cold Stretch (холодный монтаж)', material: 'pvc', tiers: [435, 495, 545, 595, 650] },

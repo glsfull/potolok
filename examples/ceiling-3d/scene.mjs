@@ -138,7 +138,7 @@ export function priceFor(pricing, code) {
   return null;
 }
 
-/** Строка цены для карточки: «монтаж — 520 ₽/шт.», «монтаж — 1 600 ₽/пог. м», «от 337 ₽/м²». */
+/** Строка цены для карточки: «монтаж — 520 ₽/шт.», «монтаж — 1 600 ₽/пог. м», «от 319 ₽/м²». */
 export function priceLabel(pricing, code) {
   const p = priceFor(pricing, code);
   if (!p) return '';
