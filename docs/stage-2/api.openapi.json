@@ -1,0 +1,4646 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API сайта «Натяжные потолки» (ocStore, модули np_*)",
+    "version": "2026-12-01",
+    "description": "API сайта natyazhnyye-potolki.ru на ocStore 3.0.3.7 (OpenCart 3, PHP 7.4). Этап 2: спецификация для разработки модулей np_leads, np_calculator, np_autoblog_api, np_crm и др.\n\n**Реальный URL.** Пути в этой спецификации записаны как /api/np/…, но ocStore 3 вызывает контроллеры только через параметр route. Реальный адрес: `/index.php?route=api/np/…` — например, `/index.php?route=api/np/lead`, `/index.php?route=api/np/autoblog/article/512`. Параметры query добавляются через `&`. Красивых адресов /api/… на сайте нет (и они не нужны: API закрыт в robots.txt правилом `Disallow: /index.php?route=`).\n\n**Хвост маршрута.** Штатный Action ocStore 3 трактует последний сегмент route как имя метода, поэтому `route=api/np/autoblog/article/512` штатно не работает. Контроллеры api/np/* разбирают хвост сами (метод index() читает route, извлекает ID и диспетчеризует по REQUEST_METHOD). Запасной вариант, который поддерживается всегда: `route=api/np/autoblog/article&id=512`.\n\n**Метод.** ocStore не маршрутизирует по HTTP-методу: каждый контроллер проверяет REQUEST_METHOD сам и отвечает 405 с заголовком Allow.\n\n**Формат.** JSON в UTF-8, `Content-Type: application/json; charset=utf-8`, `X-Robots-Tag: noindex`, `Cache-Control: no-store` (кроме справочников калькулятора и 3D). Ошибки — `{ok:false, code, message}`; ошибки полей — `{ok:false, code:\"validation\", errors:{поле: текст}, message}`.\n\n**Метки x-scope.** `crm-v1` — объём CRM версии 1 (ТЗ 2.6.10); всё остальное в CRM — бэклог «CRM v2». `x-status: proposal|optional` — метод не описан в ТЗ напрямую или включается опционально.\n\n**Карта маршрутов страниц** — docs/stage-2/marshruty.md и marshruty.json. Формы и цели — docs/stage-2/formy-i-celi.json."
+  },
+  "servers": [
+    {
+      "url": "https://natyazhnyye-potolki.ru",
+      "description": "Прод (после запуска, этап 8)."
+    },
+    {
+      "url": "https://naketano.ru/staging",
+      "description": "Стенд staging: закрыт Basic-auth (логин и пароль у исполнителя, в запросах — заголовок Authorization: Basic <base64>), X-Robots-Tag: noindex, nofollow. Для методов с Bearer-токеном Basic-auth на стенде снимается правилом .htaccess для route=api/np/autoblog/* и api/np/crm/call (заголовок Authorization занят), доступ к ним ограничен allowlist IP."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Формы",
+      "description": "np_leads, np_cookie"
+    },
+    {
+      "name": "Калькулятор",
+      "description": "np_calculator"
+    },
+    {
+      "name": "Автоблог",
+      "description": "np_autoblog_api (клиент — n8n, docs/appendix/n8n-autoblog-workflow.json)"
+    },
+    {
+      "name": "CRM",
+      "description": "np_crm, x-scope: crm-v1"
+    },
+    {
+      "name": "Интеграции",
+      "description": "Telegram"
+    },
+    {
+      "name": "Контент",
+      "description": "np_portfolio, поиск, np_ceiling3d"
+    }
+  ],
+  "x-not-implemented": [
+    {
+      "name": "Поиск станции метро",
+      "reason": "Не нужен: на /metro/ все станции метро, МЦК и МЦД выводятся в HTML (ТЗ 2.3.6), поиск фильтрует список на клиенте без перезагрузки. ID станции уходит в форму metro_zamer полем metro_station_id."
+    }
+  ],
+  "paths": {
+    "/api/np/csrf": {
+      "get": {
+        "operationId": "getCsrf",
+        "summary": "CSRF-токен для форм и калькулятора",
+        "description": "Возвращает CSRF-токен, привязанный к сессии, и время сервера для ts_start.\n\n**Зачем отдельный запрос.** Страницы отдаются из полностраничного кэша (ТЗ 2.4.5 п. 1: «Формы и калькулятор получают CSRF-токен отдельным лёгким AJAX-запросом»), поэтому токен в HTML был бы общим для всех посетителей. JS вызывает этот метод при первом фокусе в форме или открытии модального окна и подставляет csrf_token и ts_start в скрытые поля. Если cookie OCSESSID ещё нет — сервер её создаёт (Set-Cookie, SameSite=Lax, Secure, HttpOnly).\n\nОтвет не кэшируется: Cache-Control: no-store. Лимит — 60 запросов в минуту с IP.",
+        "tags": [
+          "Формы"
+        ],
+        "responses": {
+          "200": {
+            "description": "Токен выдан.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfToken"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "OCSESSID=<session>; Path=/; Secure; HttpOnly; SameSite=Lax"
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/lead": {
+      "post": {
+        "operationId": "createLead",
+        "summary": "Отправка заявки с любой формы",
+        "description": "Единая точка приёма заявок модуля np_leads (ТЗ 2.6.2). Поля формы определяются form_id; список форм, обязательных полей и целей — docs/stage-2/formy-i-celi.json.\n\n**Форматы тела.** application/x-www-form-urlencoded — основной (обычная отправка формы и fetch с FormData без файла); multipart/form-data — для формы b2b с файлом ≤ 10 МБ; application/json — допускается (так нарисовано на диаграмме ТЗ 2.6.2), файл в JSON не передаётся.\n\n**Порядок проверок на сервере:** метод → размер тела → Origin/Referer (должен совпадать с хостом) → CSRF → honeypot website (заполнен — молчаливый 200 с фиктивным lead_id) → время заполнения (< 3 с — спам-флаг) → SmartCaptcha (недоступна — флаг captcha_unverified) → rate limit (3 за 10 мин и 20 в сутки на IP и на телефон) → стоп-лист → валидация полей → пересчёт calc_payload → запись lead + сделка CRM в одной транзакции → постановка доставки в np_lead_queue.\n\n**Ответ.** С Accept: application/json — JSON. Без него (форма без JS) — 303 на /spasibo/, а при ошибке — 303 назад на page_url с ошибками во flash-сессии. Повтор с того же телефона за 30 минут не создаёт новую карточку (duplicate: true); за 30 дней при открытой сделке — событие в этой сделке.",
+        "tags": [
+          "Формы"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Accept"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadRequest"
+              },
+              "example": {
+                "form_id": "zamer",
+                "name": "Ирина",
+                "phone": "+7 (916) 123-45-67",
+                "address": "Марьино",
+                "time": "tomorrow",
+                "consent": "1",
+                "csrf_token": "<csrf_token>",
+                "ts_start": 1796140800,
+                "website": "",
+                "page_url": "/pomeshcheniya/na-kuhnyu/",
+                "utm_source": "yandex",
+                "utm_medium": "organic"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadRequest"
+              },
+              "encoding": {
+                "file": {
+                  "contentType": "application/pdf, image/jpeg, image/png, image/vnd.dwg, application/acad, application/octet-stream"
+                }
+              },
+              "example": {
+                "form_id": "b2b",
+                "company": "ООО «Ромашка»",
+                "inn": "7701234567",
+                "contact_person": "Сергей",
+                "phone": "+79161234567",
+                "email": "zakupki@example.com",
+                "area": "450",
+                "deadline": "до 01.04.2027",
+                "consent": "1",
+                "csrf_token": "<csrf_token>",
+                "ts_start": 1796140800,
+                "website": ""
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadRequest"
+              },
+              "example": {
+                "form_id": "calc",
+                "name": "Ирина",
+                "phone": "+79161234567",
+                "contact_method": "telegram",
+                "consent": "1",
+                "calc_payload": "{\"v\":2,\"input\":{\"area\":18,\"canvas\":\"matte\",\"corners\":6,\"items\":{\"spotLight\":8}},\"total\":10120,\"currency\":\"RUB\"}",
+                "csrf_token": "<csrf_token>",
+                "ts_start": 1796140800,
+                "website": ""
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Заявка принята (в том числе молчаливый «успех» для honeypot).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadAccepted"
+                }
+              }
+            }
+          },
+          "303": {
+            "description": "Форма без JS: переход на /spasibo/ (или назад на page_url при ошибке).",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "example": "/spasibo/"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Форма устарела: нет сессии или истёк ts_start (> 24 ч).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "ok": false,
+                  "code": "form_expired",
+                  "message": "Форма устарела. Обновите страницу."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Неверный CSRF-токен или чужой Origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "ok": false,
+                  "code": "csrf",
+                  "message": "Форма устарела. Обновите страницу и отправьте ещё раз."
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "description": "Тип файла не из whitelist (PDF/JPG/PNG/DWG) или неподдерживаемый Content-Type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "ok": false,
+                  "code": "unsupported_type",
+                  "message": "Загрузите PDF, JPG, PNG или DWG."
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "siteSession": []
+          }
+        ]
+      }
+    },
+    "/api/np/calc/prices": {
+      "get": {
+        "operationId": "getCalcPrices",
+        "summary": "Прайс калькулятора (единый источник цен)",
+        "description": "Цены из oc_np_calc_price и активные акции np_promo. Один источник для калькулятора, страниц с ценами, 3D-сцены и плейсхолдеров автоблога (ТЗ 2.6.3, проверка C5). Ответ кэшируется: Cache-Control: public, max-age=300 и ETag; при смене прайса версия меняется.",
+        "tags": [
+          "Калькулятор"
+        ],
+        "responses": {
+          "200": {
+            "description": "Прайс.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalcPrices"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/calc/quote": {
+      "post": {
+        "operationId": "quoteCalc",
+        "summary": "Серверный пересчёт сметы",
+        "description": "Тот же расчёт, что выполняет np_leads при приёме calc_payload. Нужен для проверки итога (показ «Итог подтверждён») и для CRM при правке сметы. Скидки берутся только из активных акций; promoPercent клиента игнорируется. Без записи в БД; лимит 30 запросов в минуту с IP.",
+        "tags": [
+          "Калькулятор"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalcPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Расчёт.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalcQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/autoblog/article": {
+      "post": {
+        "operationId": "createAutoblogArticle",
+        "summary": "Создать черновик статьи (n8n)",
+        "description": "Модуль np_autoblog_api (ТЗ 2.5.3). Идемпотентность по job_id: повтор с тем же job_id не создаёт дубль и возвращает 200 с той же статьёй. Тело ≤ 1 МБ. HTML очищается по whitelist. Статус — только draft или review: опубликовать через API нельзя. Каждая операция пишется в oc_np_ai_job.\n\nОшибки валидации — 400 с перечнем полей (так в ТЗ 2.5.3; формы используют 422 — см. marshruty.md, раздел «API»).",
+        "tags": [
+          "Автоблог"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoblogArticleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogArticleCreated"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/index.php?route=api/np/autoblog/article/{article_id}"
+              }
+            }
+          },
+          "200": {
+            "description": "Идемпотентный повтор: статья с этим job_id уже есть.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogArticleCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибки валидации, перечень полей.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "slug занят другой статьёй, категорией или страницей.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "ok": false,
+                  "code": "slug_taken",
+                  "message": "Slug skolko-svetilnikov-nuzhno-na-natyazhnoy-potolok уже занят."
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/np/autoblog/article/{article_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ArticleId"
+        }
+      ],
+      "get": {
+        "operationId": "getAutoblogArticle",
+        "summary": "Статус статьи и публичный URL",
+        "description": "Используется синхронизацией n8n («Темы на модерации»). url — /blog/{slug}/ без категории.",
+        "tags": [
+          "Автоблог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Статус.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogArticleStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "patchAutoblogArticle",
+        "summary": "Обновить черновик",
+        "description": "Только пока статья в draft или review. Опубликованную статью API не меняет (409). Смена slug после публикации невозможна (ТЗ 2.2.4 п. 9).",
+        "tags": [
+          "Автоблог"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoblogArticlePatch"
+              },
+              "example": {
+                "meta_description": "Новое описание…"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлено.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogArticleStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибки валидации.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Статья уже опубликована или slug занят.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/np/autoblog/links": {
+      "get": {
+        "operationId": "getAutoblogLinks",
+        "summary": "Whitelist внутренних ссылок для промпта",
+        "description": "Опубликованные посадочные страницы и статьи с анкорами (до 200 штук, сначала коммерческие). n8n берёт первые 40.",
+        "tags": [
+          "Автоблог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Ссылки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogLinks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/np/autoblog/prices": {
+      "get": {
+        "operationId": "getAutoblogPrices",
+        "summary": "Плейсхолдеры цен",
+        "description": "Ключи вида {{price:code}} из прайса np_calculator. При выводе статьи плейсхолдер заменяется текущей ценой, поэтому в тексте нет устаревших чисел.",
+        "tags": [
+          "Автоблог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Плейсхолдеры.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoblogPrices"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/np/stats": {
+      "get": {
+        "operationId": "getStats",
+        "summary": "Статистика автоблога (предложение)",
+        "description": "Упомянут только в таблице ролей ТЗ 2.6.8 («API-пользователь (n8n)»: api/np/autoblog/* и api/np/stats), формат в ТЗ не задан, n8n его не вызывает. Предлагаемый минимальный ответ — счётчики статей по статусам и расход токенов за месяц (для алерта MONTHLY_TOKEN_BUDGET).",
+        "tags": [
+          "Автоблог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Счётчики.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-status": "proposal"
+      }
+    },
+    "/api/np/crm/call": {
+      "post": {
+        "operationId": "crmCallWebhook",
+        "summary": "Вебхук облачной АТС",
+        "description": "Mango Office, Телфин или UIS (ТЗ 2.6.10, «Звонки», опция). Входящий звонок с нового номера создаёт контакт и сделку B2C на этапе «Новая» (source = call); звонок с известного номера — запись в ленту открытой сделки со ссылкой на запись разговора.\n\n**Аутентификация — два уровня:** 1) секрет в query ?token=<telephony_token> (не меньше 32 байт, хранится хэшем, сравнение за постоянное время); 2) подпись провайдера, если он её поддерживает: Mango — поле sign = sha256(api_key + json + api_salt), у остальных — заголовок X-Signature (HMAC-SHA256 тела). Плюс allowlist IP провайдера.\n\nПовторная доставка с тем же call_id + event не дублирует запись (200). Ответ быстрый (≤ 1 с): тяжёлая обработка — после fastcgi_finish_request. Провайдер-специфичные поля принимаются в form-urlencoded (Mango: vpbx_api_key, sign, json) и приводятся адаптером к CallWebhook.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "HMAC-SHA256 тела (Телфин, UIS — если включено в кабинете провайдера)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallWebhook"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "description": "Формат Mango Office.",
+                "required": [
+                  "vpbx_api_key",
+                  "sign",
+                  "json"
+                ],
+                "properties": {
+                  "vpbx_api_key": {
+                    "type": "string"
+                  },
+                  "sign": {
+                    "type": "string"
+                  },
+                  "json": {
+                    "type": "string",
+                    "description": "Событие звонка Mango (строка JSON)."
+                  }
+                }
+              },
+              "example": {
+                "vpbx_api_key": "<api_key>",
+                "sign": "<sha256>",
+                "json": "{\"entry_id\":\"MToxMDA4NzI0Mzo0MDE6\",\"call_state\":\"Appeared\",\"from\":{\"number\":\"79161234567\"}}"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Принято.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Неверная подпись или IP не из allowlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "ok": false,
+                  "code": "invalid_signature",
+                  "message": "Подпись не совпала."
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "telephonyToken": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/pipelines": {
+      "get": {
+        "operationId": "crmPipelines",
+        "summary": "Воронки и этапы",
+        "description": "Три воронки версии 1: b2c, b2b, service. Этапы с цветом, SLA и обязательными полями; причины провала (docs/stage-1/crm-voronki.md).",
+        "tags": [
+          "CRM"
+        ],
+        "responses": {
+          "200": {
+            "description": "Воронки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "pipelines"
+                  ],
+                  "properties": {
+                    "pipelines": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pipeline"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/kanban": {
+      "get": {
+        "operationId": "crmKanban",
+        "summary": "Канбан воронки (первая страница каждой колонки)",
+        "description": "Один запрос — все колонки воронки: по каждому этапу счётчик, сумма и первые per_stage карточек. Дальше колонка догружается через GET /api/np/crm/deals?stage_id=…&cursor=…. Цель NFR: 1 000 открытых сделок — открытие ≤ 1,5 с (ТЗ 2.6.10). Видимость по роли: менеджер — свои и общие новые, РОП — все.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "pipeline",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "b2c",
+                "b2b",
+                "service"
+              ]
+            }
+          },
+          {
+            "name": "per_stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "responsible_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Фильтр «Мои сделки»."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Поиск по имени, телефону, адресу."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Канбан.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kanban"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/deals": {
+      "get": {
+        "operationId": "crmDeals",
+        "summary": "Сделки этапа (пагинация колонки канбана)",
+        "description": "Курсорная пагинация (по updated_at, id) — стабильна при перетаскивании карточек другими пользователями.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "pipeline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "b2c",
+                "b2b",
+                "service"
+              ]
+            }
+          },
+          {
+            "name": "stage_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Страница сделок.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/deal/{deal_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DealId"
+        }
+      ],
+      "get": {
+        "operationId": "crmDealGet",
+        "summary": "Карточка сделки",
+        "description": "Сделка с контактом, компанией, задачами и лентой. NFR: ≤ 1 с. Просмотр ПДн пишется в журнал (2.2.6).",
+        "tags": [
+          "CRM"
+        ],
+        "responses": {
+          "200": {
+            "description": "Сделка.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deal"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      },
+      "patch": {
+        "operationId": "crmDealPatch",
+        "summary": "Изменить поля сделки",
+        "description": "Оптимистичная блокировка: version из GET. Этап этим методом не меняется — для этого /stage.",
+        "tags": [
+          "CRM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DealPatch"
+              },
+              "example": {
+                "amount": 48500,
+                "address": "Марьино, ул. Братиславская",
+                "version": 7
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлено.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deal"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/deal/{deal_id}/stage": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DealId"
+        }
+      ],
+      "post": {
+        "operationId": "crmDealStage",
+        "summary": "Перевести сделку на этап (drag&drop в канбане)",
+        "description": "Проверяет обязательные поля целевого этапа (например, «Замер назначен» — дата и замерщик с проверкой занятости; «Провал» — причина). Не хватает полей — 422 со списком, канбан открывает форму. Пишет событие «смена этапа» в ленту, ставит автозадачи этапа.",
+        "tags": [
+          "CRM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Этап изменён.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deal"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/deal/{deal_id}/comment": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DealId"
+        }
+      ],
+      "post": {
+        "operationId": "crmDealComment",
+        "summary": "Комментарий в ленту сделки",
+        "description": "Заметка в ленте (activity type = note).",
+        "tags": [
+          "CRM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              },
+              "example": {
+                "text": "Клиент просит перезвонить после 18:00."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Добавлено.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/calendar": {
+      "get": {
+        "operationId": "crmCalendar",
+        "summary": "Календарь замерщиков и бригад",
+        "description": "События за период по сотрудникам. Замерщик и бригадир видят только свои события.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Не больше 62 дней от from."
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "measure",
+                "install",
+                "service",
+                "other"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "События.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CalendarEvent"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/calendar/event": {
+      "post": {
+        "operationId": "crmCalendarEventCreate",
+        "summary": "Назначить замер или монтаж",
+        "description": "Создаёт событие с проверкой занятости сотрудника или бригады. Пересечение — 409 с ближайшими свободными окнами. Если указан deal_id, в сделку пишутся measure_at / install_at.",
+        "tags": [
+          "CRM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEvent"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Время занято.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "free_slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/visits": {
+      "get": {
+        "operationId": "crmVisits",
+        "summary": "Выезды замерщика на день (мобильный интерфейс)",
+        "description": "Маршрут дня текущего пользователя: адрес, станция метро, телефон клиента, смета из калькулятора. Роль «Замерщик» видит только назначенные ему выезды.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "По умолчанию — сегодня (Europe/Moscow)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Выезды.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "visits"
+                  ],
+                  "properties": {
+                    "visits": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Visit"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/crm/visit/{visit_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/VisitId"
+        }
+      ],
+      "post": {
+        "operationId": "crmVisitComplete",
+        "summary": "Отметить замер выполненным",
+        "description": "Фото помещений, точная площадь и смета (обязательные поля этапа «Замер выполнен»). Фото: JPG/PNG/HEIC до 10 МБ каждое, до 20 шт.; EXIF с геоданными удаляется. Сделка переходит на этап «Замер выполнен».",
+        "tags": [
+          "CRM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "area"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "done",
+                      "cancelled"
+                    ]
+                  },
+                  "area": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "calc_payload": {
+                    "type": "string",
+                    "description": "Смета по факту замера (CalcPayload строкой)."
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "photos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              },
+              "encoding": {
+                "photos": {
+                  "contentType": "image/jpeg, image/png, image/heic"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Выезд закрыт.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "crmSession": [],
+            "crmUserToken": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-scope": "crm-v1"
+      }
+    },
+    "/api/np/zamer/slots": {
+      "get": {
+        "operationId": "zamerSlots",
+        "summary": "Свободные окна замерщиков (опция)",
+        "description": "Для формы «Вызвать замерщика» (ТЗ 2.6.10, «Свободные окна показываются в форме… (опция)»). Без ПДн; учитываются visit_days станции метро.",
+        "tags": [
+          "CRM"
+        ],
+        "parameters": [
+          {
+            "name": "metro_station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 14,
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Окна.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZamerSlots"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-scope": "crm-v1",
+        "x-status": "optional"
+      }
+    },
+    "/api/np/telegram/webhook": {
+      "post": {
+        "operationId": "telegramWebhook",
+        "summary": "Вебхук Telegram-бота заявок",
+        "description": "Кнопки под сообщением о заявке: «Взял в работу» (назначает ответственным, если Telegram привязан к сотруднику CRM), «Спам». Проверка заголовка X-Telegram-Bot-Api-Secret-Token (задаётся в setWebhook) и allowlist подсетей Telegram. Всегда отвечает 200, чтобы Telegram не повторял доставку.",
+        "tags": [
+          "Интеграции"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обработано.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "telegramSecret": []
+          }
+        ]
+      }
+    },
+    "/api/np/consent": {
+      "post": {
+        "operationId": "logConsent",
+        "summary": "Журнал согласий cookie",
+        "description": "Обезличенный лог (ТЗ 2.6.1): хэш ID браузера, версия политики, категории, время (ставит сервер). Без IP в открытом виде. Без CSRF (не меняет данные пользователя), с rate limit.",
+        "tags": [
+          "Формы"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentLog"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Записано."
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/portfolio": {
+      "get": {
+        "operationId": "portfolioList",
+        "summary": "Портфолио: фильтры и «Показать ещё»",
+        "description": "AJAX для /portfolio/ (ТЗ 2.6.4): 12 карточек на страницу. Фильтры — мультивыбор через запятую. URL страницы обновляется через history.pushState в виде /portfolio/?type=…&room=… (noindex, follow; canonical /portfolio/), ссылки пагинации …/page/N/ остаются в HTML.",
+        "tags": [
+          "Контент"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Типы потолков (slug /vidy/…), через запятую."
+          },
+          {
+            "name": "room",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Помещения (kuhnya, zal, …)."
+          },
+          {
+            "name": "light",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Освещение: svetovye-linii, treki, podsvetka."
+          },
+          {
+            "name": "rayon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Районы (slug /rayony/…)."
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Диапазон площади: 0-10, 10-20, 20-40, 40-."
+          },
+          {
+            "name": "budget",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Диапазон бюджета, ₽: 0-30000, 30000-60000, 60000-."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "html"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Карточки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/search/suggest": {
+      "get": {
+        "operationId": "searchSuggest",
+        "summary": "Подсказки поиска (топ-5)",
+        "description": "ТЗ 2.6.7: MySQL FULLTEXT по заголовкам и тексту статей, услуг и типов. Минимум 3 символа. Пустые результаты пишутся в журнал (темы для блога).",
+        "tags": [
+          "Контент"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Подсказки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSuggest"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/np/ceiling3d/config": {
+      "get": {
+        "operationId": "ceiling3dConfig",
+        "summary": "Конфигурация 3D-сцены",
+        "description": "Точки и шаги сцены np_ceiling3d (ТЗ 2.6.11) с актуальными ценами из np_calculator. Кэшируется как прайс (ETag).",
+        "tags": [
+          "Контент"
+        ],
+        "parameters": [
+          {
+            "name": "scene",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main",
+                "light",
+                "niche",
+                "profile"
+              ],
+              "default": "main"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Конфигурация.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ceiling3dConfig"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "message"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Машинный код ошибки: csrf, origin, form_expired, rate_limit, payload_too_large, disabled, method_not_allowed, unauthorized, forbidden_ip, not_found, slug_taken, conflict, invalid_signature."
+          },
+          "message": {
+            "type": "string",
+            "description": "Текст для человека (на русском)."
+          }
+        },
+        "example": {
+          "ok": false,
+          "code": "csrf",
+          "message": "Форма устарела. Обновите страницу и отправьте ещё раз."
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "required": [
+          "ok",
+          "errors",
+          "message"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "validation"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "description": "Ошибки по полям: имя поля → текст под полем (aria-describedby).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "example": {
+          "ok": false,
+          "code": "validation",
+          "message": "Проверьте поля формы.",
+          "errors": {
+            "phone": "Введите номер в формате +7 (___) ___-__-__.",
+            "consent": "Нужно согласие на обработку персональных данных."
+          }
+        }
+      },
+      "FormId": {
+        "type": "string",
+        "enum": [
+          "callback",
+          "zamer",
+          "calc",
+          "question",
+          "b2b",
+          "promo",
+          "metro_zamer"
+        ],
+        "description": "Идентификатор формы. Список и обязательные поля — docs/stage-2/formy-i-celi.json (forms[].id)."
+      },
+      "CsrfToken": {
+        "type": "object",
+        "required": [
+          "csrf_token",
+          "ts"
+        ],
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Токен, привязанный к сессии OCSESSID. Действует до конца сессии, но не дольше ttl."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Время сервера (Unix, секунды). Клиент пишет его в ts_start при открытии формы."
+          },
+          "ttl": {
+            "type": "integer",
+            "description": "Срок жизни токена, секунд.",
+            "example": 7200
+          }
+        },
+        "example": {
+          "csrf_token": "<csrf_token>",
+          "ts": 1796140800,
+          "ttl": 7200
+        }
+      },
+      "LeadHidden": {
+        "type": "object",
+        "description": "Скрытые поля всех форм (formy-i-celi.json → hidden_fields, ТЗ 2.6.2).",
+        "required": [
+          "form_id",
+          "csrf_token",
+          "ts_start"
+        ],
+        "properties": {
+          "page_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Адрес страницы, с которой отправлена форма (без домена или полный)."
+          },
+          "referrer": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "utm_source": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "utm_medium": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "utm_campaign": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "utm_content": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "utm_term": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "yclid": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "ym_client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "ClientID Яндекс Метрики (для офлайн-конверсий)."
+          },
+          "form_id": {
+            "$ref": "#/components/schemas/FormId"
+          },
+          "csrf_token": {
+            "type": "string",
+            "description": "Из GET /api/np/csrf или из HTML-формы (если страница не из полностраничного кэша)."
+          },
+          "ts_start": {
+            "type": "integer",
+            "description": "Время открытия формы (Unix, секунды). Меньше 3 с до отправки — спам-флаг."
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 0,
+            "description": "Honeypot, скрыт CSS. Должен быть пустым; заполнен — заявка молча отбрасывается, клиенту возвращается обычный «успех» (200)."
+          },
+          "smart_token": {
+            "type": "string",
+            "description": "Токен невидимой Яндекс SmartCaptcha. Если сервис капчи недоступен — заявка принимается с флагом captcha_unverified."
+          }
+        }
+      },
+      "LeadForm_callback": {
+        "description": "Форма «Обратный звонок» (form_id=callback, тип заявки callback, цели: lead_callback).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "phone",
+              "consent"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "callback"
+                ]
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_zamer": {
+        "description": "Форма «Вызов замерщика» (form_id=zamer, тип заявки zamer, цели: lead_zamer).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "name",
+              "phone",
+              "consent"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "zamer"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Адрес или район (без номера квартиры)."
+              },
+              "time": {
+                "type": "string",
+                "description": "Удобное время замера: today | tomorrow | дата YYYY-MM-DD (ТЗ 2.6.2: «сегодня / завтра / выбрать дату»).",
+                "pattern": "^(today|tomorrow|\\d{4}-\\d{2}-\\d{2})$",
+                "example": "tomorrow"
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_calc": {
+        "description": "Форма «Заявка с калькулятора» (form_id=calc, тип заявки calc, цели: lead_calc).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "name",
+              "phone",
+              "consent",
+              "calc_payload"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "calc"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "contact_method": {
+                "type": "string",
+                "enum": [
+                  "call",
+                  "telegram",
+                  "whatsapp",
+                  "max"
+                ],
+                "description": "Способ связи: звонок / Telegram / WhatsApp / MAX."
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "calc_payload": {
+                "type": "string",
+                "description": "JSON калькулятора (схема CalcPayload) строкой. Стоимость пересчитывается на сервере, total из браузера игнорируется."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_question": {
+        "description": "Форма «Вопрос» (form_id=question, тип заявки question, цели: lead_question).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "name",
+              "contact",
+              "question",
+              "consent"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "question"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "contact": {
+                "type": "string",
+                "maxLength": 254,
+                "description": "Телефон или e-mail (форма «Вопрос»). Сервер определяет тип: есть «@» — валидация как e-mail, иначе как телефон."
+              },
+              "question": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_b2b": {
+        "description": "Форма «Заявка от юрлица» (form_id=b2b, тип заявки b2b, цели: lead_b2b).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "company",
+              "contact_person",
+              "phone",
+              "email",
+              "consent"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "b2b"
+                ]
+              },
+              "company": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "inn": {
+                "type": "string",
+                "pattern": "^(\\d{10}|\\d{12})$",
+                "description": "ИНН юрлица (10 цифр) или ИП (12 цифр); проверка контрольной суммы."
+              },
+              "contact_person": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 254
+              },
+              "area": {
+                "type": "string",
+                "maxLength": 50,
+                "description": "Площадь объекта, м² (число или диапазон)."
+              },
+              "deadline": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Сроки (свободный текст или дата)."
+              },
+              "file": {
+                "type": "string",
+                "format": "binary",
+                "description": "План или ТЗ: PDF/JPG/PNG/DWG ≤ 10 МБ. MIME проверяется по содержимому; файл хранится вне веб-корня. Только multipart/form-data."
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_promo": {
+        "description": "Форма «Акция» (form_id=promo, тип заявки promo, цели: lead_promo).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "name",
+              "phone",
+              "consent",
+              "promo_id"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "promo"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "promo_id": {
+                "type": "integer",
+                "description": "ID акции из oc_np_promo."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadForm_metro_zamer": {
+        "description": "Форма «Замер у станции метро» (form_id=metro_zamer, тип заявки zamer, цели: lead_zamer, metro_zamer).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadHidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form_id",
+              "name",
+              "phone",
+              "metro_station_id",
+              "consent"
+            ],
+            "properties": {
+              "form_id": {
+                "type": "string",
+                "enum": [
+                  "metro_zamer"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 50,
+                "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
+              },
+              "metro_station_id": {
+                "type": "integer",
+                "description": "ID станции из oc_np_metro_station (страница /metro/)."
+              },
+              "time": {
+                "type": "string",
+                "description": "Удобное время замера: today | tomorrow | дата YYYY-MM-DD (ТЗ 2.6.2: «сегодня / завтра / выбрать дату»).",
+                "pattern": "^(today|tomorrow|\\d{4}-\\d{2}-\\d{2})$",
+                "example": "tomorrow"
+              },
+              "consent": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ],
+                "description": "Согласие на обработку ПДн (чекбокс без предустановки). Сервер сохраняет версию текста согласия и время."
+              },
+              "consent_version": {
+                "type": "string",
+                "description": "Версия текста согласия, выведенного рядом с чекбоксом (например 2026-12-01). Если не передана — берётся текущая."
+              }
+            }
+          }
+        ]
+      },
+      "LeadRequest": {
+        "description": "Тело заявки. Конкретный набор полей выбирается по form_id.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LeadForm_callback"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_zamer"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_calc"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_question"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_b2b"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_promo"
+          },
+          {
+            "$ref": "#/components/schemas/LeadForm_metro_zamer"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "form_id",
+          "mapping": {
+            "callback": "#/components/schemas/LeadForm_callback",
+            "zamer": "#/components/schemas/LeadForm_zamer",
+            "calc": "#/components/schemas/LeadForm_calc",
+            "question": "#/components/schemas/LeadForm_question",
+            "b2b": "#/components/schemas/LeadForm_b2b",
+            "promo": "#/components/schemas/LeadForm_promo",
+            "metro_zamer": "#/components/schemas/LeadForm_metro_zamer"
+          }
+        }
+      },
+      "LeadAccepted": {
+        "type": "object",
+        "required": [
+          "ok",
+          "lead_id",
+          "message",
+          "redirect"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "lead_id": {
+            "type": "string",
+            "description": "Публичный номер заявки (uuid из oc_np_lead). Для honeypot-спама — фиктивный, неотличимый от настоящего."
+          },
+          "message": {
+            "type": "string"
+          },
+          "redirect": {
+            "type": "string",
+            "enum": [
+              "/spasibo/"
+            ],
+            "description": "Куда перевести пользователя (страница noindex с целью Метрики)."
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Цели Метрики для reachGoal (из formy-i-celi.json → forms[].goals)."
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "true — повторная заявка с того же телефона за 30 мин: добавлено событие в существующую карточку."
+          }
+        },
+        "example": {
+          "ok": true,
+          "lead_id": "8f14e45f-ea2b-4c1a-9a3e-0c5b1d2e3f40",
+          "message": "Спасибо! Перезвоним в течение 15 минут в рабочее время.",
+          "redirect": "/spasibo/",
+          "goals": [
+            "lead_zamer"
+          ]
+        }
+      },
+      "CalcInput": {
+        "type": "object",
+        "description": "Входные параметры калькулятора (examples/calculator/calculator.mjs).",
+        "required": [
+          "area",
+          "canvas"
+        ],
+        "properties": {
+          "area": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "canvas": {
+            "type": "string",
+            "enum": [
+              "matte",
+              "satin",
+              "glossy",
+              "coldStretch",
+              "descor",
+              "clipso"
+            ]
+          },
+          "corners": {
+            "type": "integer",
+            "minimum": 3,
+            "default": 4
+          },
+          "perimeter": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Если не задан — оценивается по площади и углам."
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "shadow",
+              "floating",
+              "seamless"
+            ],
+            "default": "standard"
+          },
+          "insert": {
+            "type": "string",
+            "enum": [
+              "white",
+              "color"
+            ],
+            "default": "white"
+          },
+          "wall": {
+            "type": "string",
+            "enum": [
+              "concrete",
+              "drywall",
+              "tile",
+              "porcelain"
+            ],
+            "default": "concrete"
+          },
+          "items": {
+            "type": "object",
+            "description": "Коды позиций → количество (шт., м, м²). Допустимые коды перечислены в x-codes (propertyNames в OpenAPI 3.0 нет; неизвестный код — 422).",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            },
+            "x-codes": {
+              "enum": [
+                "spotLight",
+                "chandelierHook",
+                "chandelier",
+                "wiringM",
+                "pipe",
+                "conditioner",
+                "seamM",
+                "separatorM",
+                "wallReinforcementM",
+                "hiddenCorniceM",
+                "hiddenCorniceBendM",
+                "curtainRailCeilingM",
+                "curtainNicheM",
+                "curtainRailM",
+                "secondLevelM",
+                "secondLevelCurvedM",
+                "secondLevelLitM",
+                "secondLevelLitCurvedM",
+                "ledStripM",
+                "photoPrintM2",
+                "lightLineM",
+                "trackM",
+                "dismantlingM2"
+              ]
+            }
+          },
+          "heightOver3m": {
+            "type": "boolean",
+            "default": false
+          },
+          "promoPercent": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            ],
+            "description": "Игнорируется сервером: скидки берутся из активных акций np_promo."
+          }
+        }
+      },
+      "CalcPayload": {
+        "type": "object",
+        "required": [
+          "v",
+          "input"
+        ],
+        "properties": {
+          "v": {
+            "type": "integer",
+            "enum": [
+              2
+            ]
+          },
+          "input": {
+            "$ref": "#/components/schemas/CalcInput"
+          },
+          "total": {
+            "type": "number",
+            "description": "Итог браузера. Только для сравнения: расхождение > 1% — флаг в заявке."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB"
+            ]
+          }
+        },
+        "example": {
+          "v": 2,
+          "input": {
+            "area": 18,
+            "canvas": "matte",
+            "corners": 6,
+            "profile": "standard",
+            "items": {
+              "spotLight": 8
+            }
+          },
+          "total": 10120,
+          "currency": "RUB"
+        }
+      },
+      "CalcLine": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "sum": {
+            "type": "number"
+          }
+        }
+      },
+      "CalcQuote": {
+        "type": "object",
+        "required": [
+          "total",
+          "lines"
+        ],
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "discount": {
+            "type": "number"
+          },
+          "minOrderApplied": {
+            "type": "boolean"
+          },
+          "tier": {
+            "type": "integer",
+            "description": "Ступень площади (AREA_TIERS: 100, 40, 25, 15, 5)."
+          },
+          "perimeter": {
+            "type": "number"
+          },
+          "perimeterEstimated": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalcLine"
+            }
+          },
+          "price_version": {
+            "type": "string",
+            "description": "Версия прайса (дата изменения oc_np_calc_price)."
+          },
+          "client_total_diff_pct": {
+            "type": "number",
+            "description": "Расхождение с total из запроса, %."
+          }
+        }
+      },
+      "CalcPrice": {
+        "type": "object",
+        "required": [
+          "code",
+          "group",
+          "title",
+          "unit",
+          "price"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "canvas",
+              "profile",
+              "item",
+              "coefficient"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "sort": {
+            "type": "integer"
+          }
+        }
+      },
+      "CalcPrices": {
+        "type": "object",
+        "required": [
+          "version",
+          "currency",
+          "prices"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB"
+            ]
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalcPrice"
+            }
+          },
+          "area_tiers": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "example": [
+              100,
+              40,
+              25,
+              15,
+              5
+            ]
+          },
+          "min_order": {
+            "type": "number"
+          },
+          "promos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "discount_percent": {
+                  "type": "number"
+                },
+                "date_end": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AutoblogArticleCreate": {
+        "type": "object",
+        "required": [
+          "job_id",
+          "status",
+          "category_slug",
+          "slug",
+          "h1",
+          "meta_title",
+          "meta_description",
+          "html",
+          "main_keyword",
+          "ai"
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]+$",
+            "description": "{id темы}-{PROMPT_VERSION}. Ключ идемпотентности: повтор с тем же job_id возвращает 200 и ту же статью."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "review"
+            ],
+            "description": "published через API выставить нельзя (ТЗ 2.2.6, 2.5.3)."
+          },
+          "category_slug": {
+            "type": "string",
+            "enum": [
+              "vybor-potolka",
+              "osveshchenie",
+              "ceny-i-smeta",
+              "montazh",
+              "uhod-i-remont",
+              "dizayn-i-idei"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 80,
+            "description": "Не равен slug категории блога и не равен «page» (marshruty.json, маршрут blog_statya)."
+          },
+          "h1": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "meta_title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "meta_description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "lead": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string",
+            "description": "Очищается по whitelist: h2, h3, p, ul, ol, li, table, thead, tbody, tr, th, td, strong, em, a[href^=\"/\"], blockquote; style и on* удаляются."
+          },
+          "faq": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "q",
+                "a"
+              ],
+              "properties": {
+                "q": {
+                  "type": "string"
+                },
+                "a": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "main_keyword": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "image_hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "related_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          },
+          "ai": {
+            "type": "object",
+            "required": [
+              "model",
+              "prompt_version"
+            ],
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "prompt_version": {
+                "type": "string"
+              },
+              "tokens_in": {
+                "type": "integer"
+              },
+              "tokens_out": {
+                "type": "integer"
+              },
+              "uniqueness": {
+                "type": "number"
+              }
+            }
+          },
+          "publish_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "ISO 8601 с +03:00. null — дату ставит редактор."
+          }
+        },
+        "example": {
+          "job_id": "BLOG-032-blog-v3",
+          "status": "review",
+          "category_slug": "osveshchenie",
+          "slug": "skolko-svetilnikov-nuzhno-na-natyazhnoy-potolok",
+          "h1": "Сколько светильников нужно на натяжной потолок",
+          "meta_title": "Сколько светильников нужно на натяжной потолок: расчёт по площади",
+          "meta_description": "Считаем количество светильников для натяжного потолка по площади комнаты.",
+          "lead": "Для комнаты 18 м² обычно хватает 8–10 точечных светильников…",
+          "html": "<h2>…</h2><p>…</p>",
+          "faq": [
+            {
+              "q": "Можно ли добавить светильники после монтажа?",
+              "a": "…"
+            }
+          ],
+          "main_keyword": "сколько светильников нужно на натяжной потолок",
+          "tags": [
+            "светильники",
+            "освещение"
+          ],
+          "image_hints": [
+            "точечные светильники в гостиной"
+          ],
+          "related_urls": [
+            "/osveshchenie/svetilniki/",
+            "/kalkulyator/"
+          ],
+          "ai": {
+            "model": "deepseek-chat",
+            "prompt_version": "blog-v3",
+            "tokens_in": 2140,
+            "tokens_out": 4820,
+            "uniqueness": 91.2
+          },
+          "publish_at": "2027-07-19T09:00:00+03:00"
+        }
+      },
+      "AutoblogArticlePatch": {
+        "type": "object",
+        "description": "Любое подмножество полей AutoblogArticleCreate, кроме job_id. Только пока статья не опубликована (иначе 409).",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "review"
+            ],
+            "description": "published через API выставить нельзя (ТЗ 2.2.6, 2.5.3)."
+          },
+          "category_slug": {
+            "type": "string",
+            "enum": [
+              "vybor-potolka",
+              "osveshchenie",
+              "ceny-i-smeta",
+              "montazh",
+              "uhod-i-remont",
+              "dizayn-i-idei"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 80,
+            "description": "Не равен slug категории блога и не равен «page» (marshruty.json, маршрут blog_statya)."
+          },
+          "h1": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "meta_title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "meta_description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "lead": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string",
+            "description": "Очищается по whitelist: h2, h3, p, ul, ol, li, table, thead, tbody, tr, th, td, strong, em, a[href^=\"/\"], blockquote; style и on* удаляются."
+          },
+          "faq": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "q",
+                "a"
+              ],
+              "properties": {
+                "q": {
+                  "type": "string"
+                },
+                "a": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "main_keyword": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "image_hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "related_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          },
+          "ai": {
+            "type": "object",
+            "required": [
+              "model",
+              "prompt_version"
+            ],
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "prompt_version": {
+                "type": "string"
+              },
+              "tokens_in": {
+                "type": "integer"
+              },
+              "tokens_out": {
+                "type": "integer"
+              },
+              "uniqueness": {
+                "type": "number"
+              }
+            }
+          },
+          "publish_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "ISO 8601 с +03:00. null — дату ставит редактор."
+          }
+        }
+      },
+      "AutoblogArticleCreated": {
+        "type": "object",
+        "required": [
+          "article_id",
+          "admin_url",
+          "status"
+        ],
+        "properties": {
+          "article_id": {
+            "type": "integer"
+          },
+          "admin_url": {
+            "type": "string",
+            "description": "Ссылка на статью в админке (без user_token: токен подставляет админка при входе)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "review"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "article_id": 512,
+          "admin_url": "https://natyazhnyye-potolki.ru/<admin>/index.php?route=extension/module/np_autoblog&article_id=512",
+          "status": "review",
+          "slug": "skolko-svetilnikov-nuzhno-na-natyazhnoy-potolok"
+        }
+      },
+      "AutoblogArticleStatus": {
+        "type": "object",
+        "required": [
+          "article_id",
+          "status"
+        ],
+        "properties": {
+          "article_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "review",
+              "scheduled",
+              "published",
+              "rejected"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Публичный URL /blog/{slug}/ (без категории). null, пока не опубликована."
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reject_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "example": {
+          "article_id": 512,
+          "status": "published",
+          "url": "/blog/skolko-svetilnikov-nuzhno-na-natyazhnoy-potolok/",
+          "published_at": "2027-07-19T09:00:00+03:00",
+          "reject_reason": null
+        }
+      },
+      "AutoblogLinks": {
+        "type": "object",
+        "required": [
+          "links"
+        ],
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "url",
+                "anchor"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "anchor": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "example": {
+          "links": [
+            {
+              "url": "/kalkulyator/",
+              "anchor": "калькулятор натяжных потолков"
+            },
+            {
+              "url": "/osveshchenie/svetilniki/",
+              "anchor": "светильники для натяжных потолков"
+            }
+          ]
+        }
+      },
+      "AutoblogPrices": {
+        "type": "object",
+        "required": [
+          "placeholders"
+        ],
+        "properties": {
+          "placeholders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "title"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number",
+                  "description": "Текущая цена (для предпросмотра; в текст статьи пишется только key)."
+                }
+              }
+            }
+          }
+        },
+        "example": {
+          "placeholders": [
+            {
+              "key": "{{price:matte_m2}}",
+              "title": "Матовое полотно, ₽/м²"
+            },
+            {
+              "key": "{{price:spotLight}}",
+              "title": "Установка светильника, ₽/шт."
+            }
+          ]
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "ai_jobs_month": {
+            "type": "integer"
+          },
+          "tokens_month": {
+            "type": "integer"
+          }
+        },
+        "example": {
+          "articles": {
+            "draft": 2,
+            "review": 5,
+            "published": 41
+          },
+          "ai_jobs_month": 14,
+          "tokens_month": 98000
+        }
+      },
+      "CallWebhook": {
+        "type": "object",
+        "description": "Нормализованное событие звонка. Адаптер провайдера (Mango Office, Телфин, UIS) приводит исходный формат к этому виду; сырое тело тоже сохраняется в журнал.",
+        "required": [
+          "provider",
+          "call_id",
+          "event",
+          "from"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "mango",
+              "telphin",
+              "uis"
+            ]
+          },
+          "call_id": {
+            "type": "string",
+            "description": "ID звонка у провайдера; ключ идемпотентности."
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "incoming",
+              "answered",
+              "completed",
+              "missed",
+              "recording"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "Номер звонящего (нормализуется в E.164)."
+          },
+          "to": {
+            "type": "string"
+          },
+          "extension": {
+            "type": "string",
+            "description": "Внутренний номер сотрудника (для сопоставления с пользователем CRM)."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Секунды разговора."
+          },
+          "recording_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Ссылка на запись у провайдера; в ленту сделки пишется ссылкой."
+          }
+        },
+        "example": {
+          "provider": "mango",
+          "call_id": "MToxMDA4NzI0Mzo0MDE6",
+          "event": "completed",
+          "direction": "in",
+          "from": "+79161234567",
+          "to": "+74950000000",
+          "started_at": "2027-03-02T11:05:00+03:00",
+          "duration": 184,
+          "recording_url": "https://example.invalid/recording/<id>"
+        }
+      },
+      "CallAccepted": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "deal_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "contact_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "created": {
+            "type": "boolean",
+            "description": "true — новый номер, создана сделка в воронке B2C на этапе «Новая»."
+          }
+        },
+        "example": {
+          "ok": true,
+          "deal_id": 871,
+          "contact_id": 530,
+          "created": false
+        }
+      },
+      "Stage": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "sort"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "pipeline_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "sla_hours": {
+            "type": "number",
+            "nullable": true
+          },
+          "is_won": {
+            "type": "boolean"
+          },
+          "is_lost": {
+            "type": "boolean"
+          },
+          "required_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Поля, без которых нельзя перейти на этот этап (docs/stage-1/crm-voronki.md)."
+          }
+        }
+      },
+      "Pipeline": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "stages"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "b2c",
+              "b2b",
+              "service"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            }
+          },
+          "lost_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DealCard": {
+        "type": "object",
+        "description": "Краткая карточка для канбана (без ПДн сверх нужного: телефон маскируется для ролей без доступа).",
+        "required": [
+          "id",
+          "stage_id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "stage_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "contact_name": {
+            "type": "string"
+          },
+          "phone_masked": {
+            "type": "string",
+            "example": "+7 (916) ***-**-67"
+          },
+          "source": {
+            "type": "string",
+            "description": "form_id формы (formy-i-celi.json), call или manual."
+          },
+          "metro_station": {
+            "type": "string",
+            "nullable": true
+          },
+          "responsible": {
+            "type": "string",
+            "nullable": true
+          },
+          "measure_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sla_overdue": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "KanbanColumn": {
+        "type": "object",
+        "required": [
+          "stage",
+          "total",
+          "items"
+        ],
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "sum_amount": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DealCard"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Курсор для GET /api/np/crm/deals?stage_id=…&cursor=… («Показать ещё» в колонке)."
+          }
+        }
+      },
+      "Kanban": {
+        "type": "object",
+        "required": [
+          "pipeline",
+          "columns"
+        ],
+        "properties": {
+          "pipeline": {
+            "$ref": "#/components/schemas/Pipeline"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KanbanColumn"
+            }
+          }
+        }
+      },
+      "DealPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DealCard"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "note",
+              "call",
+              "stage",
+              "message",
+              "file",
+              "lead"
+            ]
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "user": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Deal": {
+        "type": "object",
+        "description": "Сделка (oc_np_crm_deal) с контактом, задачами и лентой.",
+        "required": [
+          "id",
+          "pipeline_id",
+          "stage_id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "pipeline_id": {
+            "type": "integer"
+          },
+          "stage_id": {
+            "type": "integer"
+          },
+          "lead_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "nullable": true
+              },
+              "messenger": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "company": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "inn": {
+                "type": "string"
+              },
+              "segment": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "calc_payload": {
+            "$ref": "#/components/schemas/CalcPayload"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "metro_station_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "measure_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "install_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "crew_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "responsible_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "source": {
+            "type": "string"
+          },
+          "utm": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lost_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "call",
+                    "measure",
+                    "install",
+                    "payment",
+                    "other"
+                  ]
+                },
+                "due_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "assignee_id": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done",
+                    "cancelled"
+                  ]
+                }
+              }
+            }
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "description": "Версия записи для оптимистичной блокировки: передаётся обратно в PATCH и смене этапа."
+          }
+        }
+      },
+      "DealPatch": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "metro_station_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "measure_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "install_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "crew_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "responsible_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "calc_payload": {
+            "$ref": "#/components/schemas/CalcPayload"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Версия записи для оптимистичной блокировки: передаётся обратно в PATCH и смене этапа."
+          }
+        }
+      },
+      "StageChange": {
+        "type": "object",
+        "required": [
+          "stage_id",
+          "version"
+        ],
+        "properties": {
+          "stage_id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Обязательные поля целевого этапа, если их нет в сделке (например measure_at и measurer_id для «Замер назначен»)."
+          },
+          "lost_reason": {
+            "type": "string",
+            "description": "Обязательно при переходе в «Провал»."
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "stage_id": 3,
+          "version": 7,
+          "fields": {
+            "measure_at": "2027-03-03T10:00:00+03:00",
+            "measurer_id": 12
+          }
+        }
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "start",
+          "end",
+          "user_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "measure",
+              "install",
+              "service",
+              "other"
+            ]
+          },
+          "deal_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "Замерщик или бригадир."
+          },
+          "crew_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "metro_station": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "done",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "CalendarEventCreate": {
+        "type": "object",
+        "required": [
+          "type",
+          "start",
+          "end",
+          "user_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "measure",
+              "install",
+              "service",
+              "other"
+            ]
+          },
+          "deal_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "Замерщик или бригадир."
+          },
+          "crew_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Visit": {
+        "type": "object",
+        "description": "Выезд замерщика (мобильный интерфейс, от 360 px).",
+        "required": [
+          "id",
+          "deal_id",
+          "start",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "deal_id": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Полный номер — только назначенному замерщику."
+          },
+          "address": {
+            "type": "string"
+          },
+          "metro_station": {
+            "type": "string",
+            "nullable": true
+          },
+          "calc_payload": {
+            "$ref": "#/components/schemas/CalcPayload"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "done",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "ZamerSlots": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "slots": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "example": "10:00–12:00"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ConsentLog": {
+        "type": "object",
+        "required": [
+          "consent_id",
+          "policy_version",
+          "categories"
+        ],
+        "properties": {
+          "consent_id": {
+            "type": "string",
+            "description": "Хэш случайного ID браузера (не ClientID и не IP)."
+          },
+          "policy_version": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "necessary",
+                "analytics",
+                "marketing"
+              ]
+            }
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept_all",
+              "necessary_only",
+              "custom"
+            ]
+          }
+        },
+        "example": {
+          "consent_id": "<sha256>",
+          "policy_version": "2026-12-01",
+          "categories": [
+            "necessary",
+            "analytics"
+          ],
+          "action": "custom"
+        }
+      },
+      "PortfolioCard": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string"
+          },
+          "rayon": {
+            "type": "string"
+          },
+          "area_m2": {
+            "type": "number"
+          },
+          "price_total": {
+            "type": "number",
+            "nullable": true
+          },
+          "duration_days": {
+            "type": "integer"
+          }
+        }
+      },
+      "PortfolioPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioCard"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "html": {
+            "type": "string",
+            "description": "Готовая разметка карточек (для «Показать ещё» без шаблонизатора на клиенте)."
+          },
+          "canonical": {
+            "type": "string",
+            "description": "/portfolio/ или URL подборки, если комбинация фильтров совпадает с ней."
+          }
+        }
+      },
+      "SearchSuggest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "article",
+                    "service",
+                    "ceiling_type",
+                    "page"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "url": "/uslugi/sliv-vody/",
+              "title": "Слив воды с натяжного потолка",
+              "type": "service"
+            }
+          ]
+        }
+      },
+      "Ceiling3dConfig": {
+        "type": "object",
+        "description": "Конфигурация 3D-сцены (examples/ceiling-3d/scene-config.json, version 1); цены точек — из np_calculator.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "hotspots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "price_code": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "target_url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TelegramUpdate": {
+        "type": "object",
+        "description": "Update Telegram Bot API (используется callback_query кнопок «Взял в работу», «Назначить замер», «Спам»).",
+        "additionalProperties": true,
+        "properties": {
+          "update_id": {
+            "type": "integer"
+          },
+          "callback_query": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Некорректный запрос: битый JSON, неизвестные поля, неверный тип.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "bad_request",
+              "message": "Некорректное тело запроса."
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Нет токена, токен неверный или отозван.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "unauthorized",
+              "message": "Неверный токен."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Нет прав (роль, IP не из allowlist, неверная подпись или CSRF).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "forbidden",
+              "message": "Недостаточно прав."
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Объект не найден (или скрыт правами роли).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "not_found",
+              "message": "Не найдено."
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Конфликт версий (запись изменил другой пользователь) или занятость.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "conflict",
+              "message": "Сделку уже изменили. Обновите карточку."
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "Тело или файл больше лимита.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "payload_too_large",
+              "message": "Файл больше 10 МБ."
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "Ошибки валидации по полям.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationError"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Превышен лимит запросов.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "rate_limit",
+              "message": "Слишком много заявок. Попробуйте через 10 минут или позвоните нам."
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Через сколько секунд можно повторить.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "Метод не поддерживается: контроллер ocStore проверяет REQUEST_METHOD сам.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "method_not_allowed",
+              "message": "Метод не поддерживается."
+            }
+          }
+        },
+        "headers": {
+          "Allow": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "Допустимые методы."
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Модуль выключен в админке или идёт обслуживание.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "code": "disabled",
+              "message": "Приём заявок временно недоступен. Позвоните нам."
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Через сколько секунд можно повторить.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "NotModified": {
+        "description": "Не изменилось с If-None-Match."
+      }
+    },
+    "parameters": {
+      "ArticleId": {
+        "name": "article_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "ID статьи. В реальном URL передаётся как хвост маршрута (route=api/np/autoblog/article/512) — см. info.description, п. «Хвост маршрута»."
+      },
+      "DealId": {
+        "name": "deal_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "ID сделки (хвост маршрута, разбирается контроллером)."
+      },
+      "VisitId": {
+        "name": "visit_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "ID выезда (события календаря)."
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Курсор из next_cursor предыдущего ответа."
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "Accept": {
+        "name": "Accept",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "example": "application/json"
+        },
+        "description": "application/json — ответ JSON. Иначе (форма без JS) — 303 на /spasibo/ или назад с ошибками."
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Токен API-пользователя (роль «API-пользователь (n8n)» или интеграция CRM): ≥ 32 байт, в БД хранится хэш, ротация раз в 90 дней, allowlist IP. В n8n — credential httpHeaderAuth «Сайт: Bearer-токен np_autoblog_api» (Authorization: Bearer <token>)."
+      },
+      "siteSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "OCSESSID",
+        "description": "Сессия посетителя ocStore. К ней привязан CSRF-токен (GET /api/np/csrf)."
+      },
+      "crmSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "OCSESSID",
+        "description": "Сессия сотрудника, вошедшего в админку ocStore (user_id в сессии). Права — по роли (ТЗ 2.6.8)."
+      },
+      "crmUserToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-User-Token",
+        "description": "user_token текущей сессии админки (как в URL админки ocStore 3). Защита от CSRF для запросов из интерфейса CRM."
+      },
+      "telephonyToken": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "token",
+        "description": "Секрет вебхука АТС: /index.php?route=api/np/crm/call&token=<telephony_token>. Дополнительно — подпись провайдера (Mango sign, X-Signature) и allowlist IP."
+      },
+      "telegramSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Telegram-Bot-Api-Secret-Token",
+        "description": "secret_token, заданный в setWebhook."
+      }
+    }
+  }
+}

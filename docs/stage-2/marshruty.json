@@ -1,0 +1,1275 @@
+{
+  "$comment": "Карта маршрутов ЧПУ (этап 2). Источник правды для np_router и тестов site/staging/tests/routes.test.mjs. Правила — ТЗ 2.2.4, список страниц — ТЗ 2.3.3. Описание — marshruty.md.",
+  "version": "2026-12-01",
+  "canonical_host": "natyazhnyye-potolki.ru",
+  "staging_base": "https://naketano.ru/staging/",
+  "defaults": {
+    "param_pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+    "page_pattern": "[2-9]|[1-9][0-9]+",
+    "slug_max_length": 80,
+    "trailing_slash": true,
+    "max_depth": 3
+  },
+  "rules": [
+    {
+      "id": "charset",
+      "text": "Только строчная латиница, цифры и дефис; транслитерация по таблице translit.",
+      "source": "ТЗ 2.2.4 п. 1"
+    },
+    {
+      "id": "one_cluster_one_url",
+      "text": "Каждый ВЧ-кластер получает отдельный URL с основным ключом кластера; np_seo предупреждает о конфликтах.",
+      "source": "ТЗ 2.2.4 п. 2, 2.4.1"
+    },
+    {
+      "id": "depth",
+      "text": "Не более 3 уровней: /razdel/podrazdel/stranica/. Служебный хвост пагинации page/N/ в лимит не входит: /blog/{kategoriya}/page/N/ — 4 сегмента, но страница та же, что /blog/{kategoriya}/.",
+      "source": "ТЗ 2.2.4 п. 3"
+    },
+    {
+      "id": "trailing_slash",
+      "text": "Без .html, index.php?route= и ID. Все страницы заканчиваются на «/»; без слеша — 301 на вариант со слешем. Исключение — файлы (robots.txt, sitemap*.xml, ключ IndexNow).",
+      "source": "ТЗ 2.2.4 п. 4"
+    },
+    {
+      "id": "canonical_host",
+      "text": "Канонический хост https://natyazhnyye-potolki.ru/. 301: http→https, www→без www, /index.php?route=common/home→/, верхний регистр→нижний, двойные слеши→одинарные. Один 301 сразу на итоговый адрес.",
+      "source": "ТЗ 2.2.4 п. 5"
+    },
+    {
+      "id": "pagination",
+      "text": "Пагинация …/page/N/ (N ≥ 2), canonical на саму страницу, индексируется, в sitemap не попадает. /page/1/ и ?page=1 — 301 на базовый URL; ?page=N — 301 на …/page/N/.",
+      "source": "ТЗ 2.2.4 п. 6, 2.4.3"
+    },
+    {
+      "id": "filters",
+      "text": "Фильтры портфолио и отзывов — GET-параметры, noindex, follow, canonical на страницу без параметров. Востребованная комбинация — статическая подборка /portfolio/{podborka}/.",
+      "source": "ТЗ 2.2.4 п. 7"
+    },
+    {
+      "id": "tracking",
+      "text": "utm_*, yclid, gclid, openstat, from, etext не создают дублей: Clean-param в robots.txt и canonical на чистый URL; редиректа нет.",
+      "source": "ТЗ 2.2.4 п. 8, 2.4.3"
+    },
+    {
+      "id": "slug_immutable",
+      "text": "Slug после публикации не меняется. При изменении np_redirects автоматически создаёт 301 со старого URL.",
+      "source": "ТЗ 2.2.4 п. 9"
+    },
+    {
+      "id": "blog_no_category",
+      "text": "Статья — /blog/{slug}/ без категории в пути; slug статьи не равен slug категории и не равен «page».",
+      "source": "ТЗ 2.2.4"
+    },
+    {
+      "id": "slug_length",
+      "text": "Slug — не длиннее 80 символов (как в узле n8n «Slug»), без дефисов по краям и двойных дефисов.",
+      "source": "Решение этапа 2"
+    },
+    {
+      "id": "first_match",
+      "text": "Маршруты проверяются по порядку массива routes, побеждает первый совпавший. Перечисления (enum) стоят раньше общих шаблонов.",
+      "source": "Решение этапа 2"
+    }
+  ],
+  "translit": {
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "e",
+    "ж": "zh",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "h",
+    "ц": "c",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "shch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
+    " ": "-"
+  },
+  "templates_prototypes": {
+    "home": "glavnaya.html",
+    "ceiling_type": "vid-potolka.html",
+    "room": "pomeshchenie.html",
+    "service": "usluga.html",
+    "calculator": "kalkulyator.html",
+    "portfolio": "portfolio.html",
+    "project": "proekt.html",
+    "article": "statya.html",
+    "contacts": "kontakty.html",
+    "b2b": "dlya-biznesa.html",
+    "metro": "metro.html"
+  },
+  "routes": [
+    {
+      "id": "home",
+      "title": "Главная",
+      "pattern": "/",
+      "template": "home",
+      "prototype": "glavnaya.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "common/home",
+      "entity": "Page",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/",
+      "source": "ТЗ 2.2.4, 2.3.3 № 1"
+    },
+    {
+      "id": "robots_txt",
+      "title": "robots.txt (генерируется)",
+      "pattern": "/robots.txt",
+      "template": "file_robots",
+      "prototype": null,
+      "prototype_match": "none",
+      "module": "np_seo",
+      "oc_route": "extension/module/np_seo/robots",
+      "entity": "—",
+      "indexable": false,
+      "robots": "noindex, nofollow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/robots.txt",
+      "file": true,
+      "source": "ТЗ 2.4.3"
+    },
+    {
+      "id": "sitemap_index",
+      "title": "Индекс sitemap",
+      "pattern": "/sitemap.xml",
+      "template": "file_sitemap_index",
+      "prototype": null,
+      "prototype_match": "none",
+      "module": "np_sitemap",
+      "oc_route": "extension/feed/np_sitemap",
+      "entity": "—",
+      "indexable": false,
+      "robots": "noindex, nofollow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/sitemap.xml",
+      "file": true,
+      "note": "На стенде staging до готовности np_sitemap .htaccess отдаёт extension/feed/google_sitemap.",
+      "source": "ТЗ 2.4.3"
+    },
+    {
+      "id": "sitemap_part",
+      "title": "Части sitemap",
+      "pattern": "/sitemap-{part}.xml",
+      "params": {
+        "part": {
+          "enum": [
+            "pages",
+            "services",
+            "portfolio",
+            "blog",
+            "images"
+          ]
+        }
+      },
+      "template": "file_sitemap",
+      "prototype": null,
+      "prototype_match": "none",
+      "module": "np_sitemap",
+      "oc_route": "extension/feed/np_sitemap&part={part}",
+      "entity": "—",
+      "indexable": false,
+      "robots": "noindex, nofollow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/sitemap-blog.xml",
+      "examples": [
+        "/sitemap-pages.xml",
+        "/sitemap-services.xml",
+        "/sitemap-portfolio.xml",
+        "/sitemap-images.xml"
+      ],
+      "file": true,
+      "source": "ТЗ 2.4.3"
+    },
+    {
+      "id": "indexnow_key",
+      "title": "Ключ IndexNow",
+      "pattern": "/{key}.txt",
+      "params": {
+        "key": {
+          "pattern": "[a-f0-9]{32}"
+        }
+      },
+      "template": "file_indexnow",
+      "prototype": null,
+      "prototype_match": "none",
+      "module": "np_seo",
+      "oc_route": "extension/module/np_seo/indexnow_key",
+      "entity": "—",
+      "indexable": false,
+      "robots": "noindex, nofollow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/0123456789abcdef0123456789abcdef.txt",
+      "file": true,
+      "note": "Ключ в примере — заглушка; реальный ключ хранится в настройках np_seo.",
+      "source": "ТЗ 2.4.3, 2.2.1"
+    },
+    {
+      "id": "vidy_hub",
+      "title": "Хаб «Виды натяжных потолков» (3D-сцена)",
+      "pattern": "/vidy/",
+      "template": "hub_vidy",
+      "prototype": "vid-potolka.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "product/category",
+      "entity": "Category «Натяжные потолки»",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/vidy/",
+      "source": "ТЗ 2.3.3 № 2"
+    },
+    {
+      "id": "vidy_item",
+      "title": "Тип потолка",
+      "pattern": "/vidy/{tip}/",
+      "params": {
+        "tip": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "matovye",
+            "glyancevye",
+            "satinovye",
+            "tkanevye",
+            "dvuhurovnevye",
+            "paryashchie",
+            "s-podsvetkoy",
+            "tenevye",
+            "besshchelevye",
+            "so-svetovymi-liniyami",
+            "zvezdnoe-nebo",
+            "s-fotopechatyu",
+            "cvetnye",
+            "chernye",
+            "belye",
+            "reznye",
+            "pvh-ili-tkanevye",
+            "nedorogie"
+          ]
+        }
+      },
+      "template": "ceiling_type",
+      "prototype": "vid-potolka.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "product/product",
+      "entity": "CeilingType (товар в категории «Натяжные потолки»)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-services.xml",
+      "canonical": "self",
+      "example": "/vidy/matovye/",
+      "examples": [
+        "/vidy/matovye/",
+        "/vidy/glyancevye/",
+        "/vidy/satinovye/",
+        "/vidy/tkanevye/",
+        "/vidy/dvuhurovnevye/",
+        "/vidy/paryashchie/",
+        "/vidy/s-podsvetkoy/",
+        "/vidy/tenevye/",
+        "/vidy/besshchelevye/",
+        "/vidy/so-svetovymi-liniyami/",
+        "/vidy/zvezdnoe-nebo/",
+        "/vidy/s-fotopechatyu/",
+        "/vidy/cvetnye/",
+        "/vidy/chernye/",
+        "/vidy/belye/",
+        "/vidy/reznye/",
+        "/vidy/pvh-ili-tkanevye/",
+        "/vidy/nedorogie/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 7–24"
+    },
+    {
+      "id": "pomeshcheniya_hub",
+      "title": "Хаб «Помещения»",
+      "pattern": "/pomeshcheniya/",
+      "template": "hub_pomeshcheniya",
+      "prototype": "pomeshchenie.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=hub",
+      "entity": "Page (np_landing)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/pomeshcheniya/",
+      "source": "ТЗ 2.3.3 № 76"
+    },
+    {
+      "id": "pomeshcheniya_item",
+      "title": "Помещение",
+      "pattern": "/pomeshcheniya/{pomeshchenie}/",
+      "params": {
+        "pomeshchenie": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "na-kuhnyu",
+            "v-zal",
+            "v-spalnyu",
+            "v-vannuyu",
+            "v-detskuyu",
+            "v-koridor",
+            "v-tualet",
+            "na-balkon",
+            "v-kvartiru",
+            "v-dom",
+            "v-novostroyku"
+          ]
+        }
+      },
+      "template": "room",
+      "prototype": "pomeshchenie.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=room",
+      "entity": "Room (np_landing, тип room)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/pomeshcheniya/na-kuhnyu/",
+      "examples": [
+        "/pomeshcheniya/na-kuhnyu/",
+        "/pomeshcheniya/v-zal/",
+        "/pomeshcheniya/v-spalnyu/",
+        "/pomeshcheniya/v-vannuyu/",
+        "/pomeshcheniya/v-detskuyu/",
+        "/pomeshcheniya/v-koridor/",
+        "/pomeshcheniya/v-tualet/",
+        "/pomeshcheniya/na-balkon/",
+        "/pomeshcheniya/v-kvartiru/",
+        "/pomeshcheniya/v-dom/",
+        "/pomeshcheniya/v-novostroyku/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 25–35"
+    },
+    {
+      "id": "uslugi_hub",
+      "title": "Хаб «Услуги»",
+      "pattern": "/uslugi/",
+      "template": "hub_uslugi",
+      "prototype": "usluga.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "product/category",
+      "entity": "Category «Услуги»",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-services.xml",
+      "canonical": "self",
+      "example": "/uslugi/",
+      "source": "ТЗ 2.3.3 № 37"
+    },
+    {
+      "id": "uslugi_item",
+      "title": "Услуга",
+      "pattern": "/uslugi/{usluga}/",
+      "params": {
+        "usluga": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "ustanovka",
+            "pod-klyuch",
+            "zamer",
+            "remont",
+            "sliv-vody",
+            "demontazh",
+            "zamena-polotna",
+            "ustanovka-svetilnikov",
+            "skrytyy-karniz"
+          ]
+        }
+      },
+      "template": "service",
+      "prototype": "usluga.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "product/product",
+      "entity": "Service (товар-услуга)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-services.xml",
+      "canonical": "self",
+      "example": "/uslugi/sliv-vody/",
+      "examples": [
+        "/uslugi/ustanovka/",
+        "/uslugi/pod-klyuch/",
+        "/uslugi/zamer/",
+        "/uslugi/remont/",
+        "/uslugi/sliv-vody/",
+        "/uslugi/demontazh/",
+        "/uslugi/zamena-polotna/",
+        "/uslugi/ustanovka-svetilnikov/",
+        "/uslugi/skrytyy-karniz/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 5–6, 38–44"
+    },
+    {
+      "id": "osveshchenie_hub",
+      "title": "Хаб «Освещение»",
+      "pattern": "/osveshchenie/",
+      "template": "hub_osveshchenie",
+      "prototype": "usluga.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "product/category",
+      "entity": "Category «Освещение» (в каталоге услуг)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-services.xml",
+      "canonical": "self",
+      "example": "/osveshchenie/",
+      "source": "ТЗ 2.3.3 № 45"
+    },
+    {
+      "id": "osveshchenie_item",
+      "title": "Вид освещения",
+      "pattern": "/osveshchenie/{vid}/",
+      "params": {
+        "vid": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "svetilniki",
+            "trekovye-svetilniki",
+            "konturnaya-podsvetka"
+          ]
+        }
+      },
+      "template": "service",
+      "prototype": "usluga.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "product/product",
+      "entity": "Service",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-services.xml",
+      "canonical": "self",
+      "example": "/osveshchenie/trekovye-svetilniki/",
+      "examples": [
+        "/osveshchenie/svetilniki/",
+        "/osveshchenie/trekovye-svetilniki/",
+        "/osveshchenie/konturnaya-podsvetka/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 46–49"
+    },
+    {
+      "id": "ceny",
+      "title": "Цены",
+      "pattern": "/ceny/",
+      "template": "prices",
+      "prototype": "kalkulyator.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=prices",
+      "entity": "Page (np_landing; цены из np_calculator)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/ceny/",
+      "source": "ТЗ 2.3.3 № 3"
+    },
+    {
+      "id": "kalkulyator",
+      "title": "Калькулятор",
+      "pattern": "/kalkulyator/",
+      "template": "calculator",
+      "prototype": "kalkulyator.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_calculator",
+      "entity": "Page + np_calculator",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/kalkulyator/",
+      "source": "ТЗ 2.3.3 № 4, 2.6.3"
+    },
+    {
+      "id": "portfolio",
+      "title": "Портфолио",
+      "pattern": "/portfolio/",
+      "template": "portfolio",
+      "prototype": "portfolio.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_portfolio",
+      "entity": "Project (список)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-portfolio.xml",
+      "canonical": "self; при GET-фильтрах — /portfolio/",
+      "example": "/portfolio/",
+      "query": {
+        "filters": [
+          "type",
+          "room",
+          "light",
+          "rayon",
+          "area",
+          "budget"
+        ],
+        "with_filters": {
+          "robots": "noindex, follow",
+          "canonical": "/portfolio/",
+          "sitemap": null
+        },
+        "example": "/portfolio/?type=paryashchie&room=kuhnya"
+      },
+      "source": "ТЗ 2.2.4 п. 7, 2.6.4"
+    },
+    {
+      "id": "portfolio_page",
+      "title": "Портфолио, страница N",
+      "pattern": "/portfolio/page/{n}/",
+      "params": {
+        "n": {
+          "pattern": "[2-9]|[1-9][0-9]+"
+        }
+      },
+      "template": "portfolio",
+      "prototype": "portfolio.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_portfolio&page={n}",
+      "entity": "Project (список, пагинация)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": null,
+      "canonical": "self",
+      "example": "/portfolio/page/2/",
+      "source": "ТЗ 2.2.4 п. 6, 2.6.4"
+    },
+    {
+      "id": "portfolio_podborka",
+      "title": "Подборка портфолио",
+      "pattern": "/portfolio/{podborka}/",
+      "params": {
+        "podborka": {
+          "enum": [
+            "paryashchie-potolki",
+            "potolki-v-novostroykah",
+            "svetovye-linii"
+          ]
+        }
+      },
+      "template": "portfolio",
+      "prototype": "portfolio.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=portfolio_collection",
+      "entity": "Page (np_landing: статическая подборка = сохранённый фильтр)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-portfolio.xml",
+      "canonical": "self",
+      "example": "/portfolio/paryashchie-potolki/",
+      "examples": [
+        "/portfolio/paryashchie-potolki/",
+        "/portfolio/potolki-v-novostroykah/",
+        "/portfolio/svetovye-linii/"
+      ],
+      "source": "ТЗ 2.2.4 п. 7, 2.3.3 № 52"
+    },
+    {
+      "id": "portfolio_proekt",
+      "title": "Карточка проекта",
+      "pattern": "/portfolio/{proekt}/",
+      "params": {
+        "proekt": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "exclude": [
+            "page"
+          ]
+        }
+      },
+      "template": "project",
+      "prototype": "proekt.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_portfolio/project",
+      "entity": "Project",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-portfolio.xml",
+      "canonical": "self",
+      "example": "/portfolio/paryashchiy-potolok-zhk-lyublinskiy-park/",
+      "examples": [
+        "/portfolio/paryashchiy-potolok-gostinaya-maryino/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 51"
+    },
+    {
+      "id": "akcii",
+      "title": "Акции",
+      "pattern": "/akcii/",
+      "template": "promo_list",
+      "prototype": "portfolio.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_promo",
+      "entity": "Promo (список)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/akcii/",
+      "source": "ТЗ 2.3.3 № 53"
+    },
+    {
+      "id": "akcii_item",
+      "title": "Акция",
+      "pattern": "/akcii/{akciya}/",
+      "params": {
+        "akciya": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+        }
+      },
+      "template": "promo",
+      "prototype": "usluga.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_promo/item",
+      "entity": "Promo",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/akcii/svetilniki-v-podarok/",
+      "note": "После окончания акции: 301 на /akcii/ (если акция повторится) или 410 (см. marshruty.md, раздел 404/410).",
+      "source": "ТЗ 2.2.4, 2.3.3 № 53"
+    },
+    {
+      "id": "otzyvy",
+      "title": "Отзывы",
+      "pattern": "/otzyvy/",
+      "template": "reviews",
+      "prototype": "portfolio.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_reviews",
+      "entity": "Review (список)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/otzyvy/",
+      "query": {
+        "filters": [
+          "type",
+          "rating"
+        ],
+        "with_filters": {
+          "robots": "noindex, follow",
+          "canonical": "/otzyvy/",
+          "sitemap": null
+        }
+      },
+      "source": "ТЗ 2.3.3 № 54, 2.6.5"
+    },
+    {
+      "id": "blog",
+      "title": "Блог",
+      "pattern": "/blog/",
+      "template": "blog_list",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "blog/latest",
+      "entity": "Article (список)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-blog.xml",
+      "canonical": "self",
+      "example": "/blog/",
+      "source": "ТЗ 2.3.3 № 55"
+    },
+    {
+      "id": "blog_page",
+      "title": "Блог, страница N",
+      "pattern": "/blog/page/{n}/",
+      "params": {
+        "n": {
+          "pattern": "[2-9]|[1-9][0-9]+"
+        }
+      },
+      "template": "blog_list",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "blog/latest&page={n}",
+      "entity": "Article (список, пагинация)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": null,
+      "canonical": "self",
+      "example": "/blog/page/2/",
+      "source": "ТЗ 2.2.4 п. 6"
+    },
+    {
+      "id": "blog_kategoriya",
+      "title": "Категория блога",
+      "pattern": "/blog/{kategoriya}/",
+      "params": {
+        "kategoriya": {
+          "enum": [
+            "vybor-potolka",
+            "osveshchenie",
+            "ceny-i-smeta",
+            "montazh",
+            "uhod-i-remont",
+            "dizayn-i-idei"
+          ]
+        }
+      },
+      "template": "blog_category",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "blog/category",
+      "entity": "Категория блога",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-blog.xml",
+      "canonical": "self",
+      "example": "/blog/vybor-potolka/",
+      "examples": [
+        "/blog/vybor-potolka/",
+        "/blog/osveshchenie/",
+        "/blog/ceny-i-smeta/",
+        "/blog/montazh/",
+        "/blog/uhod-i-remont/",
+        "/blog/dizayn-i-idei/"
+      ],
+      "source": "ТЗ 2.3.3 № 56"
+    },
+    {
+      "id": "blog_kategoriya_page",
+      "title": "Категория блога, страница N",
+      "pattern": "/blog/{kategoriya}/page/{n}/",
+      "params": {
+        "kategoriya": {
+          "enum": [
+            "vybor-potolka",
+            "osveshchenie",
+            "ceny-i-smeta",
+            "montazh",
+            "uhod-i-remont",
+            "dizayn-i-idei"
+          ]
+        },
+        "n": {
+          "pattern": "[2-9]|[1-9][0-9]+"
+        }
+      },
+      "template": "blog_category",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "blog/category&page={n}",
+      "entity": "Категория блога, пагинация",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": null,
+      "canonical": "self",
+      "example": "/blog/montazh/page/2/",
+      "source": "ТЗ 2.2.4 п. 3, 6"
+    },
+    {
+      "id": "blog_statya",
+      "title": "Статья блога",
+      "pattern": "/blog/{statya}/",
+      "params": {
+        "statya": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "exclude": [
+            "page"
+          ]
+        }
+      },
+      "template": "article",
+      "prototype": "statya.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "blog/article",
+      "entity": "Article",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-blog.xml",
+      "canonical": "self",
+      "example": "/blog/kakoy-natyazhnoy-potolok-luchshe-matovyy-ili-glyancevyy/",
+      "examples": [
+        "/blog/kak-uhazhivat-za-natyazhnym-potolkom/"
+      ],
+      "note": "Категория в путь статьи не входит. Slug статьи не может совпадать с категорией блога: np_seo проверяет при сохранении.",
+      "source": "ТЗ 2.2.4, 2.3.3 № 57"
+    },
+    {
+      "id": "dlya_biznesa",
+      "title": "Хаб «Для бизнеса»",
+      "pattern": "/dlya-biznesa/",
+      "template": "b2b",
+      "prototype": "dlya-biznesa.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=b2b",
+      "entity": "Page (np_landing, тип b2b)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/dlya-biznesa/",
+      "source": "ТЗ 2.3.3 № 65"
+    },
+    {
+      "id": "dlya_biznesa_segment",
+      "title": "B2B-сегмент",
+      "pattern": "/dlya-biznesa/{segment}/",
+      "params": {
+        "segment": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "ofisy",
+            "magaziny",
+            "restorany-i-kafe",
+            "medicina-i-obrazovanie",
+            "zastroyshchikam",
+            "tendery"
+          ]
+        }
+      },
+      "template": "b2b_segment",
+      "prototype": "dlya-biznesa.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=b2b",
+      "entity": "Page (np_landing, тип b2b)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/dlya-biznesa/ofisy/",
+      "examples": [
+        "/dlya-biznesa/ofisy/",
+        "/dlya-biznesa/magaziny/",
+        "/dlya-biznesa/restorany-i-kafe/",
+        "/dlya-biznesa/medicina-i-obrazovanie/",
+        "/dlya-biznesa/zastroyshchikam/",
+        "/dlya-biznesa/tendery/"
+      ],
+      "source": "ТЗ 2.2.4, 2.3.3 № 36, 77–81"
+    },
+    {
+      "id": "metro",
+      "title": "Все станции метро, МЦК и МЦД",
+      "pattern": "/metro/",
+      "template": "metro",
+      "prototype": "metro.html",
+      "prototype_match": "exact",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=metro",
+      "entity": "Page + oc_np_metro_station",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/metro/",
+      "note": "Якоря линий (/metro/#line-10) и поиск станции работают на клиенте; отдельного URL у станции нет.",
+      "source": "ТЗ 2.2.4, 2.3.6"
+    },
+    {
+      "id": "rayony",
+      "title": "Хаб «Районы обслуживания»",
+      "pattern": "/rayony/",
+      "template": "region_list",
+      "prototype": "metro.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=region_hub",
+      "entity": "Region (список)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/rayony/",
+      "source": "ТЗ 2.3.3 № 58"
+    },
+    {
+      "id": "rayony_item",
+      "title": "Гео-страница района",
+      "pattern": "/rayony/{rayon}/",
+      "params": {
+        "rayon": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+          "known": [
+            "lyublino",
+            "maryino",
+            "pechatniki",
+            "tekstilshchiki",
+            "kuzminki",
+            "kapotnya",
+            "brateevo",
+            "lyubercy",
+            "kotelniki",
+            "dzerzhinskiy"
+          ]
+        }
+      },
+      "template": "region",
+      "prototype": "pomeshchenie.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_landing&type=region",
+      "entity": "Region",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/rayony/lyublino/",
+      "examples": [
+        "/rayony/lyublino/",
+        "/rayony/maryino/",
+        "/rayony/pechatniki/",
+        "/rayony/tekstilshchiki/",
+        "/rayony/kuzminki/",
+        "/rayony/kapotnya/",
+        "/rayony/brateevo/",
+        "/rayony/lyubercy/",
+        "/rayony/kotelniki/",
+        "/rayony/dzerzhinskiy/"
+      ],
+      "note": "Страница существует, только если has_landing = 1 (≥ 3 объекта, текст ≥ 2 500 знаков, отзывы из района). Иначе 404.",
+      "source": "ТЗ 2.2.4, 2.3.3 № 59–60"
+    },
+    {
+      "id": "o_kompanii",
+      "title": "О компании",
+      "pattern": "/o-kompanii/",
+      "template": "information",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/o-kompanii/",
+      "source": "ТЗ 2.3.3 № 61"
+    },
+    {
+      "id": "o_kompanii_razdel",
+      "title": "Раздел «О компании»",
+      "pattern": "/o-kompanii/{razdel}/",
+      "params": {
+        "razdel": {
+          "enum": [
+            "garantiya",
+            "oplata-i-rassrochka",
+            "sertifikaty",
+            "vakansii"
+          ]
+        }
+      },
+      "template": "information",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/o-kompanii/garantiya/",
+      "examples": [
+        "/o-kompanii/garantiya/",
+        "/o-kompanii/oplata-i-rassrochka/",
+        "/o-kompanii/sertifikaty/",
+        "/o-kompanii/vakansii/"
+      ],
+      "source": "ТЗ 2.3.2, 2.3.3 № 62–64"
+    },
+    {
+      "id": "faq",
+      "title": "Вопросы и ответы",
+      "pattern": "/faq/",
+      "template": "faq",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information + FAQPage)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/faq/",
+      "source": "ТЗ 2.3.3 № 66"
+    },
+    {
+      "id": "kontakty",
+      "title": "Контакты",
+      "pattern": "/kontakty/",
+      "template": "contacts",
+      "prototype": "kontakty.html",
+      "prototype_match": "exact",
+      "module": "core:seo_pro",
+      "oc_route": "information/contact",
+      "entity": "Page",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/kontakty/",
+      "source": "ТЗ 2.3.3 № 67"
+    },
+    {
+      "id": "karta_sayta",
+      "title": "HTML-карта сайта",
+      "pattern": "/karta-sayta/",
+      "template": "sitemap_html",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/sitemap",
+      "entity": "Page (генерируется)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/karta-sayta/",
+      "source": "ТЗ 2.3.3 № 68"
+    },
+    {
+      "id": "search",
+      "title": "Поиск по сайту (/search/?q=…)",
+      "pattern": "/search/",
+      "template": "search",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "np_router",
+      "oc_route": "extension/module/np_search",
+      "entity": "—",
+      "indexable": false,
+      "robots": "noindex, follow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/search/",
+      "query": {
+        "params": [
+          "q"
+        ]
+      },
+      "source": "ТЗ 2.6.7"
+    },
+    {
+      "id": "spasibo",
+      "title": "Спасибо за заявку",
+      "pattern": "/spasibo/",
+      "template": "thanks",
+      "prototype": "kontakty.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information)",
+      "indexable": false,
+      "robots": "noindex, nofollow",
+      "sitemap": null,
+      "canonical": null,
+      "example": "/spasibo/",
+      "source": "ТЗ 2.3.3 № 74"
+    },
+    {
+      "id": "legal",
+      "title": "Юридические страницы",
+      "pattern": "/{dokument}/",
+      "params": {
+        "dokument": {
+          "enum": [
+            "politika-konfidencialnosti",
+            "soglasie-na-obrabotku-personalnyh-dannyh",
+            "politika-cookie",
+            "polzovatelskoe-soglashenie",
+            "rekvizity"
+          ]
+        }
+      },
+      "template": "legal",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information)",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/soglasie-na-obrabotku-personalnyh-dannyh/",
+      "examples": [
+        "/politika-konfidencialnosti/",
+        "/soglasie-na-obrabotku-personalnyh-dannyh/",
+        "/politika-cookie/",
+        "/polzovatelskoe-soglashenie/",
+        "/rekvizity/"
+      ],
+      "note": "Индексируются (noindex не ставим), но в продвижение не включаются (ТЗ 2.3.2).",
+      "source": "ТЗ 2.2.4, 2.3.3 № 69–73"
+    },
+    {
+      "id": "stranica",
+      "title": "Прочие страницы первого уровня (поиск по seo_url)",
+      "pattern": "/{stranica}/",
+      "params": {
+        "stranica": {
+          "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+        }
+      },
+      "template": "information",
+      "prototype": "statya.html",
+      "prototype_match": "base",
+      "module": "core:seo_pro",
+      "oc_route": "information/information",
+      "entity": "Page (information) или 404",
+      "indexable": true,
+      "robots": "index, follow",
+      "sitemap": "sitemap-pages.xml",
+      "canonical": "self",
+      "example": "/novaya-stranica/",
+      "note": "Последний маршрут: slug ищется в seo_url (information). Нет записи — np_redirects, затем 404.",
+      "source": "ТЗ 2.2.4: маршрутизация SEO PRO"
+    }
+  ],
+  "redirects": [
+    {
+      "from": "http://natyazhnyye-potolki.ru/{path}",
+      "to": "https://natyazhnyye-potolki.ru/{path}",
+      "status": 301,
+      "layer": ".htaccess"
+    },
+    {
+      "from": "https://www.natyazhnyye-potolki.ru/{path}",
+      "to": "https://natyazhnyye-potolki.ru/{path}",
+      "status": 301,
+      "layer": ".htaccess"
+    },
+    {
+      "from": "/index.php?route=common/home",
+      "to": "/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/index.php",
+      "to": "/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/index.php?route=information/contact",
+      "to": "/kontakty/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/index.php?route=information/sitemap",
+      "to": "/karta-sayta/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/index.php?route=blog/latest",
+      "to": "/blog/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/index.php?route={oc_route}&{entity}_id={id}",
+      "to": "ЧПУ из seo_url",
+      "status": 301,
+      "layer": "np_redirects (поиск по seo_url)"
+    },
+    {
+      "from": "/Vidy/Matovye",
+      "to": "/vidy/matovye/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/vidy//matovye/",
+      "to": "/vidy/matovye/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/kontakty",
+      "to": "/kontakty/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/blog/page/1/",
+      "to": "/blog/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/blog/?page=3",
+      "to": "/blog/page/3/",
+      "status": 301,
+      "layer": "np_redirects"
+    },
+    {
+      "from": "/pomeshcheniya/v-ofis/",
+      "to": "/dlya-biznesa/ofisy/",
+      "status": 301,
+      "layer": "np_redirects (таблица)",
+      "note": "№ 36 перенесена в B2B (ТЗ 2.3.3); если страница успеет попасть в индекс."
+    },
+    {
+      "from": "{старый slug}",
+      "to": "{новый slug}",
+      "status": 301,
+      "layer": "np_redirects (таблица oc_np_redirect, авто при смене slug, импорт CSV)"
+    }
+  ]
+}
