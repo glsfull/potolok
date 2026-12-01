@@ -72,6 +72,7 @@ h3, .h3 { font-size: var(--fs-h3); font-weight: 700; letter-spacing: -.01em; }
 p { margin: 0 0 1em; }
 a { color: var(--link); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
+a[href^="tel:"] { white-space: nowrap; }
 :focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; border-radius: 4px; }
 .muted { color: var(--muted); }
 .lead { font-size: var(--fs-lead); }
@@ -94,7 +95,7 @@ a:hover { text-decoration-thickness: 2px; }
 .btn--cta:active { transform: translateY(1px); }
 .btn--ghost { background: transparent; color: inherit; border-color: currentColor; }
 .btn--ghost:hover { border-color: var(--cta); color: inherit; }
-.btn--sm { min-height: 40px; padding: .5rem 1.1rem; font-size: .9375rem; }
+.btn--sm { white-space: nowrap; min-height: 40px; padding: .5rem 1.1rem; font-size: .9375rem; }
 .btn--block { width: 100%; }
 .btn[disabled] { background: var(--border); color: var(--muted); box-shadow: none; cursor: not-allowed; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
@@ -130,7 +131,7 @@ a:hover { text-decoration-thickness: 2px; }
 .card { background: var(--white); color: var(--ink); border-radius: var(--radius); padding: clamp(1.25rem, 1rem + 1vw, 2rem); box-shadow: var(--shadow); }
 .lead-form { margin-top: 1.25rem; }
 .field { margin-bottom: 1rem; }
-.field > label { display: block; font-weight: 600; margin-bottom: .35rem; font-size: .9375rem; }
+.field > label:not(.check) { display: block; font-weight: 600; margin-bottom: .35rem; font-size: .9375rem; }
 input[type="text"], input[type="tel"], input[type="email"], textarea {
   width: 100%; min-height: 48px; padding: .7rem .9rem;
   font: inherit; color: var(--ink); background: var(--white);
@@ -203,6 +204,8 @@ th { font-weight: 700; }
 /* Cookie-баннер (2.6.1): fixed, место не резервируется, на мобайле ≤ 30% экрана */
 .cookie { position: fixed; z-index: 50; left: 1rem; right: 1rem; bottom: 1rem; max-width: 46rem; margin-inline: auto; max-height: 30vh; overflow-y: auto; background: var(--graphite-800); color: var(--paper); border: 1px solid var(--graphite-700); border-radius: var(--radius); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .6); }
 .cookie[hidden] { display: none; }
+.cookie:focus { outline: none; }
+.cookie:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--led), 0 20px 50px -20px rgba(0, 0, 0, .6); }
 .cookie__inner { padding: 1.1rem 1.25rem; }
 .cookie__title { font-weight: 800; margin-bottom: .25rem; }
 .cookie__text { font-size: .875rem; color: #DDE1E7; margin-bottom: .75rem; }
@@ -221,6 +224,8 @@ th { font-weight: 700; }
 @media (max-width: 600px) {
   .header-phone { display: none; }
   .logo__domain { display: none; }
+  .logo { gap: .5rem; }
+  .logo__name { font-size: .9375rem; }
   .site-header__inner { min-height: 60px; }
   .features { grid-template-columns: 1fr; }
   .hero__facts { gap: .75rem; }

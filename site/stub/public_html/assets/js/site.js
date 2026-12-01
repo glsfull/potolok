@@ -145,9 +145,18 @@
 
   /* ---------- Телефон: маска +7 (___) ___-__-__ ---------- */
 
+  // 10 цифр номера после +7. Понимает ввод и вставку в любом формате:
+  // «8 916…», «+7 916…», «916…», а также вставку поверх префикса «+7 (».
   function phoneDigits(value) {
-    var d = String(value).replace(/\D/g, '');
-    if (d.charAt(0) === '7' || d.charAt(0) === '8') d = d.slice(1);
+    var v = String(value).trim();
+    var d;
+    if (v.slice(0, 2) === '+7') {
+      d = v.slice(2).replace(/\D/g, '');
+      if (d.length > 10 && (d.charAt(0) === '7' || d.charAt(0) === '8')) d = d.slice(1);
+    } else {
+      d = v.replace(/\D/g, '');
+      if (d.charAt(0) === '7' || d.charAt(0) === '8') d = d.slice(1);
+    }
     return d.slice(0, 10);
   }
 
@@ -212,6 +221,11 @@
       var el = form.elements[name];
       el.addEventListener(name === 'consent' ? 'change' : 'blur', function () {
         if (name === 'comment' || el.value || name === 'consent') validate(form, name);
+      });
+      // Ошибка исчезает, как только поле исправлено, а не на blur: иначе форма
+      // «прыгает» в момент клика по следующему полю и клик промахивается.
+      el.addEventListener('input', function () {
+        if (el.getAttribute('aria-invalid') === 'true') validate(form, name);
       });
     });
 
