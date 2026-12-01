@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Прототипы CRM np_crm — 4 экрана (этап 2)</title>
+<link rel="stylesheet" href="assets/crm.css">
+</head>
+<body>
+<div class="proto-banner">Прототип CRM · 4 экрана · ТЗ 2.6.10 · <a href="../index.html">все прототипы сайта</a></div>
+<div class="app">
+  <aside class="sidebar" aria-label="Меню CRM">
+    <div class="sidebar-head">
+      <a class="brand" href="index.html">НАКЕТАНО<small>CRM · модуль np_crm</small></a>
+      <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="crm-nav">Меню</button>
+    </div>
+    <nav class="sidebar-nav" id="crm-nav">
+      <ul>
+        <li><a class="nav-item" href="kanban.html">Сделки <span class="count" title="открытых сделок">1000</span></a></li>
+        <li><a class="nav-item" href="kalendar.html">Календарь</a></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Контакты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Компании</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Задачи <span class="count">7</span></span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Бригады</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Отчёты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Настройки</span></li>
+      </ul>
+      <div class="nav-sep"></div>
+      <ul>
+        <li><a class="nav-item" href="zamershchik.html">Мобильный: замерщик</a></li>
+        <li><a class="nav-item" href="index.html" aria-current="page">Все экраны прототипа</a></li>
+      </ul>
+      <p class="nav-note">Серые пункты — разделы CRM v1 вне прототипа (ТЗ 2.6.8, п. 2а).</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <p class="crumbs"><a href="../index.html">Прототипы сайта</a> / CRM</p>
+      <h1>Серые прототипы CRM <code>np_crm</code>: 4 экрана</h1>
+    </div>
+    <p class="note">Этап 2. Прототипы показывают состав данных и сценарии работы собственной CRM в админке ocStore (ТЗ 2.6.10). Цвета, шрифты и иконки — не финальные: только оттенки серого. Серые подписи моноширинным шрифтом указывают раздел ТЗ и таблицу <code>oc_np_crm_*</code> (ТЗ 2.2.3), из которой берутся данные блока. Все имена, телефоны и адреса — вымышленные.</p>
+
+    <ol class="screen-list">
+      <li>
+        <h2><a href="kanban.html">Воронка (канбан)</a></h2>
+        <p>Три воронки (B2C, B2B, «Сервис и гарантия») с этапами из ТЗ, карточки сделок с суммой, клиентом, источником заявки, датой замера и меткой просроченной задачи. Фильтры по менеджеру, источнику и периоду, поиск, «+ Сделка», счётчики и суммы колонок, горизонтальная прокрутка на телефоне.</p>
+        <p class="small muted">Покрывает: 2.6.10 «Воронки и сделки», «Лента и задачи» (просрочка), «Создание сделки»; НФТ «канбан на 1 000 сделок ≤ 1,5 с» (пагинация колонок); источники — формы 2.6.2.</p>
+      </li>
+      <li>
+        <h2><a href="sdelka.html">Карточка сделки</a></h2>
+        <p>Шапка с выбором этапа, контакт и компания, адрес и метро, источник с UTM и <code>yclid</code>, расчёт калькулятора, задачи, лента (звонок с записью, заявка с сайта, смена этапа, комментарии), документы, оплаты, назначение замерщика и бригады. Кнопки «Позвонить», «Назначить замер», «Создать смету».</p>
+        <p class="small muted">Покрывает: 2.6.10 «Контакты и компании», «Лента и задачи», «Сметы и документы», «Оплаты», «Звонки» (<code>api/np/crm/call</code>), «Отчёты» (офлайн-конверсии); 2.2.3 таблицы <code>oc_np_crm_*</code>, <code>oc_np_lead</code>; 2.6.3 <code>calc_payload</code>; НФТ «карточка ≤ 1 с».</p>
+      </li>
+      <li>
+        <h2><a href="kalendar.html">Календарь замеров и монтажей</a></h2>
+        <p>Неделя по строкам «замерщик / бригада» на десктопе и список по дням на телефоне. Статусы слотов, свободные окна, загрузка бригады в м²/день, метка «Конфликт», подсказка о перетаскивании.</p>
+        <p class="small muted">Покрывает: 2.6.10 «Календарь бригады» (назначение с проверкой занятости, свободные окна); 2.2.3 <code>oc_np_crm_task</code>, <code>oc_np_crm_crew</code>; 2.3.6 дни выезда по метро.</p>
+      </li>
+      <li>
+        <h2><a href="zamershchik.html">Мобильный экран замерщика</a></h2>
+        <p>Экран на 360 px: выезды на сегодня → карточка выезда с адресом и картой-заглушкой, кнопки звонка и маршрута, форма замера по помещениям (площадь, периметр, углы, трубы, светильники, фото), «Сформировать смету», кнопки статуса, офлайн-режим. На десктопе — в рамке телефона.</p>
+        <p class="small muted">Покрывает: 2.6.10 «Календарь бригады» (мобильный интерфейс), НФТ «от 360 px без приложения»; 2.6.8 роль «Замерщик / бригадир».</p>
+      </li>
+    </ol>
+  </main>
+</div>
+<script src="assets/crm.js"></script>
+</body>
+</html>

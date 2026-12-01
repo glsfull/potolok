@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Календарь замеров и монтажей — прототип CRM np_crm</title>
+<link rel="stylesheet" href="assets/crm.css">
+</head>
+<body>
+<div class="proto-banner">Прототип CRM · экран 3 из 4 · ТЗ 2.6.10 · <a href="index.html">все экраны</a></div>
+<div class="app">
+  <aside class="sidebar" aria-label="Меню CRM">
+    <div class="sidebar-head">
+      <a class="brand" href="index.html">НАКЕТАНО<small>CRM · модуль np_crm</small></a>
+      <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="crm-nav">Меню</button>
+    </div>
+    <nav class="sidebar-nav" id="crm-nav">
+      <ul>
+        <li><a class="nav-item" href="kanban.html">Сделки <span class="count" title="открытых сделок">1000</span></a></li>
+        <li><a class="nav-item" href="kalendar.html" aria-current="page">Календарь</a></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Контакты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Компании</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Задачи <span class="count">7</span></span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Бригады</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Отчёты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Настройки</span></li>
+      </ul>
+      <div class="nav-sep"></div>
+      <ul>
+        <li><a class="nav-item" href="zamershchik.html">Мобильный: замерщик</a></li>
+        <li><a class="nav-item" href="index.html">Все экраны прототипа</a></li>
+      </ul>
+      <p class="nav-note">Серые пункты — разделы CRM v1 вне прототипа (ТЗ 2.6.8, п. 2а).</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <p class="crumbs"><a href="index.html">CRM</a> / Календарь</p>
+      <h1>Календарь замеров и монтажей</h1>
+      <div class="seg" role="group" aria-label="Масштаб">
+        <button type="button" aria-pressed="false">День</button>
+        <button type="button" aria-pressed="true">Неделя</button>
+      </div>
+      <a class="btn btn-primary" href="sdelka.html">+ Замер</a>
+      <a class="btn" href="sdelka.html">+ Монтаж</a>
+    </div>
+
+    <span class="tz tz-block">oc_np_crm_task (type = замер / монтаж, due_at, assignee_id, status) · oc_np_crm_deal.measure_at / install_at / crew_id · oc_np_crm_crew.capacity_m2_day · ТЗ 2.6.10 «Календарь бригады»</span>
+
+    <div class="toolbar">
+      <div class="field search">Неделя
+        <div class="action-bar" style="margin:0">
+          <button class="btn btn-sm" type="button" aria-label="Предыдущая неделя">‹</button>
+          <b class="num" style="align-self:center">30.11 – 06.12.2026</b>
+          <button class="btn btn-sm" type="button" aria-label="Следующая неделя">›</button>
+          <button class="btn btn-sm" type="button">Сегодня</button>
+        </div>
+      </div>
+      <label class="field">Ресурсы
+        <select name="resource">
+          <option>Замерщики и бригады</option>
+          <option>Только замерщики</option>
+          <option>Только бригады</option>
+        </select>
+      </label>
+      <label class="field">Район / метро
+        <select name="region">
+          <option>Все районы</option>
+          <option>ЮВАО (Люблино, Марьино)</option>
+          <option>ВАО</option>
+          <option>МО</option>
+        </select>
+      </label>
+      <label class="field">Статус
+        <select name="status">
+          <option>Все статусы</option>
+          <option>Только конфликты</option>
+          <option>Свободные окна</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="cal-legend" aria-label="Статусы слотов">
+      <span><i class="s-free"></i> Свободное окно</span>
+      <span><i class="s-planned"></i> Запланирован</span>
+      <span><i class="s-confirmed"></i> Подтверждён клиентом</span>
+      <span><i class="s-done"></i> Выполнен</span>
+      <span><i class="s-moved"></i> Перенесён / отменён</span>
+      <span><i class="s-conflict"></i> Конфликт (пересечение / перегруз)</span>
+    </div>
+
+    <p class="note"><b>Перетаскивание.</b> Слот можно перетащить на другой день или другому сотруднику: CRM проверит занятость и вместимость бригады (м²/день). При пересечении слот получает метку «Конфликт», сохранение требует подтверждения РОП. Клик по свободному окну — новый замер из сделки. Клиенту уходит напоминание о новом времени (Telegram / SMS — по настройке).</p>
+
+    <!-- ===== Неделя (≥ 768 px) ===== -->
+    <section class="cal-week panel" aria-labelledby="h-week">
+      <div class="panel-head"><h2 id="h-week">Неделя по сотрудникам</h2><span class="tz">строки = oc_np_crm_crew и замерщики (роль 2.6.8)</span></div>
+      <div class="table-wrap">
+        <table class="cal-grid">
+          <caption class="visually-hidden">Замеры и монтажи по сотрудникам на неделю 30.11 – 06.12.2026</caption>
+          <thead>
+            <tr>
+              <th scope="col">Сотрудник / бригада</th>
+              <th scope="col">Пн 30.11</th>
+              <th scope="col" class="is-today">Вт 01.12 · сегодня</th>
+              <th scope="col">Ср 02.12</th>
+              <th scope="col">Чт 03.12</th>
+              <th scope="col">Пт 04.12</th>
+              <th scope="col">Сб 05.12</th>
+              <th scope="col">Вс 06.12</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="8">Замерщики</th></tr>
+            <tr>
+              <th scope="row">Петров А.<small>замерщик · ЮВАО, ВАО · 5 выездов/день</small></th>
+              <td>
+                <a class="slot s-done" href="sdelka.html"><b>10:00 · #1010</b>Гостиная 26 м² · Люблино</a>
+                <a class="slot s-done" href="sdelka.html"><b>14:00 · #1006</b>Ванная · Марьино</a>
+              </td>
+              <td class="is-today">
+                <a class="slot s-done" href="zamershchik.html"><b>09:00 · #1035</b>Квартира · Текстильщики</a>
+                <a class="slot s-confirmed" href="zamershchik.html"><b>12:00 · #1022</b>68 м² · Волжская</a>
+                <a class="slot s-planned" href="zamershchik.html"><b>15:00 · #1041</b>Спальня · Люблино</a>
+                <span class="slot s-free">17:00–19:00 свободно</span>
+              </td>
+              <td>
+                <a class="slot s-confirmed" href="sdelka.html"><b>10:00 · #1048</b>Кухня 20 м² · Люблино</a>
+                <span class="slot s-free">13:00–19:00 свободно</span>
+              </td>
+              <td>
+                <a class="slot s-planned" href="sdelka.html"><b>11:00 · #1039</b>2 комнаты · Марьино</a>
+                <span class="slot s-free">14:00–19:00 свободно</span>
+              </td>
+              <td><span class="slot s-free">весь день свободно</span></td>
+              <td><a class="slot s-moved" href="sdelka.html"><b>11:00 · #1029</b>перенос клиентом</a></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Сидоров В.<small>замерщик · ЮАО, МО · 5 выездов/день</small></th>
+              <td><a class="slot s-done" href="sdelka.html"><b>11:00 · #1004</b>Офис 120 м² · Нагатинская</a></td>
+              <td class="is-today">
+                <a class="slot s-confirmed" href="sdelka.html"><b>15:00 · #1022</b>68 м² · Волжская</a>
+                <span class="slot s-free">10:00–14:00 свободно</span>
+              </td>
+              <td>
+                <a class="slot s-planned s-conflict" href="sdelka.html"><b>12:00–13:30 · #1044</b>Дом · Видное<span class="cflag">Конфликт: пересечение</span></a>
+                <a class="slot s-planned s-conflict" href="sdelka.html"><b>13:00 · #1046</b>Кухня · Царицыно<span class="cflag">Конфликт: дорога 40 мин</span></a>
+              </td>
+              <td><span class="slot s-free">весь день свободно</span></td>
+              <td><a class="slot s-planned" href="sdelka.html"><b>10:00 · #1043</b>Балкон · Бутово</a></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+            </tr>
+            <tr class="group"><th scope="rowgroup" colspan="8">Бригады монтажа</th></tr>
+            <tr>
+              <th scope="row">Бригада №1<small>2 чел. · 40 м²/день</small></th>
+              <td><a class="slot s-done" href="sdelka.html"><b>#0911</b>Квартира 38 м²</a><span class="load">38 / 40 м²</span></td>
+              <td class="is-today"><a class="slot s-confirmed" href="sdelka.html"><b>#0925</b>Кухня + коридор 24 м²</a><span class="load">24 / 40 м²</span></td>
+              <td><span class="slot s-free">40 м² свободно</span></td>
+              <td><a class="slot s-planned" href="sdelka.html"><b>#0940</b>Спальня 16 м²</a><span class="load">16 / 40 м²</span></td>
+              <td><span class="slot s-free">40 м² свободно</span></td>
+              <td><a class="slot s-planned" href="sdelka.html"><b>#0948</b>Гостиная 30 м²</a><span class="load">30 / 40 м²</span></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Бригада №2<small>3 чел. · 60 м²/день</small></th>
+              <td><a class="slot s-done" href="sdelka.html"><b>#0902</b>Квартира 47 м²</a><span class="load">47 / 60 м²</span></td>
+              <td class="is-today"><span class="slot s-free">60 м² свободно</span></td>
+              <td><span class="slot s-free">60 м² свободно</span></td>
+              <td>
+                <a class="slot s-confirmed s-conflict" href="sdelka.html"><b>#0951</b>Квартира 54 м²<span class="cflag">Перегруз 74 / 60 м²</span></a>
+                <a class="slot s-planned s-conflict" href="sdelka.html"><b>#0958</b>Детская 20 м²</a>
+              </td>
+              <td><span class="slot s-free">60 м² свободно</span></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Бригада №3<small>2 чел. · 35 м²/день · сервис</small></th>
+              <td><span class="slot s-free">свободно</span></td>
+              <td class="is-today"><a class="slot s-planned" href="sdelka.html"><b>16:00 · #S-0027</b>Слив воды</a></td>
+              <td><a class="slot s-confirmed" href="sdelka.html"><b>#0933</b>Доделка, кухня</a></td>
+              <td><span class="slot s-free">свободно</span></td>
+              <td><a class="slot s-planned" href="sdelka.html"><b>#0962</b>Офис 35 м² (B2B)</a><span class="load">35 / 35 м²</span></td>
+              <td><span class="slot s-free">свободно</span></td>
+              <td class="is-off"><span class="load">выходной</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== День (мобильный, < 768 px) ===== -->
+    <div class="day-list-wrap">
+      <nav class="day-strip" aria-label="Дни недели">
+        <a href="#d-0112">Пн<br>30</a>
+        <a href="#d-0112" aria-current="date">Вт<br>01</a>
+        <a href="#d-0112">Ср<br>02</a>
+        <a href="#d-0112">Чт<br>03</a>
+        <a href="#d-0112">Пт<br>04</a>
+        <a href="#d-0112">Сб<br>05</a>
+        <a href="#d-0112">Вс<br>06</a>
+      </nav>
+      <section class="day-list" aria-labelledby="d-0112-h">
+        <div class="day" id="d-0112">
+          <h2 id="d-0112-h"><span>Вт, 01.12 · сегодня</span><span class="small muted">7 событий</span></h2>
+          <p class="who">Петров А. · замерщик</p>
+          <a class="slot s-done" href="zamershchik.html"><b>09:00 · #1035</b>Квартира · Текстильщики · выполнен</a>
+          <a class="slot s-confirmed" href="zamershchik.html"><b>12:00 · #1022</b>68 м² · Волжская · подтверждён</a>
+          <a class="slot s-planned" href="zamershchik.html"><b>15:00 · #1041</b>Спальня · Люблино</a>
+          <span class="slot s-free">17:00–19:00 свободно — нажмите, чтобы назначить</span>
+          <p class="who">Сидоров В. · замерщик</p>
+          <span class="slot s-free">10:00–14:00 свободно</span>
+          <a class="slot s-confirmed" href="sdelka.html"><b>15:00 · #1022</b>68 м² · Волжская</a>
+          <p class="who">Бригада №1 · 24 / 40 м²</p>
+          <a class="slot s-confirmed" href="sdelka.html"><b>#0925</b>Кухня + коридор 24 м²</a>
+          <p class="who">Бригада №3 · сервис</p>
+          <a class="slot s-planned" href="sdelka.html"><b>16:00 · #S-0027</b>Слив воды</a>
+        </div>
+        <div class="day">
+          <h2><span>Ср, 02.12</span><span class="small muted">1 конфликт</span></h2>
+          <p class="who">Сидоров В. · замерщик</p>
+          <a class="slot s-planned s-conflict" href="sdelka.html"><b>12:00–13:30 · #1044</b>Дом · Видное<span class="cflag">Конфликт: пересечение</span></a>
+          <a class="slot s-planned s-conflict" href="sdelka.html"><b>13:00 · #1046</b>Кухня · Царицыно</a>
+        </div>
+      </section>
+      <p class="small muted">На телефоне календарь показывается списком по дням; перетаскивание заменено кнопкой «Перенести» в карточке слота.</p>
+    </div>
+
+    <section class="panel" aria-labelledby="h-rules">
+      <div class="panel-head"><h2 id="h-rules">Правила проверки занятости</h2><span class="tz">ТЗ 2.6.10 «Календарь бригады» · 2.3.6 дни выезда</span></div>
+      <ul class="small">
+        <li>Замер — слот 1 ч + время в пути между адресами; пересечение слотов одного замерщика = конфликт.</li>
+        <li>Монтаж — сумма м² за день не больше <code>capacity_m2_day</code> бригады; превышение = «Перегруз».</li>
+        <li>Дни выезда по станции метро (<code>visit_days</code>) подсвечивают подходящие свободные окна.</li>
+        <li>Замерщик видит только свои выезды (роль «Замерщик / бригадир», ТЗ 2.6.8).</li>
+      </ul>
+    </section>
+  </main>
+</div>
+<script src="assets/crm.js"></script>
+</body>
+</html>

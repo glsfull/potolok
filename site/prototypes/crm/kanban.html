@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Воронка (канбан) — прототип CRM np_crm</title>
+<link rel="stylesheet" href="assets/crm.css">
+</head>
+<body>
+<div class="proto-banner">Прототип CRM · экран 1 из 4 · ТЗ 2.6.10 · <a href="index.html">все экраны</a></div>
+<div class="app">
+  <aside class="sidebar" aria-label="Меню CRM">
+    <div class="sidebar-head">
+      <a class="brand" href="index.html">НАКЕТАНО<small>CRM · модуль np_crm</small></a>
+      <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="crm-nav">Меню</button>
+    </div>
+    <nav class="sidebar-nav" id="crm-nav">
+      <ul>
+        <li><a class="nav-item" href="kanban.html" aria-current="page">Сделки <span class="count" title="открытых сделок">1000</span></a></li>
+        <li><a class="nav-item" href="kalendar.html">Календарь</a></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Контакты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Компании</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Задачи <span class="count">7</span></span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Бригады</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Отчёты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Настройки</span></li>
+      </ul>
+      <div class="nav-sep"></div>
+      <ul>
+        <li><a class="nav-item" href="zamershchik.html">Мобильный: замерщик</a></li>
+        <li><a class="nav-item" href="index.html">Все экраны прототипа</a></li>
+      </ul>
+      <p class="nav-note">Серые пункты — разделы CRM v1 вне прототипа (ТЗ 2.6.8, п. 2а).</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <p class="crumbs"><a href="index.html">CRM</a> / Сделки</p>
+      <h1>Воронка продаж (канбан)</h1>
+      <div class="seg" role="group" aria-label="Вид">
+        <button type="button" aria-pressed="true">Канбан</button>
+        <button type="button" aria-pressed="false">Список</button>
+      </div>
+      <a class="btn btn-primary" href="sdelka.html">+ Сделка</a>
+    </div>
+
+    <span class="tz tz-block">oc_np_crm_pipeline · oc_np_crm_stage (name, sort, color, sla_hours, is_won, is_lost) · ТЗ 2.6.10 «Воронки и сделки»</span>
+
+    <form class="toolbar" role="search" aria-label="Фильтры сделок" onsubmit="return false">
+      <label class="field search">Поиск
+        <input type="search" name="q" placeholder="Телефон, имя, адрес, № сделки">
+      </label>
+      <label class="field">Менеджер
+        <select name="responsible_id">
+          <option>Все (РОП)</option>
+          <option>Менеджер 1 (Ольга К.)</option>
+          <option>Менеджер 2 (Денис В.)</option>
+          <option>Менеджер 3 (Мария Л.)</option>
+          <option>Не назначен</option>
+        </select>
+      </label>
+      <label class="field">Источник
+        <select name="source">
+          <option>Все источники</option>
+          <option value="callback">Обратный звонок</option>
+          <option value="zamer">Вызов замерщика</option>
+          <option value="calc">Заявка с калькулятора</option>
+          <option value="question">Вопрос</option>
+          <option value="b2b">Заявка от юрлица</option>
+          <option value="promo">Акция</option>
+          <option value="metro_zamer">Замер у станции метро</option>
+          <option value="call">Входящий звонок (АТС)</option>
+          <option value="manual">Вручную</option>
+        </select>
+      </label>
+      <label class="field">Период (создана)
+        <select name="period">
+          <option>Последние 30 дней</option>
+          <option>Сегодня</option>
+          <option>Эта неделя</option>
+          <option>Этот месяц</option>
+          <option>Произвольный…</option>
+        </select>
+      </label>
+      <div class="actions">
+        <label class="small"><input type="checkbox" name="overdue"> Только с просроченными задачами</label>
+        <label class="small"><input type="checkbox" name="mine" checked> Мои сделки</label>
+        <span class="tz">фильтры = WHERE по oc_np_crm_deal.responsible_id, source, created_at</span>
+      </div>
+    </form>
+
+    <div class="tabs" role="tablist" aria-label="Воронка">
+      <button type="button" role="tab" id="tab-b2c" aria-controls="pipe-b2c" aria-selected="true">B2C · 912 открытых</button>
+      <button type="button" role="tab" id="tab-b2b" aria-controls="pipe-b2b" aria-selected="false" tabindex="-1">B2B · 61</button>
+      <button type="button" role="tab" id="tab-service" aria-controls="pipe-service" aria-selected="false" tabindex="-1">Сервис и гарантия · 27</button>
+    </div>
+
+    <!-- ===================== B2C ===================== -->
+    <section id="pipe-b2c" role="tabpanel" aria-labelledby="tab-b2c">
+      <p class="small muted">Перетащите карточку в другую колонку, чтобы сменить этап. Если у этапа есть обязательные поля (например, «Замер назначен» — дата и замерщик), откроется форма. <span class="tz">oc_np_crm_activity type=смена этапа</span></p>
+      <div class="kanban-scroll" tabindex="0" aria-label="Колонки воронки B2C, прокрутка по горизонтали">
+        <div class="kanban">
+
+          <section class="kcol" data-shade="1" aria-labelledby="st-new">
+            <div class="kcol-head">
+              <h2 id="st-new"><span>Новая</span> <span class="num">96</span></h2>
+              <div class="kcol-meta"><span class="num">1 284 300 ₽</span><span class="kcol-sla">SLA 0,25 ч · 3 просрочено</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard is-overdue">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1048 · Кухня 20 м²</a><span class="kcard-sum">23 510 ₽</span></div>
+                <div class="kcard-row">Ирина Т. (фиктивный клиент)</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span><span class="badge">yandex / cpc · yclid</span></div>
+                <div class="kcard-row"><span class="badge badge-overdue">Первый звонок просрочен 22 мин</span></div>
+                <div class="kcard-foot"><span>Не назначен</span><span>сегодня 09:12</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1047 · Обратный звонок</a><span class="kcard-sum">— ₽</span></div>
+                <div class="kcard-row">Павел Р.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="callback">Обратный звонок</span><span class="badge">direct</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>сегодня 09:05</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1045 · Замер, м. Люблино</a><span class="kcard-sum">— ₽</span></div>
+                <div class="kcard-row">Светлана Н.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="metro_zamer">Замер у станции метро</span><span class="badge">yandex / cpc</span></div>
+                <div class="kcard-foot"><span>Денис В.</span><span>вчера 21:40</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 93</button>
+          </section>
+
+          <section class="kcol" data-shade="2" aria-labelledby="st-contacted">
+            <div class="kcol-head">
+              <h2 id="st-contacted"><span>Связались</span> <span class="num">118</span></h2>
+              <div class="kcol-meta"><span class="num">2 776 100 ₽</span><span class="kcol-sla">SLA 24 ч</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1039 · 2 комнаты, 34 м²</a><span class="kcard-sum">41 200 ₽</span></div>
+                <div class="kcard-row">Алексей Г.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="zamer">Вызов замерщика</span><span class="badge">yandex / organic</span></div>
+                <div class="kcard-row muted">Ждёт выбора даты замера</div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>30.11</span></div>
+              </li>
+              <li class="kcard is-overdue">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1031 · Ванная 4 м²</a><span class="kcard-sum">9 800 ₽</span></div>
+                <div class="kcard-row">Елена Ш.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="question">Вопрос</span></div>
+                <div class="kcard-row"><span class="badge badge-overdue">Звонок: просрочен 1 д</span></div>
+                <div class="kcard-foot"><span>Мария Л.</span><span>28.11</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1029 · Акция «2-й потолок»</a><span class="kcard-sum">36 900 ₽</span></div>
+                <div class="kcard-row">Игорь М.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="promo">Акция</span><span class="badge">yandex / cpc</span></div>
+                <div class="kcard-foot"><span>Денис В.</span><span>28.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 115</button>
+          </section>
+
+          <section class="kcol" data-shade="2" aria-labelledby="st-measure-set">
+            <div class="kcol-head">
+              <h2 id="st-measure-set"><span>Замер назначен</span> <span class="num">154</span></h2>
+              <div class="kcol-meta"><span class="num">3 905 600 ₽</span><span class="kcol-sla">SLA 72 ч</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1048 · Кухня 20 м²</a><span class="kcard-sum">23 510 ₽</span></div>
+                <div class="kcard-row">Ирина Т.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span></div>
+                <div class="kcard-row"><span class="badge badge-dark">Замер: 02.12, 10:00</span><span>Замерщик Петров</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>01.12</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1022 · Квартира 68 м²</a><span class="kcard-sum">96 400 ₽</span></div>
+                <div class="kcard-row">Наталья Б.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="zamer">Вызов замерщика</span><span class="badge">yandex / organic</span></div>
+                <div class="kcard-row"><span class="badge badge-dark">Замер: 01.12, 15:00</span><span>Замерщик Сидоров</span></div>
+                <div class="kcard-foot"><span>Мария Л.</span><span>27.11</span></div>
+              </li>
+              <li class="kcard is-overdue">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1017 · Спальня 14 м²</a><span class="kcard-sum">17 300 ₽</span></div>
+                <div class="kcard-row">Олег Ф.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="callback">Обратный звонок</span></div>
+                <div class="kcard-row"><span class="badge badge-dark">Замер: 30.11, 18:00</span><span class="badge badge-overdue">Нет отметки о замере</span></div>
+                <div class="kcard-foot"><span>Денис В.</span><span>25.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 151</button>
+          </section>
+
+          <section class="kcol" data-shade="3" aria-labelledby="st-measure-done">
+            <div class="kcol-head">
+              <h2 id="st-measure-done"><span>Замер выполнен</span> <span class="num">101</span></h2>
+              <div class="kcol-meta"><span class="num">3 598 900 ₽</span><span class="kcol-sla">SLA 24 ч</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1010 · Гостиная 26 м²</a><span class="kcard-sum">38 750 ₽</span></div>
+                <div class="kcard-row">Татьяна Е.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span></div>
+                <div class="kcard-row"><span class="badge">Замер: 30.11 ✓</span><span>Петров</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>29.11</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1004 · Офис 120 м² (частн.)</a><span class="kcard-sum">142 000 ₽</span></div>
+                <div class="kcard-row">Роман Ж.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="call">Входящий звонок</span></div>
+                <div class="kcard-row"><span class="badge">Замер: 29.11 ✓</span><span>Сидоров</span></div>
+                <div class="kcard-foot"><span>Мария Л.</span><span>26.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 99</button>
+          </section>
+
+          <section class="kcol" data-shade="3" aria-labelledby="st-estimate">
+            <div class="kcol-head">
+              <h2 id="st-estimate"><span>Смета отправлена</span> <span class="num">236</span></h2>
+              <div class="kcol-meta"><span class="num">8 897 800 ₽</span><span class="kcol-sla">SLA 48 ч</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0998 · 3 комнаты</a><span class="kcard-sum">74 300 ₽</span></div>
+                <div class="kcard-row">Виктор Ч.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="zamer">Вызов замерщика</span></div>
+                <div class="kcard-row muted">Смета №С-0412 отправлена 28.11</div>
+                <div class="kcard-foot"><span>Денис В.</span><span>24.11</span></div>
+              </li>
+              <li class="kcard is-overdue">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0987 · Кухня-гостиная</a><span class="kcard-sum">52 100 ₽</span></div>
+                <div class="kcard-row">Юлия П.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span></div>
+                <div class="kcard-row"><span class="badge badge-overdue">Перезвонить: просрочено 2 д</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>21.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 234</button>
+          </section>
+
+          <section class="kcol" data-shade="4" aria-labelledby="st-contract">
+            <div class="kcol-head">
+              <h2 id="st-contract"><span>Договор</span> <span class="num">97</span></h2>
+              <div class="kcol-meta"><span class="num">4 658 500 ₽</span><span class="kcol-sla">SLA 72 ч</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0975 · Дом, 3 этажа</a><span class="kcard-sum">188 000 ₽</span></div>
+                <div class="kcard-row">Сергей Х.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="manual">Вручную</span></div>
+                <div class="kcard-row muted">Договор №Д-0211 · аванс 50 000 ₽</div>
+                <div class="kcard-foot"><span>Мария Л.</span><span>18.11</span></div>
+              </li>
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0969 · Детская 12 м²</a><span class="kcard-sum">21 400 ₽</span></div>
+                <div class="kcard-row">Анна Д.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="promo">Акция</span></div>
+                <div class="kcard-foot"><span>Денис В.</span><span>17.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 95</button>
+          </section>
+
+          <section class="kcol" data-shade="5" aria-labelledby="st-install-set">
+            <div class="kcol-head">
+              <h2 id="st-install-set"><span>Монтаж назначен</span> <span class="num">66</span></h2>
+              <div class="kcol-meta"><span class="num">3 170 700 ₽</span><span class="kcol-sla">SLA по дате монтажа</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0951 · Квартира 54 м²</a><span class="kcard-sum">71 900 ₽</span></div>
+                <div class="kcard-row">Михаил О.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span></div>
+                <div class="kcard-row"><span class="badge badge-dark">Монтаж: 03.12</span><span>Бригада №2</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>12.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 65</button>
+          </section>
+
+          <section class="kcol" data-shade="5" aria-labelledby="st-install-done">
+            <div class="kcol-head">
+              <h2 id="st-install-done"><span>Монтаж выполнен</span> <span class="num">44</span></h2>
+              <div class="kcol-meta"><span class="num">1 790 300 ₽</span><span class="kcol-sla">к получению 214 600 ₽</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard is-overdue">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0933 · Кухня 11 м²</a><span class="kcard-sum">19 900 ₽</span></div>
+                <div class="kcard-row">Ксения В.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="zamer">Вызов замерщика</span></div>
+                <div class="kcard-row"><span class="badge badge-overdue">Оплата остатка просрочена</span></div>
+                <div class="kcard-foot"><span>Мария Л.</span><span>05.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 43</button>
+          </section>
+
+          <section class="kcol" data-shade="6" aria-labelledby="st-paid">
+            <div class="kcol-head">
+              <h2 id="st-paid"><span>Оплачено</span> <span class="num">85</span></h2>
+              <div class="kcol-meta"><span class="num">3 905 200 ₽</span><span class="kcol-sla">is_won · закрыты за период</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#0902 · Квартира 47 м²</a><span class="kcard-sum">63 500 ₽</span></div>
+                <div class="kcard-row">Дмитрий Л.</div>
+                <div class="kcard-row"><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span><span class="badge">yclid → Метрика</span></div>
+                <div class="kcard-foot"><span>Ольга К.</span><span>оплачено 27.11</span></div>
+              </li>
+            </ul>
+            <button class="btn btn-sm kmore" type="button">Показать ещё 20 из 84</button>
+          </section>
+
+          <section class="kcol is-lost" aria-labelledby="st-lost">
+            <div class="kcol-head">
+              <h2 id="st-lost"><span>Провал</span> <span class="num">23</span></h2>
+              <div class="kcol-meta"><span>с причиной (lost_reason)</span><span class="kcol-sla">is_lost</span></div>
+            </div>
+            <ul class="kcards">
+              <li class="kcard">
+                <div class="kcard-top"><a class="kcard-title" href="sdelka.html">#1001 · Ванная</a><span class="kcard-sum">8 900 ₽</span></div>
+                <div class="kcard-row">Причина: «Дорого, выбрал другого»</div>
+                <div class="kcard-foot"><span>Денис В.</span><span>29.11</span></div>
+              </li>
+              <li class="kcard is-ghost">Перетащите сюда — откроется выбор причины отказа</li>
+            </ul>
+          </section>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== B2B ===================== -->
+    <section id="pipe-b2b" role="tabpanel" aria-labelledby="tab-b2b" hidden>
+      <p class="small muted">Воронка B2B — заявки типа <code>b2b</code> и формы раздела «Для бизнеса» (ТЗ 2.2.3, «Заявка → сделка»).</p>
+      <div class="kanban-scroll" tabindex="0" aria-label="Колонки воронки B2B, прокрутка по горизонтали">
+        <div class="kanban">
+          <section class="kcol" data-shade="1"><div class="kcol-head"><h2><span>Новая</span> <span class="num">9</span></h2><div class="kcol-meta"><span class="num">—</span><span class="kcol-sla">SLA 1 ч</span></div></div>
+            <ul class="kcards"><li class="kcard"><div class="kcard-top"><a class="kcard-title" href="sdelka.html">#B-0061 · ООО «Пример-Ритейл»</a><span class="kcard-sum">— ₽</span></div><div class="kcard-row"><span class="badge badge-src" data-form-id="b2b">Заявка от юрлица</span><span class="badge">ритейл</span></div><div class="kcard-foot"><span>Не назначен</span><span>сегодня</span></div></li></ul></section>
+          <section class="kcol" data-shade="2"><div class="kcol-head"><h2><span>Квалификация</span> <span class="num">15</span></h2></div><ul class="kcards"><li class="kcard is-ghost">15 сделок</li></ul></section>
+          <section class="kcol" data-shade="2"><div class="kcol-head"><h2><span>Выезд / ТЗ</span> <span class="num">7</span></h2></div><ul class="kcards"><li class="kcard is-ghost">7 сделок</li></ul></section>
+          <section class="kcol" data-shade="3"><div class="kcol-head"><h2><span>КП отправлено</span> <span class="num">12</span></h2></div><ul class="kcards"><li class="kcard is-ghost">12 сделок</li></ul></section>
+          <section class="kcol" data-shade="3"><div class="kcol-head"><h2><span>Тендер / согласование</span> <span class="num">6</span></h2></div><ul class="kcards"><li class="kcard is-ghost">6 сделок</li></ul></section>
+          <section class="kcol" data-shade="4"><div class="kcol-head"><h2><span>Договор</span> <span class="num">5</span></h2></div><ul class="kcards"><li class="kcard is-ghost">5 сделок</li></ul></section>
+          <section class="kcol" data-shade="5"><div class="kcol-head"><h2><span>Монтаж</span> <span class="num">4</span></h2></div><ul class="kcards"><li class="kcard is-ghost">4 сделки</li></ul></section>
+          <section class="kcol" data-shade="5"><div class="kcol-head"><h2><span>Акты</span> <span class="num">3</span></h2></div><ul class="kcards"><li class="kcard is-ghost">3 сделки</li></ul></section>
+          <section class="kcol" data-shade="6"><div class="kcol-head"><h2><span>Оплачено</span> <span class="num">7</span></h2></div><ul class="kcards"><li class="kcard is-ghost">7 сделок</li></ul></section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Сервис ===================== -->
+    <section id="pipe-service" role="tabpanel" aria-labelledby="tab-service" hidden>
+      <p class="small muted">Воронка «Сервис и гарантия» — слив воды, гарантийные обращения.</p>
+      <div class="kanban-scroll" tabindex="0" aria-label="Колонки воронки «Сервис и гарантия», прокрутка по горизонтали">
+        <div class="kanban">
+          <section class="kcol" data-shade="1"><div class="kcol-head"><h2><span>Обращение</span> <span class="num">16</span></h2><div class="kcol-meta"><span>гарантия / платный</span><span class="kcol-sla">SLA 4 ч</span></div></div>
+            <ul class="kcards"><li class="kcard is-overdue"><div class="kcard-top"><a class="kcard-title" href="sdelka.html">#S-0027 · Слив воды</a><span class="kcard-sum">3 500 ₽</span></div><div class="kcard-row"><span class="badge badge-src" data-form-id="call">Входящий звонок</span></div><div class="kcard-row"><span class="badge badge-overdue">Выезд не назначен 5 ч</span></div><div class="kcard-foot"><span>Мария Л.</span><span>сегодня</span></div></li></ul></section>
+          <section class="kcol" data-shade="3"><div class="kcol-head"><h2><span>Выезд</span> <span class="num">11</span></h2></div><ul class="kcards"><li class="kcard is-ghost">11 обращений</li></ul></section>
+          <section class="kcol" data-shade="6"><div class="kcol-head"><h2><span>Решено</span> <span class="num">7</span></h2></div><ul class="kcards"><li class="kcard is-ghost">7 обращений</li></ul></section>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-legend">
+      <div class="panel-head"><h2 id="h-legend">Обозначения на карточке</h2><span class="tz">oc_np_crm_deal · oc_np_lead.type / form_id · oc_np_crm_task</span></div>
+      <ul class="small">
+        <li><b>Сумма ₽</b> — <code>oc_np_crm_deal.amount</code> (из <code>calc_payload</code> или сметы); в шапке колонки — число сделок и сумма по этапу.</li>
+        <li><b>Источник</b> — бейдж с названием формы из <code>docs/stage-2/formy-i-celi.json</code>: <span class="badge badge-src">Обратный звонок</span> <code>callback</code>, <span class="badge badge-src">Вызов замерщика</span> <code>zamer</code>, <span class="badge badge-src">Заявка с калькулятора</span> <code>calc</code>, <span class="badge badge-src">Вопрос</span> <code>question</code>, <span class="badge badge-src">Заявка от юрлица</span> <code>b2b</code>, <span class="badge badge-src">Акция</span> <code>promo</code>, <span class="badge badge-src">Замер у станции метро</span> <code>metro_zamer</code>; плюс <span class="badge badge-src">Входящий звонок</span> (вебхук <code>api/np/crm/call</code>) и <span class="badge badge-src">Вручную</span>. Рядом — <code>utm_source / utm_medium</code>.</li>
+        <li><span class="badge badge-dark">Замер: дата</span> — <code>measure_at</code> и замерщик; <span class="badge badge-dark">Монтаж: дата</span> — <code>install_at</code> и <code>crew_id</code>.</li>
+        <li><span class="badge badge-overdue">Просрочено</span> и чёрная полоса слева — есть задача с <code>due_at</code> в прошлом и <code>status</code> ≠ выполнена (на дашборде — красным, ТЗ 2.6.10 «Лента и задачи»).</li>
+      </ul>
+    </section>
+
+    <section class="note" aria-labelledby="h-perf">
+      <h2 id="h-perf" class="small">Производительность: 1 000 открытых сделок ≤ 1,5 с (ТЗ 2.6.10, нефункциональные требования)</h2>
+      <p>Канбан не грузит все сделки сразу. Счётчики и суммы колонок — один агрегирующий запрос <code>SELECT stage_id, COUNT(*), SUM(amount) … GROUP BY stage_id</code> по индексу <code>(pipeline_id, stage_id, responsible_id)</code>. Карточки — первые 20 в каждой колонке (≈ 200 на экран), дальше кнопка «Показать ещё» / подгрузка при прокрутке колонки (keyset-пагинация по <code>(sort_at, id)</code>, без <code>OFFSET</code>).</p>
+      <p>Карточка — облегчённый JSON (id, title, amount, клиент, источник, <code>measure_at</code>, флаг просрочки из подзапроса по <code>oc_np_crm_task</code>), без ленты и документов. Колонки вне экрана на мобильном отрисовываются лениво. Контроль на этапе тестирования: генератор 1 000 фиктивных сделок и замер времени до интерактивности.</p>
+    </section>
+  </main>
+</div>
+<script src="assets/crm.js"></script>
+</body>
+</html>
