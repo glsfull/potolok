@@ -24,6 +24,18 @@ test('PHP-юнит-тесты заглушки', { skip, timeout: 30_000 }, () =
   assert.match(r.stdout, /ошибок: 0/);
 });
 
+// Встроенный сервер PHP .htaccess не читает, поэтому правила проверяем по тексту.
+// На Beget Apache стоит за nginx и видит http: редирект без схемы ушёл бы на http://
+// и дал бы цепочку из двух 301 (найдено на стенде naketano.ru).
+test('.htaccess: все 301 ведут сразу на https-адрес', () => {
+  const rules = readFileSync(join(stubDir, 'public_html', '.htaccess'), 'utf8')
+    .split('\n').map((line) => line.trim()).filter((line) => /^RewriteRule\b.*\bR=301\b/.test(line));
+  assert.ok(rules.length >= 4, 'ожидали правила www, https, index.php и слеша');
+  for (const rule of rules) {
+    assert.match(rule.split(/\s+/)[2], /^https:\/\//, rule);
+  }
+});
+
 const freePort = () => new Promise((resolve, reject) => {
   const srv = createNetServer();
   srv.unref();

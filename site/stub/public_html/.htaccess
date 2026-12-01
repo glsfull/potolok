@@ -15,13 +15,16 @@ ErrorDocument 404 /404.php
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
+  # Цели редиректов — абсолютные https-адреса: Apache за nginx видит http и без схемы
+  # отправил бы на http://, а оттуда — ещё одним редиректом на https.
+
   # /index.php → / (без дублей главной).
   RewriteCond %{THE_REQUEST} \s/index\.php[\s?] [NC]
-  RewriteRule ^index\.php$ / [R=301,L]
+  RewriteRule ^index\.php$ https://%{HTTP_HOST}/ [R=301,L]
 
   # Страницы без слеша на конце → со слешем.
   RewriteCond %{REQUEST_FILENAME} -d
-  RewriteRule ^(.+[^/])$ /$1/ [R=301,L]
+  RewriteRule ^(.+[^/])$ https://%{HTTP_HOST}/$1/ [R=301,L]
 </IfModule>
 
 # Служебные файлы не отдаём.
