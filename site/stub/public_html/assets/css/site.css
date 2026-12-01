@@ -36,6 +36,9 @@
   --danger-dark: #FF8A80;
   --success: #2E7D4F;
   --border: #DDD8CF;
+  --field-border: #8E877B;
+  --disabled: #E7E3DC;
+  --focus: var(--graphite-800);
 
   /* Типографика */
   --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -73,10 +76,12 @@ p { margin: 0 0 1em; }
 a { color: var(--link); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 a[href^="tel:"] { white-space: nowrap; }
-:focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .muted { color: var(--muted); }
 .lead { font-size: var(--fs-lead); }
 .eyebrow { font-size: .8125rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: .75rem; }
+.hero, .section--dark, .site-header, .site-footer, .cookie { --focus: var(--cta); }
+.card { --focus: var(--graphite-800); } /* карточки всегда светлые, даже на тёмном фоне */
 .container { width: min(100% - 2.5rem, var(--container)); margin-inline: auto; }
 .visually-hidden, .hp { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 100; background: var(--cta); color: var(--ink); padding: .5rem 1rem; border-radius: var(--radius-sm); font-weight: 700; }
@@ -97,7 +102,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .btn--ghost:hover { border-color: var(--cta); color: inherit; }
 .btn--sm { white-space: nowrap; min-height: 40px; padding: .5rem 1.1rem; font-size: .9375rem; }
 .btn--block { width: 100%; }
-.btn[disabled] { background: var(--border); color: var(--muted); box-shadow: none; cursor: not-allowed; }
+.btn[disabled] { background: var(--disabled); color: var(--muted); box-shadow: none; cursor: not-allowed; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
 
 /* Шапка */
@@ -135,11 +140,11 @@ a[href^="tel:"] { white-space: nowrap; }
 input[type="text"], input[type="tel"], input[type="email"], textarea {
   width: 100%; min-height: 48px; padding: .7rem .9rem;
   font: inherit; color: var(--ink); background: var(--white);
-  border: 1.5px solid #B9B2A6; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--field-border); border-radius: var(--radius-sm);
   transition: border-color .2s, box-shadow .2s;
 }
 textarea { resize: vertical; min-height: 88px; }
-input::placeholder, textarea::placeholder { color: #767D89; }
+input::placeholder, textarea::placeholder { color: #6A717D; }
 input:focus, textarea:focus { outline: none; border-color: var(--graphite-800); box-shadow: 0 0 0 3px rgba(242, 169, 59, .45); }
 .field--error input, .field--error textarea { border-color: var(--danger); }
 .field__error { margin: .35rem 0 0; font-size: .875rem; color: var(--danger); min-height: 0; }
