@@ -127,7 +127,7 @@ test('hotspotsForStep: на шаге видны только его точки',
 });
 
 test('цены в карточках — из прайса калькулятора (как на master-bobr.ru)', () => {
-  assert.equal(priceLabel(DEFAULT_PRICING, 'canvas.matte'), 'от 337 ₽/м²');
+  assert.equal(priceLabel(DEFAULT_PRICING, 'canvas.matte'), 'от 319 ₽/м²');
   assert.equal(priceLabel(DEFAULT_PRICING, 'items.spotLight'), 'монтаж — 520 ₽/шт.');
   assert.equal(priceLabel(DEFAULT_PRICING, 'items.chandelier'), 'монтаж — 592 ₽/шт.');
   assert.equal(priceLabel(DEFAULT_PRICING, 'items.curtainNicheM'), 'монтаж — 276 ₽/пог. м');
