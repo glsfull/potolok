@@ -18,10 +18,19 @@
   python3 -I experiments/build_semantic_core.py                  # из снимка
   python3 -I experiments/build_semantic_core.py /tmp/dl-core     # из свежих сырых данных
 
-Ограничение (честно): частотности — из базы Bukvarix (точная «!»-частотность Wordstat по всей
-России), а кластеризация — по маркерам карты страниц, а не по топ-10 выдачи. Частотность по
-региону 1 вписывается импортом выгрузки Wordstat (experiments/import_wordstat.py), когда
-заказчик выдаст доступы (Q25); кластеры по топ-10 — через Топвизор/XMLRiver (платно).
+Wordstat по региону 1 (задача #9, ключ Yandex Cloud заказчика; experiments/wordstat_api.py):
+  - experiments/data/wordstat-top-region1.csv.gz — фразы «Что искали со словом» по маскам
+    (seed, phrase, count_ws): дополнительный источник фраз наравне с Bukvarix;
+  - experiments/data/wordstat-region1.csv.gz — замер точной частотности «"!фраза"» по региону 1
+    (phrase, freq_exact_ws). Если для фразы есть замер, фильтр «< 5» и класс ВЧ/СЧ/НЧ считаются
+    по нему, а не по оценке; замер попадает в столбец freq_exact_ws.
+  Ключ --export-unmeasured ФАЙЛ выписывает коммерческие фразы без замера, у которых верхняя
+  граница частотности (точная по России или базовая Wordstat по региону 1) ≥ 5, — их снимают
+  wordstat_api.py и добавляют в снимок (--add-measured ФАЙЛ.csv), затем ядро пересобирается.
+
+Ограничение (честно): кластеризация — по маркерам карты страниц, а не по топ-10 выдачи
+(кластеры по топ-10 — через Топвизор/XMLRiver, платно). Информационные фразы блога и гео-резерв
+не замерялись: для них частотность по региону 1 — оценка.
 """
 import collections
 import csv
@@ -42,6 +51,8 @@ OUT = ROOT / 'docs' / 'appendix' / 'semantic-core-full.csv'
 GEO_OUT = ROOT / 'docs' / 'appendix' / 'semantic-core-geo-reserve.csv'
 BLOG_OUT = ROOT / 'docs' / 'appendix' / 'semantic-core-blog.csv'
 REPORT = ROOT / 'docs' / 'stage-1' / 'yadro-otchet.json'
+WS_TOP = ROOT / 'experiments' / 'data' / 'wordstat-top-region1.csv.gz'
+WS_EXACT = ROOT / 'experiments' / 'data' / 'wordstat-region1.csv.gz'
 
 MIN_EXACT = 5            # 2.4.1, шаг 3: нулевые по точной частотности (< 5) удаляются
 HF, MF = 1000, 100       # 2.4.1, шаг 4: ВЧ ≥ 1000, СЧ 100–999, НЧ < 100
@@ -191,7 +202,7 @@ RULES = [
     ('/pomeshcheniya/v-tualet/', r'туалет|санузел|санузл|с у\b'),
     ('/pomeshcheniya/na-balkon/', r'балкон|лоджи'),
     ('/pomeshcheniya/v-novostroyku/', r'новостро|новый дом|ипотек|без отделки|с черновой'),
-    ('/pomeshcheniya/v-dom/', r'частн|в доме|для дома|дом[ау]?\b|коттедж|дач|загород|деревян|бревен|брус|таунхаус|мансард|чердак|скатн|наклонн|баня|бане|бани\b'),
+    ('/pomeshcheniya/v-dom/', r'частн|в доме|для дома|\bдом[ау]?\b|коттедж|дач|загород|деревян|бревен|брус(?!\s*пвх)|таунхаус|мансард|чердак|скатн|наклонн|баня|бане|бани\b'),
     ('/pomeshcheniya/v-kvartiru/', r'квартир|однушк|двушк|трешк|студи|хрущев|панельн|сталинк|комнатн'),
     ('/pomeshcheniya/', r'комнат|помещени|гардероб|кабинет|мансард|лестниц|котельн|гараж|подвал'),
     ('/dlya-biznesa/ofisy/', r'офис'),
@@ -440,15 +451,70 @@ def region1(exact: int, local: bool, share: float = REGION_SHARE) -> int:
     return exact if local else int(exact * share + 0.5)
 
 
+def ws_key(text: str) -> tuple:
+    """Ключ фразы для замера Wordstat: «"!a !b"» без [] не учитывает порядок слов."""
+    return tuple(sorted(norm(text).split()))
+
+
+def exact_form(query: str) -> str:
+    return '"' + ' '.join('!' + w for w in query.split()) + '"'
+
+
+def read_gz_csv(path: pathlib.Path) -> list:
+    if not path.exists():
+        return []
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as fh:
+        reader = csv.reader(fh, delimiter=';')
+        next(reader, None)
+        return [r for r in reader if r]
+
+
+def write_gz_csv(path: pathlib.Path, header: list, rows: list) -> None:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=';', lineterminator='\n')
+    w.writerow(header)
+    w.writerows(rows)
+    with gzip.GzipFile(path, 'wb', mtime=0) as gz:
+        gz.write(buf.getvalue().encode('utf-8'))
+
+
+def update_ws_snapshots(top_csv, measured_csv) -> None:
+    """Добавляет выгрузки wordstat_api.py в сжатые снимки experiments/data (без дублей)."""
+    for src, dest, header, width in ((top_csv, WS_TOP, ['seed', 'phrase', 'count_ws'], 3),
+                                     (measured_csv, WS_EXACT, ['phrase', 'freq_exact_ws'], 2)):
+        if not src:
+            continue
+        rows = {tuple(r[:width - 1]): r for r in read_gz_csv(dest)}
+        with open(src, encoding='utf-8-sig', newline='') as fh:
+            reader = csv.reader(fh, delimiter=';')
+            next(reader, None)
+            for r in reader:
+                if len(r) == width and r[-1].isdigit():
+                    rows[tuple(r[:width - 1])] = r
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        write_gz_csv(dest, header, sorted(rows.values()))
+        print(f'{dest.relative_to(ROOT)}: {len(rows)} строк')
+
+
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('src', nargs='?', type=pathlib.Path, default=SNAPSHOT)
+    ap.add_argument('--add-top', type=pathlib.Path, help='CSV wordstat_api.py --top → снимок WS_TOP')
+    ap.add_argument('--add-measured', type=pathlib.Path, help='CSV wordstat_api.py → снимок WS_EXACT')
+    ap.add_argument('--export-unmeasured', type=pathlib.Path, help='куда выписать фразы для замера')
+    args = ap.parse_args()
+    update_ws_snapshots(args.add_top, args.add_measured)
+    measured = {ws_key(p): int(c) for p, c in read_gz_csv(WS_EXACT)}
+    to_measure = {}
     # Темы блога (2.12.2): их главные ключи не попадают в коммерческое ядро (каннибализация).
     with open(BLOG, encoding='utf-8', newline='') as fh:
         blog = list(csv.DictReader(fh))
     blog_main = {norm(t['main_keyword']): t for t in blog}
-    src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else SNAPSHOT
-    raw = load_raw(src)
+    raw = load_raw(args.src)
     stats = collections.Counter()
-    stats['raw_rows'] = len(raw)
+    ws_top = read_gz_csv(WS_TOP)
+    stats['raw_rows'] = len(raw) + len(ws_top)
 
     # 1) Уникальные фразы: максимум частотности по источникам, список источников.
     phrases = {}
@@ -461,6 +527,14 @@ def main() -> None:
         cur['base'] = max(cur['base'], b)
         cur['exact'] = max(cur['exact'], e)
         cur['sources'].add(source.split(':')[0])
+    # Фразы Wordstat «Что искали со словом» по региону 1: базовая частотность — верхняя граница точной.
+    for _seed, phrase, count in ws_top:
+        q = norm(phrase)
+        if not q:
+            continue
+        cur = phrases.setdefault(q, {'base': 0, 'exact': 0, 'sources': set()})
+        cur['ws_base'] = max(cur.get('ws_base', 0), int(count))
+        cur['sources'].add('wordstat')
     stats['raw_unique'] = len(phrases)
 
     # 2) Перестановки слов («потолок натяжной ванная» = «натяжной потолок ванная») — одна фраза.
@@ -477,6 +551,7 @@ def main() -> None:
         v = phrases[best]
         v['exact'] = max(phrases[f]['exact'] for f in forms)
         v['base'] = max(phrases[f]['base'] for f in forms)
+        v['ws_base'] = max(phrases[f].get('ws_base', 0) for f in forms)
         for f in forms:
             v['sources'] |= phrases[f]['sources']
         merged[best] = v
@@ -535,11 +610,14 @@ def main() -> None:
                 continue
         local = bool(geo_url or re.search(MOSCOW, q))
         est = region1(v['exact'], local)
+        ws = measured.get(ws_key(q))
+        # Замер Wordstat по региону 1 главнее оценки.
+        freq = ws if ws is not None else est
         info_phrase = bool(re.search(INFO, q))
         url = None if info_phrase else geo_url or next(u for u, rx in RULES if re.search(rx, q))
         if url == '/' and not home_ok(q):
-            if est >= MIN_EXACT:
-                unrecognized.append((est, q))
+            if freq >= MIN_EXACT:
+                unrecognized.append((freq, q))
             drop('не распознано: нет страницы в карте (ручная проверка)', q)
             continue
         if not info_phrase and q not in blog_main:
@@ -547,10 +625,19 @@ def main() -> None:
             for share in SHARES:
                 if region1(v['exact'], local, share) >= MIN_EXACT:
                     sensitivity[share] += 1
-        if est < MIN_EXACT:
-            drop('точная частотность в регионе 1 < 5 (оценка)', q)
+        commercial = not info_phrase and q not in blog_main
+        if commercial and ws is None and max(v['exact'], v.get('ws_base', 0)) >= MIN_EXACT:
+            to_measure[q] = max(v['exact'], v.get('ws_base', 0))
+        if freq < MIN_EXACT:
+            if ws is not None:
+                drop('точная частотность Wordstat в регионе 1 < 5 (замер)', q)
+            elif commercial and max(v['exact'], v.get('ws_base', 0)) < MIN_EXACT:
+                # Точная по России и базовая по региону 1 — верхние границы точной по региону 1.
+                drop('верхняя граница частотности < 5: точная по России и базовая по региону 1 (замер не нужен)', q)
+            else:
+                drop('точная частотность в регионе 1 < 5 (оценка, информационные фразы)', q)
             continue
-        item = {'query': q, 'v': v, 'est': est}
+        item = {'query': q, 'v': v, 'est': est, 'ws': ws, 'freq': freq}
         if info_phrase:
             item['intent'] = 'информационный'
             item['category'] = next(c for c, rx in BLOG_CATEGORIES if re.search(rx, q))
@@ -585,9 +672,10 @@ def main() -> None:
                          'blog_topic': best[1] if best[0] >= 0.4 else '', 'blog_title': best[2] if best[0] >= 0.4 else '',
                          'freq_exact_ru': v['exact'], 'freq_base_ru': v['base'], 'freq_region1_est': item['est']})
             continue
-        qt = query_type(item['est'])
+        qt = query_type(item['freq'])
         core.append({'cluster': draft_main[item['url']]['cluster'], 'query': q, 'query_type': qt,
-                     'freq_class_estimate': FREQ_CLASS[qt], 'freq_exact_ws': '', 'intent': 'коммерческий',
+                     'freq_class_estimate': FREQ_CLASS[qt], 'freq_exact_ws': '' if item['ws'] is None else item['ws'],
+                     'freq': item['freq'], 'intent': 'коммерческий',
                      'url': item['url'], 'title': '', 'h1': '', 'description': '', 'is_main': '0',
                      'freq_exact_ru': v['exact'], 'freq_base_ru': v['base'], 'freq_region1_est': item['est'],
                      'source': '; '.join(sorted(v['sources']))})
@@ -602,15 +690,15 @@ def main() -> None:
         d = draft_main[url]
         main = next((r for r in rows if r['query'] == d['query']), None)
         if main is None:
-            main = max(rows, key=lambda r: (r['freq_region1_est'], -len(r['query'])))
+            main = max(rows, key=lambda r: (r['freq'], -len(r['query'])))
             main_changes.append({'url': url, 'draft': d['query'], 'proposed': main['query']})
         main.update(is_main='1', title=d['title'], h1=d['h1'], description=d['description'])
 
     order = {u: i for i, (u, _) in enumerate(GEO_PAGES + RULES)}
     draft_order = {r['url']: i for i, r in enumerate(draft)}
-    core.sort(key=lambda r: (draft_order.get(r['url'], 999), r['is_main'] != '1', -r['freq_region1_est'], r['query']))
+    core.sort(key=lambda r: (draft_order.get(r['url'], 999), r['is_main'] != '1', -r['freq'], r['query']))
     with open(OUT, 'w', encoding='utf-8', newline='') as fh:
-        w = csv.DictWriter(fh, fieldnames=HEADER, lineterminator='\n')
+        w = csv.DictWriter(fh, fieldnames=HEADER, lineterminator='\n', extrasaction='ignore')
         w.writeheader()
         w.writerows(core)
 
@@ -634,8 +722,9 @@ def main() -> None:
         main = next(r for r in rows if r['is_main'] == '1')
         clusters.append({'url': url, 'cluster': main['cluster'], 'phrases': len(rows),
                          'demand_region1_est': sum(r['freq_region1_est'] for r in rows),
-                         'main': main['query'], 'main_region1_est': main['freq_region1_est'],
-                         'top': max(rows, key=lambda r: r['freq_region1_est'])['query'],
+                         'demand_region1': sum(r['freq'] for r in rows),
+                         'main': main['query'], 'main_region1_est': main['freq_region1_est'], 'main_region1': main['freq'],
+                         'top': max(rows, key=lambda r: r['freq'])['query'],
                          'ВЧ': sum(r['query_type'] == 'ВЧ' for r in rows), 'СЧ': sum(r['query_type'] == 'СЧ' for r in rows),
                          'НЧ': sum(r['query_type'] == 'НЧ' for r in rows)})
     geo_places = collections.defaultdict(lambda: {'phrases': 0, 'freq_exact_ru': 0})
@@ -647,6 +736,9 @@ def main() -> None:
     report = {
         'source': 'Bukvarix free API: база Wordstat, базовая и точная «!»-частотность по России; видимость конкурентов Bukvarix /site/',
         'region_share': REGION_SHARE,
+        'wordstat': {'top_seeds': len({row[0] for row in ws_top}), 'top_rows': len(ws_top), 'measured_phrases': len(measured),
+                     'core_measured': sum(r['freq_exact_ws'] != '' for r in core),
+                     'to_measure': len(to_measure)},
         'raw_rows': stats['raw_rows'],
         'raw_unique': stats['raw_unique'],
         'dropped_permutations': stats['dropped_permutations'],
@@ -670,6 +762,10 @@ def main() -> None:
         'main_changes': main_changes,
         'clusters': clusters,
     }
+    if args.export_unmeasured:
+        todo = sorted(to_measure, key=lambda q: (-to_measure[q], q))
+        args.export_unmeasured.write_text(''.join(exact_form(q) + '\n' for q in todo), encoding='utf-8')
+        print(f'без замера (верхняя граница ≥ {MIN_EXACT}): {len(todo)} → {args.export_unmeasured}')
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(f'{OUT.relative_to(ROOT)}: {len(core)} фраз в {len(by_url)} кластерах, классы {dict(classes)}; '

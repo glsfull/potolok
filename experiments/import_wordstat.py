@@ -1,7 +1,10 @@
 """Импорт точной частотности Wordstat по региону 1 в полное ядро (ТЗ 2.4.1, шаг 4; флажок F1).
 
-Пока у исполнителя нет аккаунта Яндекса для Wordstat (Q25), в docs/appendix/semantic-core-full.csv
-стоит оценка `freq_region1_est` (точная частотность по России × доля региона). Когда доступ появится:
+01.12.2026 (задача #9) ядро снято через Wordstat API: замеры лежат в снимке
+experiments/data/wordstat-region1.csv.gz, и ядро пересобирает build_semantic_core.py --add-measured
+(см. docs/stage-1/semanticheskoe-yadro.md, раздел 10). Этот скрипт остаётся для разового импорта
+выгрузки из Key Collector или XMLRiver прямо в CSV ядра — без пересборки; следующая пересборка
+из снимков его правки перезапишет. Порядок:
 
 1. Выгрузить список фраз для замера:
      python3 -I experiments/import_wordstat.py export /tmp/ws-phrases.txt

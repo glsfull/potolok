@@ -28,7 +28,7 @@ NO_CORE_REASON = [
     (r'^/blog/', 'продвигается темами блога (2.12.2), не ядром'),
     (r'^/(politika|soglasie|polzovatelskoe)', 'юридическая страница, закрыта от продвижения'),
     (r'^/(karta-sayta|spasibo|rekvizity)/$', 'служебная страница'),
-    (r'^/pomeshcheniya/v-novostroyku/$', 'частый случай у заказчика; спрос проверить в Wordstat'),
+    (r'^/pomeshcheniya/v-novostroyku/$', 'частый случай у заказчика (Q11); по замеру Wordstat фраз со спросом ≥ 5 нет'),
 ]
 
 
@@ -70,7 +70,8 @@ def main() -> None:
         for r in csv.DictReader(fh):
             c = clusters[r['url']]
             c['n'] += 1
-            f = int(r['freq_region1_est'] or 0)
+            # Замер Wordstat по региону 1 (freq_exact_ws), а если его нет — оценка.
+            f = int(r['freq_exact_ws'] or r['freq_region1_est'] or 0)
             c['demand'] += f
             c['cls'][r['query_type']] += 1
             if r['is_main'] == '1':
@@ -94,7 +95,7 @@ def main() -> None:
     w('')
     w('**Дата:** 01.12.2026. **Основание:** задача [#7](https://github.com/glsfull/potolok/issues/7) — «карты страниц с утверждением»; критерий 4 флажка F1 — «карта страниц утверждена заказчиком» (ТЗ 2.7.3).')
     w('')
-    w('**Как читать.** Это карта ТЗ [2.3.3](../TZ.md#233-список-страниц-с-url) с данными [полного ядра](semanticheskoe-yadro.md): сколько фраз и спроса пришлось на каждую страницу. Спрос — сумма оценок частотности по Москве и области в месяц (точная частотность Wordstat по России × 0.25, см. ядро, раздел 3). После замера Wordstat (Q25) цифры обновятся, состав страниц — нет.')
+    w('**Как читать.** Это карта ТЗ [2.3.3](../TZ.md#233-список-страниц-с-url) с данными [полного ядра](semanticheskoe-yadro.md): сколько фраз и спроса пришлось на каждую страницу. Спрос — сумма точных частотностей Wordstat по Москве и области в месяц: замер по API 01.12.2026 (задача [#9](https://github.com/glsfull/potolok/issues/9), см. ядро, раздел 3).')
     w('')
     w('Файл собирает [`build_page_map.py`](../../experiments/build_page_map.py) из ТЗ и ядра; руками правится только раздел 5 «Решение заказчика».')
     w('')
@@ -107,7 +108,7 @@ def main() -> None:
     w('')
     w('## 2. Страницы, которые продвигаются по ядру')
     w('')
-    w('| № | Раздел | Страница | URL | Фраз | Спрос в месяц | ВЧ / СЧ / НЧ | Главный ключ (оценка) |')
+    w('| № | Раздел | Страница | URL | Фраз | Спрос в месяц | ВЧ / СЧ / НЧ | Главный ключ |')
     w('|---|---|---|---|---|---|---|---|')
     for num, name, url, section in sorted(in_core, key=lambda p: (-clusters[p[2]]['demand'], p[0])):
         c = clusters[url]
@@ -121,7 +122,7 @@ def main() -> None:
     w('| № | Раздел | Страница | URL | Почему остаётся |')
     w('|---|---|---|---|---|')
     for num, name, url, section in sorted(out_core, key=lambda p: p[0]):
-        reason = next((r for pat, r in NO_CORE_REASON if re.search(pat, url)), 'спроса ≥ 5 по оценке нет; нужна для навигации и полноты раздела')
+        reason = next((r for pat, r in NO_CORE_REASON if re.search(pat, url)), 'по замеру Wordstat нет фраз со спросом ≥ 5; нужна для навигации и полноты раздела')
         w(f'| {num} | {section} | {name} | `{url}` | {reason} |')
     w('')
     w('## 4. Предложение: новые гео-страницы Подмосковья')
