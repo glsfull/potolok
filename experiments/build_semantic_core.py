@@ -421,6 +421,10 @@ def region1(exact: int, local: bool, share: float = REGION_SHARE) -> int:
 
 
 def main() -> None:
+    # Темы блога (2.12.2): их главные ключи не попадают в коммерческое ядро (каннибализация).
+    with open(BLOG, encoding='utf-8', newline='') as fh:
+        blog = list(csv.DictReader(fh))
+    blog_main = {norm(t['main_keyword']): t for t in blog}
     src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else SNAPSHOT
     raw = load_raw(src)
     stats = collections.Counter()
@@ -516,7 +520,7 @@ def main() -> None:
                 unrecognized.append((est, q))
             drop('не распознано: нет страницы в карте (ручная проверка)', q)
             continue
-        if not info_phrase:
+        if not info_phrase and q not in blog_main:
             # Чувствительность объёма коммерческого ядра к допущению о доле региона 1.
             for share in SHARES:
                 if region1(v['exact'], local, share) >= MIN_EXACT:
@@ -538,9 +542,6 @@ def main() -> None:
         draft = list(csv.DictReader(fh))
     draft_main = {r['url']: r for r in draft if r['is_main'] == '1'}
     draft_queries = {r['query'] for r in draft}
-    with open(BLOG, encoding='utf-8', newline='') as fh:
-        blog = list(csv.DictReader(fh))
-    blog_main = {norm(t['main_keyword']): t for t in blog}
     blog_stems = [(t['id'], t['category'], t['title'],
                    {stem(w) for w in norm(t['main_keyword'] + ' ' + t['secondary_keywords']).split() if len(w) > 3})
                   for t in blog]
