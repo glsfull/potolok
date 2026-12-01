@@ -1,2 +1,6 @@
 __pycache__/
 .playwright-mcp/
+
+# Сайт-заглушка: секреты и данные заявок не коммитим
+site/stub/private/config.php
+site/stub/private/storage/
