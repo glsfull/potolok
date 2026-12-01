@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Логотип: направления и выбор — natyazhnyye-potolki.ru</title>
+<!-- Лист выбора направления логотипа (Q19, задача #7). Использует боевой site.css заглушки.
+     На хостинг не выкладывается. Скриншот — docs/screenshots/stage-1-logo-directions.png. -->
+<link rel="stylesheet" href="../public_html/assets/css/site.css">
+<style>
+  .lg-head { padding-block: 2.5rem 2rem; }
+  .lg-section { padding-block: 2.5rem; border-bottom: 1px solid var(--border); }
+  .lg-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1.25rem; }
+  .lg-card { border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .lg-card--chosen { outline: 3px solid var(--cta); outline-offset: 0; }
+  .lg-stage { display: flex; align-items: center; gap: .75rem; padding: 1.5rem 1.25rem; min-height: 112px; }
+  .lg-stage--dark { background: var(--graphite-900); color: var(--paper); }
+  .lg-stage--light { background: var(--paper); color: var(--ink); border-top: 1px solid var(--border); }
+  .lg-name { display: flex; flex-direction: column; line-height: 1.15; }
+  .lg-name b { font-weight: 800; font-size: 1.125rem; }
+  .lg-name span { font-size: .8125rem; opacity: .7; }
+  .lg-body { padding: 1rem 1.25rem 1.25rem; font-size: .9375rem; flex: 1; }
+  .lg-body h3 { margin: 0 0 .35rem; font-size: 1.125rem; }
+  .lg-body ul { margin: .5rem 0 0; padding-left: 1.1rem; }
+  .lg-body li { margin-bottom: .25rem; }
+  .lg-tag { display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: .2rem .5rem; border-radius: var(--radius-sm); background: var(--cta); color: var(--ink); margin-bottom: .5rem; }
+  .lg-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.5rem; margin-top: 1.25rem; }
+  .lg-sizes figure { margin: 0; text-align: center; font-size: .8125rem; color: var(--muted); }
+  .lg-sizes figure > div { display: flex; align-items: center; justify-content: center; margin-bottom: .4rem; }
+  .lg-tab { display: inline-flex; align-items: center; gap: .4rem; background: #DEE1E6; border-radius: 8px 8px 0 0; padding: .35rem .75rem; font-size: .8125rem; color: var(--ink); }
+  .lg-rules { display: grid; gap: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.25rem; }
+  .lg-label { font-size: .8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .75rem; }
+  .lg-rules ul { margin: 0; padding-left: 1.2rem; }
+  .lg-rules li { margin-bottom: .35rem; }
+  @media (max-width: 900px) { .lg-grid, .lg-rules { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- A. «Световая линия» — текущий знак заглушки (logo.svg, favicon.svg). -->
+  <symbol id="mark-a" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M8 13h24" stroke="#F6F4F0" stroke-width="2.5" stroke-linecap="round"/><path d="M11 20h18" stroke="#FFC76A" stroke-width="3" stroke-linecap="round"/><path d="M14 27h12" stroke="#F6F4F0" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <!-- B. «Комната»: потолок в перспективе и световая линия. -->
+  <symbol id="mark-b" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M7 11h26l-6 8H13z" fill="none" stroke="#F6F4F0" stroke-width="2" stroke-linejoin="round"/><path d="M15 15h10" stroke="#FFC76A" stroke-width="2.5" stroke-linecap="round"/><path d="M13 19v12M27 19v12" stroke="#F6F4F0" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/></symbol>
+  <!-- C. Монограмма «НП». -->
+  <symbol id="mark-c" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M9 29V11M9 20h9M18 29V11" stroke="#F6F4F0" stroke-width="2.6" stroke-linecap="round"/><path d="M23 29V11h8v9h-8" fill="none" stroke="#F6F4F0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 33h24" stroke="#FFC76A" stroke-width="2.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="hero lg-head">
+  <div class="hero__light" aria-hidden="true"></div>
+  <div class="container">
+    <p class="eyebrow">Этап 1 · Q19 · 01.12.2026</p>
+    <h1>Логотип: три направления и выбор исполнителя</h1>
+    <p class="lead">Стиль «Свет на графите» утверждён, направление логотипа — на усмотрение исполнителя. Выбрано направление A «Световая линия»: оно уже работает на заглушке, читается в 16 пикселях и прямо продолжает стиль.</p>
+  </div>
+</header>
+
+<main>
+  <section class="lg-section">
+    <div class="container">
+      <h2>Направления</h2>
+      <div class="lg-grid">
+        <article class="lg-card lg-card--chosen">
+          <div class="lg-stage lg-stage--dark"><svg width="48" height="48"><use href="#mark-a"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-stage lg-stage--light"><svg width="48" height="48"><use href="#mark-a"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-body">
+            <span class="lg-tag">Выбрано</span>
+            <h3>A. «Световая линия»</h3>
+            <p>Три линии — полотно потолка, средняя янтарная — световая линия.</p>
+            <ul>
+              <li>тот же мотив, что «световая линия» в первом экране сайта;</li>
+              <li>читается во вкладке браузера и в Яндекс Бизнесе;</li>
+              <li>уже выложен: заглушка, favicon, картинка для соцсетей.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="lg-card">
+          <div class="lg-stage lg-stage--dark"><svg width="48" height="48"><use href="#mark-b"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-stage lg-stage--light"><svg width="48" height="48"><use href="#mark-b"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-body">
+            <h3>B. «Комната»</h3>
+            <p>Потолок в перспективе и световая линия на нём.</p>
+            <ul>
+              <li>сразу понятно, что речь о потолке;</li>
+              <li>в 16 пикселях линии сливаются;</li>
+              <li>похожие знаки «комната/потолок» есть у многих компаний ниши.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="lg-card">
+          <div class="lg-stage lg-stage--dark"><svg width="48" height="48"><use href="#mark-c"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-stage lg-stage--light"><svg width="48" height="48"><use href="#mark-c"/></svg><span class="lg-name"><b>Натяжные потолки</b><span>Natyazhnyye-potolki.ru</span></span></div>
+          <div class="lg-body">
+            <h3>C. Монограмма «НП»</h3>
+            <p>Буквы «Н» и «П», под ними световая линия.</p>
+            <ul>
+              <li>строго и узнаваемо в документах;</li>
+              <li>буквы ничего не говорят о товаре;</li>
+              <li>«НП» легко прочитать как латинское «HP» или «некоммерческое партнёрство».</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lg-section">
+    <div class="container">
+      <h2>Выбранный знак в малых размерах</h2>
+      <div class="lg-sizes">
+        <figure><div><svg width="96" height="96"><use href="#mark-a"/></svg></div>96 px — Яндекс Бизнес</figure>
+        <figure><div><svg width="48" height="48"><use href="#mark-a"/></svg></div>48 px — шапка</figure>
+        <figure><div><svg width="32" height="32"><use href="#mark-a"/></svg></div>32 px</figure>
+        <figure><div><svg width="16" height="16"><use href="#mark-a"/></svg></div>16 px — favicon</figure>
+        <figure><div><span class="lg-tab"><svg width="16" height="16"><use href="#mark-a"/></svg>Натяжные потолки в Москве</span></div>вкладка браузера</figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="lg-section">
+    <div class="container">
+      <h2>Правила</h2>
+      <div class="lg-rules">
+        <div>
+          <p class="lg-label">Можно</p>
+          <ul>
+            <li>знак без подписи — favicon, аватар в мессенджерах, Яндекс Бизнес;</li>
+            <li>знак и подпись в строку — шапка сайта, документы, смета;</li>
+            <li>свободное поле вокруг знака — не меньше ¼ его ширины.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="lg-label">Нельзя</p>
+          <ul>
+            <li>менять цвет средней линии: янтарный #FFC76A — это «свет»;</li>
+            <li>ставить знак на янтарный или пёстрый фон;</li>
+            <li>использовать знак меньше 16 px.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lead" style="margin-top:1.5rem">Векторный файл: <code>site/stub/public_html/assets/img/logo.svg</code>. Финальная версия и товарный знак — в мини-брендбуке (F3).</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
