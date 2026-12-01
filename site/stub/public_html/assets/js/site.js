@@ -217,9 +217,20 @@
     phone.addEventListener('focus', function () { if (!phone.value) phone.value = '+7 ('; });
     phone.addEventListener('blur', function () { if (phone.value === '+7 (' || phone.value === '+7') phone.value = ''; });
 
+    // Нажатие на кнопку снимает фокус с поля (blur) раньше, чем случится click.
+    // Если в этот момент показать ошибку, кнопка съедет вниз, отпускание мыши
+    // придётся мимо неё и первый клик потеряется. Поэтому пока кнопка нажата,
+    // проверку на blur пропускаем: submit всё равно проверит все поля.
+    var pressingSubmit = false;
+    submit.addEventListener('pointerdown', function () { pressingSubmit = true; });
+    ['pointerup', 'pointercancel'].forEach(function (type) {
+      document.addEventListener(type, function () { setTimeout(function () { pressingSubmit = false; }, 0); }, true);
+    });
+
     Object.keys(CHECKS).forEach(function (name) {
       var el = form.elements[name];
       el.addEventListener(name === 'consent' ? 'change' : 'blur', function () {
+        if (name !== 'consent' && pressingSubmit) return;
         if (name === 'comment' || el.value || name === 'consent') validate(form, name);
       });
       // Ошибка исчезает, как только поле исправлено, а не на blur: иначе форма
