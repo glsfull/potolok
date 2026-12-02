@@ -22,7 +22,7 @@ const PAGES = {
 };
 const VIEWS = {
   desktop: { viewport: { width: 1440, height: 900 } },
-  mobile: { ...devices['iPhone 13'] },
+  mobile: { ...devices['iPhone 13'], deviceScaleFactor: 2 }, // 2× — снимки легче, текст читается
 };
 
 const browser = await chromium.launch();
