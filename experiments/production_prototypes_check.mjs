@@ -1,6 +1,6 @@
 // Прототипы этапа 2 на боевом домене (/prototip/, выкладывает site/production/prototypes.sh):
 // каждая страница из оглавлений открывается (200), без ошибок JS и без запросов к сторонним хостам;
-// 3D-сцена рисует разрез (SVG). Снимок 3D-сцены — docs/screenshots/stage-2-production-3d.png.
+// 3D-сцена рисует комнату (canvas WebGL; без WebGL — 2D-вариант на постерах). Снимок 3D-сцены — docs/screenshots/stage-2-production-3d.png.
 //
 //   NODE_PATH=$(npm root -g) node experiments/production_prototypes_check.mjs
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../docs/screenshot
 const HOST = process.env.SITE_HOST || 'natyazhnyye-potolki.ru';
 const BASE = `https://${HOST}/prototip/`;
 
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ru-RU' });
 const problems = [];
 const hosts = new Set();
@@ -42,14 +42,15 @@ for (const index of [BASE, `${BASE}crm/`]) {
     await p.close();
   }
 }
-const scene = await open(`${BASE}3d/ceiling-3d/`);
-await scene.waitForTimeout(1500);
-const s = await scene.evaluate(() => ({ svg: document.querySelectorAll('svg').length, title: document.title }));
-console.log(`3D: ${s.title} | svg ${s.svg}`);
-if (!s.svg) problems.push('3D-сцена ничего не нарисовала');
+const scene = await open(`${BASE}3d/ceiling-3d/?mode=3d`);
+// Программный WebGL (SwiftShader) медленный: ждём готовности сцены и остановки камеры.
+await scene.waitForSelector('html[data-ready="true"]', { timeout: 180000 });
+const s = await scene.evaluate(() => ({ canvas: document.querySelectorAll('#viewport canvas').length, hotspots: document.querySelectorAll('button.hs').length, title: document.title }));
+console.log(`3D: ${s.title} | canvas ${s.canvas} | точек ${s.hotspots}`);
+if (!s.canvas) problems.push('3D-сцена ничего не нарисовала');
 await scene.mouse.wheel(0, 1300);
-await scene.waitForTimeout(1500);
-if (process.env.SHOTS !== '0') await scene.screenshot({ path: `${OUT}/stage-2-production-3d.png` });
+await scene.waitForFunction(() => document.documentElement.dataset.moving !== 'true', null, { timeout: 300000, polling: 500 });
+if (process.env.SHOTS !== '0') await scene.screenshot({ path: `${OUT}/stage-2-production-3d.png`, timeout: 180000 });
 console.log(`страниц прототипа: ${seen.size}; сторонние хосты: ${[...hosts].join(', ') || 'нет'}`);
 if (hosts.size) problems.push(`сторонние хосты: ${[...hosts].join(', ')}`);
 await browser.close();
