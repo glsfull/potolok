@@ -1,0 +1,106 @@
+{{ header }}
+{# naketano, этап 2 («каркас»): главная по утверждённому прототипу (site/prototypes/glavnaya.html).
+   Только проверенные данные: тексты опубликованной заглушки, цены «от» — из ТЗ 2.8 (np_calc_price,
+   ступень «от 100 м²», Q9), контакты — из настроек заглушки. Без выдуманных отзывов, акций, фото и
+   форм: заявки — по телефону, в мессенджерах и через «Контакты» (информация/контакт ocStore).
+   Калькулятор, 3D-разрез, портфолио, отзывы и форма замера — этапы 4–5 (модули np_*).
+   Модули макета «Главная» (content_top / content_bottom) выводятся, как в default. #}
+<main id="content" class="nk-home">
+  <section class="nk-hero">
+    <div class="container">
+      <p class="nk-eyebrow">Москва · собственная бригада</p>
+      <h1>Натяжные потолки в Москве</h1>
+      <p class="nk-lead">Под ключ за 1 день: монтирует наша бригада, без субподряда. Полотна MSD, бесплатный замер с образцами, цена фиксируется в договоре, гарантия на монтаж и полотно.</p>
+      <p class="nk-price">от 319 ₽/м²</p>
+      <p class="nk-note">полотно, при площади от 100 м²; монтаж и профиль — отдельно, точную смету считает замерщик</p>
+      <ul class="nk-usp"><li>Монтаж за 1 день, без пыли</li><li>Цена из сметы — в договоре</li><li>Шоурум на Люблинской, 141</li></ul>
+      <div class="nk-btns"><a class="btn btn-primary btn-lg" href="tel:+79969771843">Позвонить: +7 (996) 977-18-43</a><a class="btn btn-default btn-lg" href="index.php?route=information/contact">Вызвать замерщика</a></div>
+    </div>
+  </section>
+  {{ content_top }}
+  <section class="nk-sec" id="types">
+    <div class="container">
+      <h2>Виды натяжных потолков</h2>
+      <ul class="nk-cards">
+        <li><b>Матовые</b><span>от 319 ₽/м²</span></li>
+        <li><b>Сатиновые</b><span>от 360 ₽/м²</span></li>
+        <li><b>Глянцевые</b><span>от 397 ₽/м²</span></li>
+        <li><b>Тканевые Descor</b><span>от 502 ₽/м²</span></li>
+        <li><b>Теневой профиль</b><span>900 ₽/пог. м</span></li>
+        <li><b>Парящие, профиль с LED</b><span>1 600 ₽/пог. м</span></li>
+        <li><b>Двухуровневые</b><span>от 2 100 ₽/пог. м</span></li>
+        <li><b>Световые линии</b><span>2 500 ₽/пог. м</span></li>
+      </ul>
+      <p class="nk-note">Цены полотна — при площади от 100 м²; на меньшей площади ступень цены выше. Профиль, светильники и монтаж — по смете замерщика.</p>
+    </div>
+  </section>
+  <section class="nk-sec nk-sec--gray" id="rooms">
+    <div class="container">
+      <h2>Потолки для любой комнаты</h2>
+      <ul class="nk-chips"><li>Кухня</li><li>Зал и гостиная</li><li>Спальня</li><li>Ванная</li><li>Детская</li><li>Коридор</li></ul>
+    </div>
+  </section>
+  <section class="nk-sec" id="process">
+    <div class="container">
+      <h2>Как мы работаем</h2>
+      <p class="nk-muted">Натягиваем потолки, а не сроки.</p>
+      <ol class="nk-steps">
+        <li><b>Заявка</b><span>оставляете телефон или звоните</span></li>
+        <li><b>Замер</b><span>бесплатно, с образцами полотен</span></li>
+        <li><b>Договор</b><span>фиксируем цену и дату</span></li>
+        <li><b>Монтаж</b><span>за 1 день, чисто</span></li>
+        <li><b>Гарантия</b><span>на монтаж и полотно — письменно</span></li>
+      </ol>
+    </div>
+  </section>
+  <section class="nk-sec nk-sec--dark" id="facts">
+    <div class="container">
+      <h2>Почему с нами спокойно</h2>
+      <ul class="nk-facts">
+        <li><b>1 день</b>монтаж в квартире</li>
+        <li><b>0 ₽</b>замер и образцы</li>
+        <li><b>MSD</b>полотна с сертификатами</li>
+        <li><b>Договор</b>цена не меняется</li>
+      </ul>
+    </div>
+  </section>
+  <section class="nk-sec" id="about">
+    <div class="container nk-split">
+      <div>
+        <h2>Натяжные потолки от собственной бригады</h2>
+        <p>Устанавливаем натяжные потолки в квартирах, домах и офисах Москвы и ближнего Подмосковья. Монтируют наши мастера, без субподряда: за результат отвечает одна команда.</p>
+        <p>Работаем на полотнах MSD — матовых, сатиновых и глянцевых, с сертификатами. Образцы привезём на замер.</p>
+      </div>
+      <div>
+        <h3>Сколько стоит потолок</h3>
+        <p>Стоимость складывается из полотна, профиля, светильников и монтажа. Считаем на замере и фиксируем в договоре — доплат «по факту» не будет.</p>
+      </div>
+    </div>
+  </section>
+  <section class="nk-sec nk-sec--gray" id="faq">
+    <div class="container">
+      <h2>Вопросы и ответы</h2>
+      <div class="nk-faq">
+        <details><summary>Сколько стоит замер?</summary><p>Замер бесплатный по Москве и ближнему Подмосковью. Замерщик привозит образцы полотен и считает смету на месте.</p></details>
+        <details><summary>Сколько длится монтаж?</summary><p>Квартира — 1 день.</p></details>
+        <details><summary>Может ли вырасти цена после замера?</summary><p>Нет. Цену из сметы фиксируем в договоре.</p></details>
+        <details><summary>Какая гарантия?</summary><p>Гарантия на полотно и монтаж прописывается в договоре.</p></details>
+      </div>
+    </div>
+  </section>
+  {{ content_bottom }}
+  <section class="nk-sec nk-sec--dark" id="contacts">
+    <div class="container nk-split">
+      <div>
+        <h2>Выезд на замер — бесплатно</h2>
+        <p>Москва и ближнее Подмосковье. Замерщик приезжает в удобное время, привозит образцы и считает стоимость на месте.</p>
+        <div class="nk-btns"><a class="btn btn-primary btn-lg" href="tel:+79969771843">+7 (996) 977-18-43</a><a class="btn btn-default btn-lg" href="https://t.me/+79969771843" rel="noopener" target="_blank">Telegram</a><a class="btn btn-default btn-lg" href="https://wa.me/79969771843" rel="noopener" target="_blank">WhatsApp</a></div>
+      </div>
+      <div>
+        <h3>Шоурум</h3>
+        <p>Москва, ул. Люблинская, д. 141 (м. Люблино)<br>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</p>
+      </div>
+    </div>
+  </section>
+</main>
+{{ footer }}
