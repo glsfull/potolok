@@ -59,8 +59,10 @@ export function buildSql(pages = PAGES) {
   out.push('');
   for (const p of pages) {
     out.push(`-- ${p.id}: ${p.title} (${p.slug})`);
+    // noindex в ocStore — «индексировать»: 1 — да; 0 при config_noindex_status = 1 даёт <meta robots noindex>
+    // (catalog/controller/information/information.php: if ($information_info['noindex'] <= 0 && …)).
     out.push(
-      `INSERT INTO \`oc_information\` (information_id, bottom, sort_order, status, noindex) VALUES (${p.id}, 1, ${p.sort_order}, 1, 0)` +
+      `INSERT INTO \`oc_information\` (information_id, bottom, sort_order, status, noindex) VALUES (${p.id}, 1, ${p.sort_order}, 1, 1)` +
         ' ON DUPLICATE KEY UPDATE bottom = VALUES(bottom), sort_order = VALUES(sort_order), status = VALUES(status), noindex = VALUES(noindex);',
     );
     out.push(

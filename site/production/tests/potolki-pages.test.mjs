@@ -44,8 +44,10 @@ test('SQL: таблицы только с префиксом `oc_` в обрат
   for (const p of PAGES) assert.ok(!allText(p).includes('`'), `обратная кавычка на странице ${p.id}`);
   assert.match(SQL, /^SET NAMES utf8mb4;$/m);
   // Каждая страница: oc_information (подвал, включена, индексируется), описание ru, магазин 0, SEO-ключ.
+  // noindex в ocStore означает «индексировать»: 1 — да, 0 — <meta name="robots" content="noindex">
+  // (на боевом сайте config_noindex_status = 1, демо-страница «О нас» стояла с noindex = 0).
   for (const p of PAGES) {
-    assert.ok(SQL.includes(`VALUES (${p.id}, 1, ${p.sort_order}, 1, 0) ON DUPLICATE KEY UPDATE`), `oc_information ${p.id}`);
+    assert.ok(SQL.includes(`(information_id, bottom, sort_order, status, noindex) VALUES (${p.id}, 1, ${p.sort_order}, 1, 1) ON DUPLICATE KEY UPDATE`), `oc_information ${p.id}: индексируется`);
     assert.ok(SQL.includes(`VALUES (${p.id}, 1, ${sqlString(htmlEscape(p.title))}, `), `описание ${p.id}`);
     assert.ok(SQL.includes(`(information_id, store_id) VALUES (${p.id}, 0);`), `магазин ${p.id}`);
     assert.ok(SQL.includes(`VALUES (0, 1, 'information_id=${p.id}', '${p.slug}');`), `SEO-ключ ${p.id}`);
