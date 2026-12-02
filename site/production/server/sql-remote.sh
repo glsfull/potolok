@@ -1,0 +1,43 @@
+# Выполняется на сервере Beget: site/production/sql.sh передаёт этот файл в «bash -s»,
+# предварив его строками VAR=значение. Вручную не запускать.
+#
+# Применяет файлы .sql из архива SQL_B64 к базе ocStore из config.php: `oc_ → `<DB_PREFIX>,
+# перед этим — копия таблиц с префиксом в system/storage/backup-db/ (BACKUP=1).
+set -euo pipefail
+
+: "${SITE_HOST:?}" "${WEB_DIR:?}" "${PHP_BIN:?}" "${BACKUP:?}" "${SQL_B64:?}"
+
+cd ~
+cd "$WEB_DIR"
+fail() { echo "$*" >&2; exit 1; }
+[ -f config.php ] || fail "нет config.php — ocStore не установлен"
+grep -q "'https\?://$SITE_HOST/" config.php || fail "в config.php нет адресов $SITE_HOST — это другой сайт"
+
+eval "$("$PHP_BIN" -r 'include "config.php";
+  foreach (["DB_HOSTNAME", "DB_USERNAME", "DB_DATABASE", "DB_PREFIX", "DB_PASSWORD"] as $k) echo $k, "=", escapeshellarg(constant($k)), "\n";')"
+export MYSQL_PWD="$DB_PASSWORD"
+case "$DB_PREFIX" in *[!A-Za-z0-9_]*|'') fail "DB_PREFIX в config.php: ожидались латиница, цифры и «_»" ;; esac
+
+WORK="system/storage/.sql-apply"
+rm -rf "$WORK"
+mkdir -p "$WORK"
+trap 'rm -rf "$WORK"' EXIT
+printf '%s' "$SQL_B64" | base64 -d | tar xzf - -C "$WORK"
+
+if [ "$BACKUP" = 1 ]; then
+  LIKE="$(printf '%s' "$DB_PREFIX" | sed 's/_/\\\\_/g')%"
+  TABLES="$(mysql -N -B -h "$DB_HOSTNAME" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE '$LIKE' ORDER BY table_name")"
+  [ -n "$TABLES" ] || fail "в базе нет таблиц с префиксом $DB_PREFIX"
+  mkdir -p system/storage/backup-db
+  OUT="system/storage/backup-db/${DB_PREFIX%_}-before-sql-$(date +%Y%m%d-%H%M%S).sql.gz"
+  # shellcheck disable=SC2086 # список таблиц — по словам
+  mysqldump --single-transaction --default-character-set=utf8mb4 -h "$DB_HOSTNAME" -u "$DB_USERNAME" "$DB_DATABASE" $TABLES | gzip > "$OUT"
+  echo "копия базы: $OUT ($(printf '%s\n' "$TABLES" | wc -l) таблиц)"
+fi
+
+for f in "$WORK"/sql/*.sql; do
+  sed "s/\`oc_/\`$DB_PREFIX/g" "$f" | mysql --default-character-set=utf8mb4 -h "$DB_HOSTNAME" -u "$DB_USERNAME" "$DB_DATABASE" \
+    || fail "SQL: $(basename "$f") — ошибка, следующие файлы не применены"
+  echo "SQL: $(basename "$f") — применён"
+done
