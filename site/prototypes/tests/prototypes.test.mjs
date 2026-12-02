@@ -251,6 +251,22 @@ test('мессенджеры: TG и WA — SVG-иконки с доступны�
   }
 });
 
+test('мессенджеры: оригинальные значки WhatsApp и Telegram — те же глифы, что в теме potolki (задача #9)', () => {
+  const header = readFileSync(resolve(PROTO, '../staging/theme/potolki/template/common/header.twig'), 'utf8');
+  const glyph = (id) => header.match(new RegExp(`<symbol id="${id}"[^>]*>([\\s\\S]*?)</symbol>`))[1];
+  const wa = glyph('np-i-wa');
+  const tg = glyph('np-i-tg');
+  assert.match(wa, /fill="#25D366"/);
+  assert.match(tg, /fill="#2AABEE"/);
+  for (const f of PAGE_FILES) {
+    const s = read(f);
+    for (const m of s.matchAll(/<svg class="ico"[^>]*>((?:(?!<\/svg>)[\s\S])*)<\/svg>\s*(?:<span class="sr-only">)?(WhatsApp|Telegram)/g)) {
+      assert.equal(m[1], m[2] === 'WhatsApp' ? wa : tg, `${f}: значок ${m[2]} не оригинальный`);
+    }
+    assert.doesNotMatch(s, /M12 5\.4a6\.6|M5\.4 11\.8l11\.6/, `${f}: упрощённый значок мессенджера`);
+  }
+});
+
 test('минимальный заказ 15 000 ₽: калькулятор прототипа и страницы с калькулятором', () => {
   const js = read('assets/proto.js');
   assert.match(js, /MIN_ORDER = 15000/);
