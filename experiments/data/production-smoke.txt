@@ -1,0 +1,33 @@
+# Чистый ocStore 3.0.3.7 на боевом домене (natyazhnyye-potolki.ru, каталог public_html), прогон experiments/php8_smoke.php через CLI php7.4…php8.3 на Beget, 02.12.2026
+# Витрина — из корня сайта, путь /; админка — из admin/, путь /admin/, страница входа (route=common/login). NOTICE SERVER_PROTOCOL на not_found — артефакт CLI (в CLI нет этой переменной), как и на staging.
+PHP 7.4.33 | route=common/home | html 29128 байт | title: Натяжные потолки | разных сообщений: 0 []
+PHP 7.4.33 | route=information/information&information_id=4 | html 19390 байт | title: О нас | разных сообщений: 0 []
+PHP 7.4.33 | route=product/search&search=test | html 26712 байт | title: Поиск - test | разных сообщений: 0 []
+PHP 7.4.33 | route=product/category&path=20 | html 50531 байт | title: Компьютеры | разных сообщений: 0 []
+PHP 7.4.33 | route=product/product&product_id=40 | html 39746 байт | title: iPhone | разных сообщений: 0 []
+PHP 7.4.33 | route=error/not_found | html 19867 байт | title: Запрашиваемая страница не найдена! | разных сообщений: 1 {"NOTICE":1}
+PHP 7.4.33 | route=common/login | html 3786 байт | title: Авторизация | разных сообщений: 0 []
+PHP 8.1.34 | route=common/home | html 35899 байт | title: Натяжные потолки | разных сообщений: 9 {"DEPRECATED":9}
+PHP 8.1.34 | route=information/information&information_id=4 | html 24626 байт | title: О нас | разных сообщений: 8 {"DEPRECATED":8}
+PHP 8.1.34 | route=product/search&search=test | html 31948 байт | title: Поиск - test | разных сообщений: 8 {"DEPRECATED":8}
+PHP 8.1.34 | route=product/category&path=20 | html 59393 байт | title: Компьютеры | разных сообщений: 9 {"DEPRECATED":9}
+PHP 8.1.34 | route=product/product&product_id=40 | html 46037 байт | title: iPhone | разных сообщений: 10 {"DEPRECATED":10}
+PHP 8.1.34 | route=error/not_found | html 25109 байт | title: Запрашиваемая страница не найдена! | разных сообщений: 9 {"DEPRECATED":8,"WARNING":1}
+PHP 8.1.34 | route=common/login | html 6005 байт | title: Авторизация | разных сообщений: 6 {"DEPRECATED":6}
+PHP 8.2.35 | route=common/home | html 68935 байт | title: Натяжные потолки | разных сообщений: 98 {"DEPRECATED":98}
+PHP 8.2.35 | route=information/information&information_id=4 | html 56948 байт | title: О нас | разных сообщений: 96 {"DEPRECATED":96}
+PHP 8.2.35 | route=product/search&search=test | html 64270 байт | title: Поиск - test | разных сообщений: 96 {"DEPRECATED":96}
+PHP 8.2.35 | route=product/category&path=20 | html 94100 байт | title: Компьютеры | разных сообщений: 104 {"DEPRECATED":104}
+PHP 8.2.35 | route=product/product&product_id=40 | html 80563 байт | title: iPhone | разных сообщений: 104 {"DEPRECATED":104}
+PHP 8.2.35 | route=error/not_found | html 57431 байт | title: Запрашиваемая страница не найдена! | разных сообщений: 97 {"DEPRECATED":96,"WARNING":1}
+PHP 8.2.35 | route=common/login | html 12661 байт | title: Авторизация | разных сообщений: 42 {"DEPRECATED":42}
+PHP 8.3.36 | route=common/home | html 68935 байт | title: Натяжные потолки | разных сообщений: 98 {"DEPRECATED":98}
+PHP 8.3.36 | route=information/information&information_id=4 | html 56948 байт | title: О нас | разных сообщений: 96 {"DEPRECATED":96}
+PHP 8.3.36 | route=product/search&search=test | html 64270 байт | title: Поиск - test | разных сообщений: 96 {"DEPRECATED":96}
+PHP 8.3.36 | route=product/category&path=20 | html 94100 байт | title: Компьютеры | разных сообщений: 104 {"DEPRECATED":104}
+PHP 8.3.36 | route=product/product&product_id=40 | html 80563 байт | title: iPhone | разных сообщений: 104 {"DEPRECATED":104}
+PHP 8.3.36 | route=error/not_found | html 57431 байт | title: Запрашиваемая страница не найдена! | разных сообщений: 97 {"DEPRECATED":96,"WARNING":1}
+PHP 8.3.36 | route=common/login | html 12661 байт | title: Авторизация | разных сообщений: 42 {"DEPRECATED":42}
+# подробности сообщений PHP 7.4:
+PHP 7.4.33 | route=error/not_found | html 19867 байт | title: Запрашиваемая страница не найдена! | разных сообщений: 1 {"NOTICE":1}
+  [1x] NOTICE: Undefined index: SERVER_PROTOCOL @ /home/d/dmzacksc/natyazhnyye-potolki.ru/public_html/catalog/controller/error/not_found.php:45

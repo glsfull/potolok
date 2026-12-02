@@ -8,7 +8,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test examples/calculator/calculator.test.mjs examples/n8n-autoblog/workflow.test.mjs examples/ceiling-3d/scene.test.mjs site/stub/tests/stub.test.mjs site/prototypes/tests/prototypes.test.mjs site/prototypes/tests/crm.test.mjs site/staging/tests/schema.test.mjs site/staging/tests/routes.test.mjs && node scripts/check-docs.mjs",
+    "test": "node --test examples/calculator/calculator.test.mjs examples/n8n-autoblog/workflow.test.mjs examples/ceiling-3d/scene.test.mjs site/stub/tests/stub.test.mjs site/prototypes/tests/prototypes.test.mjs site/prototypes/tests/crm.test.mjs site/staging/tests/schema.test.mjs site/staging/tests/routes.test.mjs site/production/tests/install.test.mjs site/production/tests/https.test.mjs && node scripts/check-docs.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "build:appendix": "python3 experiments/build_appendix_csv.py && python3 experiments/build_n8n_workflow.py",
     "build:metro": "python3 -I experiments/build_metro_csv.py"
