@@ -35,7 +35,7 @@
 5. **Таблицы модулей `np_*`** (34 шт., `site/staging/sql/np-schema.sql` и `np-seed.sql`) созданы в базе боевого сайта с префиксом `potolki_`: воронки CRM (3), этапы (23), регионы (2), точки 3D-сцены (11), причины проигрыша (12), бригада (1). Прайс калькулятора, стоп-лист и метро заполняются на этапе 4.
 6. **Прототипы этапа 2 — на боевом домене:** `https://natyazhnyye-potolki.ru/prototip/` — 11 страниц, 4 экрана CRM (`/prototip/crm/`) и 3D-сцена (`/prototip/3d/ceiling-3d/`). Выкладывает `prototypes.sh` (ниже). Перед запуском сайта их убирают: `REMOVE=1`.
 
-Проверка в Chromium (`experiments/production_frame_shots.mjs`, `experiments/production_prototypes_check.mjs`): все страницы отвечают 200, один H1 на главной, нет горизонтальной прокрутки на телефоне, нет ошибок JS и запросов к сторонним хостам. Lighthouse — `experiments/data/lighthouse-production-frame.txt`.
+Проверка в Chromium (`experiments/production_frame_shots.mjs`, `experiments/production_prototypes_check.mjs`): все страницы отвечают 200, один H1 на главной, нет горизонтальной прокрутки на телефоне, нет ошибок JS и запросов к сторонним хостам. Lighthouse на телефоне, медиана 3 прогонов: **Performance 99, Accessibility 100, Best Practices 100**, SEO 63 только из-за `robots.txt` до запуска; LCP 1,5 с, вес страницы 118 КиБ, запросы только к своему домену (`experiments/data/lighthouse-production-frame.txt`). Accessibility был 92, пока заголовки подвала были H5, ссылки подвала мельче 24 px, а `aria-label` кнопок TG и WA не содержал видимого текста.
 
 | Главная, компьютер | Главная, телефон |
 |---|---|

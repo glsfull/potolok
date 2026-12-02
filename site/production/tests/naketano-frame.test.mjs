@@ -108,6 +108,12 @@ test('шаблоны twig: блоки if/for закрыты, ссылки нар
     for (const [, url] of t.matchAll(/href="(https?:\/\/[^"]+)"/g)) {
       assert.match(url, /^https:\/\/(t\.me|wa\.me)\//, `${f}: внешняя ссылка ${url}`);
     }
+    // WCAG 2.5.3 (Lighthouse label-content-name-mismatch): aria-label содержит видимый текст ссылки,
+    // иначе голосовое управление («нажми TG») не находит кнопку.
+    for (const [a, label, inner] of t.matchAll(/<a\b[^>]*\baria-label="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      const visible = inner.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (visible && !/{{|{%/.test(visible)) assert.ok(label.toLowerCase().includes(visible.toLowerCase()), `${f}: «${label}» не содержит «${visible}» — ${a.slice(0, 80)}`);
+    }
   }
 });
 

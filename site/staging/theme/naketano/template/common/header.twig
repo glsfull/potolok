@@ -65,9 +65,9 @@
 <a class="nk-skip" href="#content">К содержимому</a>
 <header class="nk-header">
   <div class="container nk-header__top">
-    <a class="nk-logo" href="{{ home }}" aria-label="НАКЕТАНО — на главную"><svg class="nk-logo__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M8 13h24" stroke="#F6F4F0" stroke-width="2.5" stroke-linecap="round"/><path d="M11 20h18" stroke="#FFC76A" stroke-width="3" stroke-linecap="round"/><path d="M14 27h12" stroke="#F6F4F0" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></svg><span class="nk-logo__text"><b>НАКЕТАНО</b><small>натяжные потолки в Москве</small></span></a>
+    <a class="nk-logo" href="{{ home }}"><svg class="nk-logo__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="10" fill="#1A1F26" stroke="#2A313B" stroke-width="2"/><path d="M8 13h24" stroke="#F6F4F0" stroke-width="2.5" stroke-linecap="round"/><path d="M11 20h18" stroke="#FFC76A" stroke-width="3" stroke-linecap="round"/><path d="M14 27h12" stroke="#F6F4F0" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></svg><span class="nk-logo__text"><b>НАКЕТАНО</b><small>натяжные потолки в Москве</small></span></a>
     <div class="nk-header__meta">Шоурум: Люблинская, 141 (м. Люблино)<br>Пн–Пт 9:00–18:00</div>
-    <div class="nk-header__msg"><a class="nk-msg" href="https://t.me/+79969771843" rel="noopener" target="_blank" aria-label="Написать в Telegram">TG</a><a class="nk-msg" href="https://wa.me/79969771843" rel="noopener" target="_blank" aria-label="Написать в WhatsApp">WA</a></div>
+    <div class="nk-header__msg"><a class="nk-msg" href="https://t.me/+79969771843" rel="noopener" target="_blank" aria-label="TG — написать в Telegram">TG</a><a class="nk-msg" href="https://wa.me/79969771843" rel="noopener" target="_blank" aria-label="WA — написать в WhatsApp">WA</a></div>
     {% if telephone %}<a class="nk-header__phone" href="tel:{{ telephone|replace({' ': '', '(': '', ')': '', '-': ''}) }}">{{ telephone }}</a>{% endif %}
     <a class="btn btn-primary nk-header__cta" href="{{ contact }}">Вызвать замерщика</a>
   </div>

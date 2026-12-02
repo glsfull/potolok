@@ -1,0 +1,14 @@
+# Lighthouse 12.8.2, мобильный профиль по умолчанию, Chrome headless (--lang=ru-RU), 3 прогона, 02.12.2026 ночь (18:21 UTC).
+# https://natyazhnyye-potolki.ru/ — боевой ocStore 3.0.3.7, тема default + naketano с каркасом этапа 2 (шапка, главная,
+# подвал по прототипу; site/production/README.md, «Состояние на 02.12.2026, ночь»). Unishop2 удалён.
+# SEO снижен только из-за robots.txt «Disallow: /» до запуска (is-crawlable = 0). Запросы — только к natyazhnyye-potolki.ru.
+# До правок доступности (заголовки подвала H5 → H2, ссылки подвала ≥ 24 px, aria-label с видимым текстом)
+# Accessibility был 92: heading-order, target-size, label-content-name-mismatch.
+# Сравнение: первая примерка naketano с демо-главной — lighthouse-production-naketano.txt (94), Unishop2 — 75.
+# Повторить: npx lighthouse@12.8.2 https://natyazhnyye-potolki.ru/ --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless=new --lang=ru-RU" --output=json --output-path=runN.json
+# Таблица: node experiments/lighthouse_table.mjs run1.json run2.json run3.json
+прогон | Performance | Accessibility | Best Practices | SEO | LCP | TBT | CLS | вес
+1 | 99 | 100 | 100 | 63 | 1.5 с | 0 мс | 0 | 118 КиБ
+2 | 99 | 100 | 100 | 63 | 1.6 с | 6 мс | 0 | 118 КиБ
+3 | 100 | 100 | 100 | 63 | 1.5 с | 16 мс | 0 | 118 КиБ
+медиана | 99 | 100 | 100 | 63 | 1.5 с | 6 мс | 0 | 118 КиБ
