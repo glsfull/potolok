@@ -91,7 +91,7 @@ code { font: 12px var(--mono); background: var(--c-150); padding: 0 3px; border-
   gap: 8px;
   padding: 10px 12px;
 }
-.brand { font-weight: 700; letter-spacing: .08em; font-size: 15px; color: var(--c-white); text-decoration: none; }
+.brand { font-weight: 700; letter-spacing: 0; font-size: 15px; line-height: 1.25; color: var(--c-white); text-decoration: none; }
 .brand small { display: block; font-weight: 400; letter-spacing: 0; font-size: 11px; color: var(--c-300); }
 .sidebar-toggle {
   font: inherit;

@@ -76,12 +76,12 @@ for (const page of C.pages) {
 
   test(`${file}: шапка, подвал, плавающая кнопка, баннер прототипа`, () => {
     assert.match(clean, /class="proto-banner"[^>]*>Прототип · шаблон \d+ из 11/);
-    assert.match(clean, /НАКЕТАНО/);
+    assert.match(clean, /<a class="logo" href="glavnaya\.html">[\s\S]*?<b>Натяжные потолки<\/b><small>natyazhnyye-potolki\.ru · Москва<\/small>/);
     for (const t of ['Виды потолков', 'Помещения', 'Услуги', 'Цены', 'Портфолио', 'Акции', 'Блог', 'Для бизнеса', 'Контакты']) assert.ok(clean.includes(`>${t}</a>`), `меню: ${t}`);
     assert.match(clean, /class="burger"/);
     assert.match(clean, /data-open="dlg-callback"[^>]*>Заказать звонок/);
     assert.match(clean, /<footer class="site-footer">/);
-    assert.match(clean, /© НАКЕТАНО/);
+    assert.match(clean, /© Натяжные потолки, 2026/);
     assert.match(clean, /class="fab-btn"/);
     assert.match(clean, /class="proto-note"/);
     if (file !== 'glavnaya.html') assert.match(clean, /class="breadcrumbs/);
@@ -213,4 +213,82 @@ test('посадочные: порядок блоков ТЗ 2.3.5', () => {
     assert.ok(s.indexOf('class="breadcrumbs') < pos[0]);
     assert.match(s, /fetchpriority|LCP/);
   }
+});
+
+// ---------- Замечания заказчика 02.12.2026 (issue #9) ----------
+const PAGE_FILES = C.pages.map((p) => p.file);
+const footerOf = (s) => (s.match(/<footer class="site-footer">[\s\S]*?<\/footer>/) || [''])[0];
+
+test('бренд: нет «НАКЕТАНО»/naketano ни в одном файле прототипов (включая CRM и assets)', () => {
+  const files = ['index.html', ...PAGE_FILES, 'assets/proto.css', 'assets/proto.js', 'assets/geo.js',
+    'crm/index.html', 'crm/kanban.html', 'crm/sdelka.html', 'crm/kalendar.html', 'crm/zamershchik.html', 'crm/assets/crm.css'];
+  for (const f of files) {
+    if (!existsSync(resolve(PROTO, f))) continue;
+    assert.doesNotMatch(read(f), /накетано|naketano/i, f);
+  }
+  for (const f of ['crm/index.html', 'crm/kanban.html', 'crm/sdelka.html', 'crm/kalendar.html', 'crm/zamershchik.html']) {
+    if (existsSync(resolve(PROTO, f))) assert.match(read(f), /Натяжные потолки · CRM/, f);
+  }
+});
+
+test('подвал: одинаковый на всех 11 шаблонах, 5 колонок со ссылками на шаблоны', () => {
+  const ref = footerOf(read('glavnaya.html'));
+  assert.ok(ref.length > 500);
+  for (const f of PAGE_FILES) assert.equal(footerOf(read(f)), ref, `${f}: подвал отличается от главной`);
+  assert.equal((ref.match(/class="fc fc-\d/g) || []).length, 5);
+  for (const f of PAGE_FILES) if (f !== 'glavnaya.html') assert.match(ref, new RegExp(`href="${f.replace('.', '\\.')}"`), `в подвале нет ссылки на ${f}`);
+  assert.match(ref, /минимальный заказ \(выезд мастера или бригады\) — 15 000 ₽/);
+});
+
+test('мессенджеры: TG и WA — SVG-иконки с доступным именем, без текстовых «TG»/«WA»', () => {
+  for (const f of PAGE_FILES) {
+    const s = strip(read(f));
+    for (const m of s.matchAll(/<a class="msg-link msg-(tg|wa)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      assert.match(m[2], /<svg class="ico"[^>]*aria-hidden="true"/, `${f}: ${m[1]} без svg`);
+      assert.match(m[2], /<span class="sr-only">(Telegram|WhatsApp)<\/span>/, `${f}: ${m[1]} без имени`);
+    }
+    assert.doesNotMatch(s, />\s*(TG|WA)\s*<\/a>/, `${f}: текстовая кнопка TG/WA`);
+  }
+});
+
+test('минимальный заказ 15 000 ₽: калькулятор прототипа и страницы с калькулятором', () => {
+  const js = read('assets/proto.js');
+  assert.match(js, /MIN_ORDER = 15000/);
+  assert.doesNotMatch(js, /Math\.max\(\s*6000/);
+  for (const f of ['glavnaya.html', 'vid-potolka.html', 'pomeshchenie.html', 'kalkulyator.html']) {
+    assert.match(read(f), /data-calc-min[^>]*>Минимальный заказ \(выезд мастера или бригады\) — 15 000 ₽/, f);
+  }
+});
+
+test('главная: длинный лендинг — все блоки по порядку, заявка прямо под итогом калькулятора, без выдуманных отзывов', () => {
+  const s = strip(read('glavnaya.html'));
+  const ids = ['hero', 'advantages', 'ceiling3d', 'types', 'rooms', 'calc', 'process', 'gallery', 'prices', 'guarantees',
+    'materials', 'lighting', 'faq', 'reviews', 'geo', 'blog', 'zamer'];
+  const pos = ids.map((id) => { const m = s.match(new RegExp(`<section class="[^"]*" id="${id}">`)); return m ? m.index : -1; });
+  ids.forEach((id, i) => assert.ok(pos[i] > 0, `нет блока #${id}`));
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'порядок блоков');
+  // форма calc — внутри итога калькулятора, всплывающего окна нет
+  const aside = s.match(/<aside class="calc-result"[\s\S]*?<\/aside>/)[0];
+  assert.match(aside, /<form class="form calc-lead" data-form="calc"/);
+  for (const n of ['name', 'phone', 'comment', 'consent', 'calc_payload']) assert.match(aside, new RegExp(`name="${n}"`));
+  assert.doesNotMatch(s, /id="dlg-calc"|data-open="dlg-calc"/);
+  // цены «от» у всех видов потолков
+  const types = s.match(/<section class="sec " id="types">[\s\S]*?<\/section>/)[0];
+  const metas = [...types.matchAll(/<span class="meta[^"]*">([\s\S]*?)<\/span>/g)].map((m) => m[1]);
+  assert.ok(metas.length >= 8);
+  for (const m of metas) assert.match(m, /^от /, `цена без «от»: ${m}`);
+  assert.match(s, /class="price-table"/);
+  assert.match(s, /class="reviews-ph"/);
+  assert.doesNotMatch(s, /class="review"|★/, 'на главной нет выдуманных отзывов');
+  assert.match(s, /<ul class="station-chips">[\s\S]*?href="metro\.html/);
+});
+
+test('метро: баннер геолокации, geo.js раньше proto.js, превью линий', () => {
+  const s = read('metro.html');
+  assert.match(s, /id="geo-banner" data-geo-banner/);
+  assert.match(s, /data-geo-locate/);
+  assert.match(s, /data-geo-choose[^>]*hidden/);
+  assert.ok(s.indexOf('src="assets/geo.js"') > 0 && s.indexOf('src="assets/geo.js"') < s.indexOf('src="assets/proto.js"'));
+  assert.match(s, /id="line-preview"[^>]*aria-live="polite"/);
+  assert.ok((s.match(/<a [^>]*data-line="line-/g) || []).length >= 20, 'метки линий с data-line');
 });

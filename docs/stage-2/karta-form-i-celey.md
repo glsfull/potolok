@@ -9,7 +9,7 @@
 - какая цель Метрики срабатывает на каждое действие;
 - на каких шаблонах стоят формы и цели.
 
-Источник правды — [formy-i-celi.json](formy-i-celi.json), версия 2026-12-01. Серые прототипы [site/prototypes/](../../site/prototypes/) размечены по нему:
+Источник правды — [formy-i-celi.json](formy-i-celi.json), версия 2026-12-02. Серые прототипы [site/prototypes/](../../site/prototypes/) размечены по нему:
 
 - `<form data-form="…" data-goal="…">` — форма и её цель;
 - `data-goal` на кнопках и ссылках — цель клика.
@@ -48,13 +48,13 @@
 
 | Код | Форма | Тип заявки | Поля | Доп. скрытые поля | Цель | Где стоит | Источник |
 |---|---|---|---|---|---|---|---|
-| `callback` | Обратный звонок | `callback` | `phone`*, `name`, `consent`* | — | `lead_callback` | Шапка (модальное окно), плавающая кнопка, первый экран | ТЗ 2.6.2 |
+| `callback` | Обратный звонок | `callback` | `phone`*, `name`, `comment`, `consent`* | — | `lead_callback` | Шапка (модальное окно), плавающая кнопка, первый экран | ТЗ 2.6.2 |
 | `zamer` | Вызов замерщика | `zamer` | `name`*, `phone`*, `address`, `time`, `comment`, `consent`* | — | `lead_zamer` | Посадочные страницы, «Замер», подвал | ТЗ 2.6.2 |
-| `calc` | Заявка с калькулятора | `calc` | `name`*, `phone`*, `contact_method`, `consent`* | `calc_payload` | `lead_calc` | Калькулятор (страница и блок на посадочных) | ТЗ 2.6.2, 2.6.3 |
-| `question` | Вопрос | `question` | `name`*, `contact`*, `question`*, `consent`* | — | `lead_question` | FAQ, статьи | ТЗ 2.6.2 |
-| `b2b` | Заявка от юрлица | `b2b` | `company`*, `inn`, `contact_person`*, `phone`*, `email`*, `area`, `deadline`, `file`, `consent`* | — | `lead_b2b` | /dlya-biznesa/ и сегменты | ТЗ 2.6.2, 2.3.5 |
-| `promo` | Акция | `promo` | `name`*, `phone`*, `consent`* | `promo_id` | `lead_promo` | Карточка акции /akcii/{акция}/ (в 11 прототипов не входит) | ТЗ 2.6.2; цель lead_promo — уточнение этапа 2 |
-| `metro_zamer` | Замер у станции метро | `zamer` | `name`*, `phone`*, `metro_station_id`*, `time`, `consent`* | — | `lead_zamer`, `metro_zamer` | /metro/ — после выбора станции | ТЗ 2.3.6 |
+| `calc` | Заявка с калькулятора | `calc` | `name`*, `phone`*, `contact_method`, `comment`, `consent`* | `calc_payload` | `lead_calc` | Калькулятор (страница и блок на посадочных) | ТЗ 2.6.2, 2.6.3 |
+| `question` | Вопрос | `question` | `name`*, `phone`*, `question`*, `consent`* | — | `lead_question` | FAQ, статьи | ТЗ 2.6.2 |
+| `b2b` | Заявка от юрлица | `b2b` | `company`*, `inn`, `contact_person`*, `phone`*, `email`, `area`, `deadline`, `file`, `comment`, `consent`* | — | `lead_b2b` | /dlya-biznesa/ и сегменты | ТЗ 2.6.2, 2.3.5 |
+| `promo` | Акция | `promo` | `name`*, `phone`*, `comment`, `consent`* | `promo_id` | `lead_promo` | Карточка акции /akcii/{акция}/ (в 11 прототипов не входит) | ТЗ 2.6.2; цель lead_promo — уточнение этапа 2 |
+| `metro_zamer` | Замер у станции метро | `zamer` | `name`*, `phone`*, `metro_station_id`*, `time`, `comment`, `consent`* | — | `lead_zamer`, `metro_zamer` | /metro/ — после выбора станции | ТЗ 2.3.6 |
 
 ## Цели Метрики
 
