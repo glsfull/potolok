@@ -23,6 +23,32 @@
 - **Ошибки PHP** пишутся только в журнал `system/storage/logs/error.log` и на страницы не выводятся. Иначе Notice виджета «Домовой» попадал на рабочий стол админки.
 - **Адреса в `config.php`: `https://`** (с 02.12.2026, см. ниже «Сайт без стилей и вход в админку»). При установке стояли `http://`: SSL тогда ещё не был выпущен.
 
+## Состояние на 02.12.2026, ночь: default + naketano, каркас этапа 2
+
+Заказчик выбрал вариант «без покупки» (задача #9, 02.12.2026: «я соглашаюсь действовать без покупки, начинай воплощать 2 этап в реальность»). Что сделано на боевом сайте:
+
+1. **Тема витрины — `default` + дочерняя `naketano`** (`theme.sh MODE=naketano`). Перед переключением снята копия базы `potolki-before-naketano-20261202-203530.sql.gz`.
+2. **Unishop2 удалён целиком** по [разделу 7](../../docs/stage-2/shablon-bez-pokupki.md#7-полное-удаление-unishop2-если-выбран-вариант-в): обе модификации выключены, модули `uni_*` удалены (последним — «Настройки шаблона» с таблицей `uni_setting`), тема удалена, модификации удалены, файлы удалены через историю «Установки расширений». После каждого шага проверялись главная и карточка товара: 200, без ошибок PHP (`experiments/production_unishop2_remove.mjs`). Сейчас в базе нет ни модификаций, ни расширений `uni*`, ни таблиц `potolki_uni*`, каталога `catalog/view/theme/unishop2` нет. Файлы шаблона (333 шт.) на всякий случай сохранены в `system/storage/backup-theme/unishop2-files-20261202.tgz`.
+   - **Ловушка.** Архив Unishop2 при установке перезаписал файл ядра `catalog/language/en-gb/en-gb.png` (флаг языка), и установщик при удалении стирает его вместе с файлами шаблона. Копия сохранена до удаления (`system/storage/backup-theme/en-gb.png`) и возвращена на место.
+3. **Каркас витрины по утверждённому прототипу** — шапка, подвал и главная темы `naketano` (`site/staging/theme/naketano/template/common/`). Телефон, мессенджеры, адрес и часы — как на заглушке, цены «от» — из ТЗ 2.8. Отзывов, акций и форм нет: их не придумываем, формы — модуль заявок этапа 4. Иконки сайта и `og:image` — из темы, логотип и телефон `123456789` демо-магазина убраны.
+4. **Данные магазина в базе** — `site/production/sql/naketano-frame.sql` через `sql.sh` (ниже): название, владелец, адрес, телефон, часы, title и description главной из ТЗ 2.4, демо-модули сняты с макета «Главная». **Английский язык выключен**: ocStore выбирал его по `Accept-Language` браузера, и в подвале появлялись «About Us», «Delivery Information».
+5. **Таблицы модулей `np_*`** (34 шт., `site/staging/sql/np-schema.sql` и `np-seed.sql`) созданы в базе боевого сайта с префиксом `potolki_`: воронки CRM (3), этапы (23), регионы (2), точки 3D-сцены (11), причины проигрыша (12), бригада (1). Прайс калькулятора, стоп-лист и метро заполняются на этапе 4.
+6. **Прототипы этапа 2 — на боевом домене:** `https://natyazhnyye-potolki.ru/prototip/` — 11 страниц, 4 экрана CRM (`/prototip/crm/`) и 3D-сцена (`/prototip/3d/ceiling-3d/`). Выкладывает `prototypes.sh` (ниже). Перед запуском сайта их убирают: `REMOVE=1`.
+
+Проверка в Chromium (`experiments/production_frame_shots.mjs`, `experiments/production_prototypes_check.mjs`): все страницы отвечают 200, один H1 на главной, нет горизонтальной прокрутки на телефоне, нет ошибок JS и запросов к сторонним хостам. Lighthouse — `experiments/data/lighthouse-production-frame.txt`.
+
+| Главная, компьютер | Главная, телефон |
+|---|---|
+| ![Главная](../../docs/screenshots/stage-2-production-frame-home-desktop.png) | ![Главная, телефон](../../docs/screenshots/stage-2-production-frame-home-mobile.png) |
+
+**Что на витрине пока от демо-магазина ocStore** (заменяется на этапах 3–4, до запуска сайт закрыт `robots.txt`):
+
+- 19 демо-товаров и 38 категорий (карточка `product_id=40` — «iPhone»). Удаляются перед запуском (п. 7 «Что сделать заказчику»);
+- 4 страницы «Информации» («О нас», «Информация о доставке», «Политика безопасности», «Условия соглашения») — с одной строкой текста, тексты — этап 3;
+- на странице «Контакты» штатная форма ocStore. Она шлёт письмо на e-mail магазина (`config_email`); форма с согласием на обработку ПДн и CRM — этап 4.
+
+**Журнал ошибок.** `storage` вынесен из веб-каталога, и по ACL туда может заходить только веб-пользователь сайта, а SSH-пользователь — нет (`Permission denied`). Поэтому `public_html/system/storage/logs/` и `cache/` — старые, не настоящие. Настоящий журнал читается через админку: `experiments/production_error_log.mjs` (время в журнале — UTC).
+
 ## Состояние на 02.12.2026, вечер
 
 Заказчик привязал домен, выбрал PHP 7.4, Beget выпустил сертификат Let's Encrypt (действует до 02.03.2027), включён «Редирект с HTTP на HTTPS». Сайт работает по `https://natyazhnyye-potolki.ru/`, админка — по `https://natyazhnyye-potolki.ru/admin/`. Скрипт `experiments/production_live_check.mjs` проверяет это в настоящем Chromium. Он открывает витрину и карточку товара, входит в админку под `glsfull` и доходит до «Установки расширений»: стили применились, запросов по http и mixed content нет.
@@ -104,13 +130,13 @@
 2. ✅ **Выбрать PHP 7.4** — сделано заказчиком (Beget → «Сайты» → ⚙ → «Версия PHP: 7.4»). Больше в настройках PHP ничего менять не нужно. Под PHP 7.4 ocStore 3.0.3.7 работает без сообщений (`experiments/data/production-smoke.txt`), и в нём есть ionCube, если он понадобится шаблону или модулям. На PHP 8.x ocStore 3.0.3.7 выдаёт `DEPRECATED`, а ionCube в сборках Beget для PHP 8.1–8.3 нет.
 3. **Сменить пароль администратора.** Пароль опубликован в открытой задаче. Смените его в разделе «Система → Пользователи → Пользователи → glsfull».
 4. ✅ **Перенести `storage` из веб-каталога** — сделано заказчиком: `storage` теперь в `/home/d/…/natyazhnyye-potolki.ru/storage/`. Старый `public_html/system/storage` остался, в нём копии `config.php` от `https.sh` (`backup-config/`); доступ к нему из веба закрыт `.htaccess`. В окне «Важное уведомление о безопасности» на рабочем столе выберите «Автоматическое перемещение». Каталог по умолчанию — `/home/d/…/natyazhnyye-potolki.ru/`, то есть на уровень выше `public_html`. Нажмите «Переместить». Веб-пользователь сайта может туда писать (проверено по ACL). ocStore сам перепишет `DIR_STORAGE` в обоих `config.php`.
-5. ✅ **Поставить Unishop2** — сделано заказчиком, шаг 5.2 (модуль «Настройки шаблона») доделан исполнителем, см. выше. Осталось заказчику: **решить по шаблону** до конца пробного периода (3 дня с 02.12.2026). Рекомендуем не покупать ключ и перейти на `default` + `naketano`: Lighthouse 94 против 75, без ionCube и сторонних хостов ([все варианты](../../docs/stage-2/shablon-bez-pokupki.md), [как переключить](#тема-витрины-unishop2-или-default--naketano)). Если остаёмся на Unishop2 — купить ключ, настроить тему в «Модули → UniShop2 - Настройки шаблона», заменить логотип ocStore, телефон `123456789` и адрес в «Система → Настройки». Как ставилось: Установщику расширений не нужен FTP: архив загружается и распаковывается средствами PHP. Веб-пользователь сайта может писать в `admin/`, `catalog/`, `image/` и `system/storage/` (проверено по ACL).
+5. ✅ **Шаблон** — заказчик поставил Unishop2, затем 02.12.2026 выбрал вариант без покупки: витрина переведена на `default` + `naketano`, Unishop2 удалён, логотип, телефон `123456789` и адрес демо-магазина заменены (см. «Состояние на 02.12.2026, ночь»). Как ставился Unishop2 (для истории): Установщику расширений не нужен FTP: архив загружается и распаковывается средствами PHP. Веб-пользователь сайта может писать в `admin/`, `catalog/`, `image/` и `system/storage/` (проверено по ACL).
    1. Откройте «Расширения → Установка расширений» и загрузите архив шаблона `*.ocmod.zip`.
    2. Обновите модификаторы: «Расширения → Модификаторы → Обновить» (синяя кнопка).
    3. Дальше действуйте по инструкции Unishop2: включите тему в «Расширения → Расширения → Шаблоны» и выберите её в поле «Шаблон» на вкладке «Общие» в «Система → Настройки → (магазин) → Редактировать».
    4. Обязательно установите модуль «Расширения → Расширения → Модули → UniShop2 - Настройки шаблона» и нажмите в нём «Применить (сохранить) настройки». Без него витрина с темой Unishop2 отвечает 500.
 6. ✅ **SSL и https** — сертификат выпущен, редирект на https включён заказчиком, адреса в `config.php` и «Использовать SSL» переведены исполнителем (`https.sh`, 02.12.2026). Редирект с HTTP на HTTPS в Beget оставьте включённым.
-7. **Перед запуском** удалите демо-товары ocStore и верните штатный `robots.txt`.
+7. **Перед запуском** удалите демо-товары ocStore, уберите прототипы (`REMOVE=1 site/production/prototypes.sh`) и верните штатный `robots.txt`.
 
 ### Переход на https после выпуска SSL
 
@@ -140,7 +166,7 @@ grep -n "_SERVER\|_CATALOG" config.php admin/config.php   # все адреса 
 
 ### Тема витрины: Unishop2 или default + naketano
 
-Вариант без покупки Unishop2 — [`docs/stage-2/shablon-bez-pokupki.md`](../../docs/stage-2/shablon-bez-pokupki.md). Проверен на боевом сайте 02.12.2026, сейчас снова включён Unishop2. Файлы `naketano` и настройки темы `default` на сервере остались.
+Вариант без покупки Unishop2 — [`docs/stage-2/shablon-bez-pokupki.md`](../../docs/stage-2/shablon-bez-pokupki.md). **С 02.12.2026 на витрине `default` + `naketano`, Unishop2 удалён** (выше, «Состояние на 02.12.2026, ночь»). `MODE=unishop2` теперь вернёт тему только после повторной установки Unishop2. Обновить тему после правок в `site/staging/theme/naketano` — тот же `MODE=naketano`: прошлая версия уходит в `system/storage/backup-theme/`.
 
 ```bash
 # 1. Модификация «Юнишоп2»: выключить перед naketano (STATE=off), включить перед unishop2 (STATE=on).
@@ -160,6 +186,28 @@ NODE_PATH=$(npm root -g) SHOT_TAG=naketano node experiments/production_storefron
 - после переключения проверяет главную: код 200 и стили выбранной темы в HTML.
 
 Журнал ошибок ocStore (каталог `storage` закрыт от FTP-пользователя) читается через админку: `ADMIN_USER=… ADMIN_PASS=… NODE_PATH=$(npm root -g) node experiments/production_error_log.mjs`. Удалять Unishop2 — только по порядку из [раздела 7](../../docs/stage-2/shablon-bez-pokupki.md#7-полное-удаление-unishop2-если-выбран-вариант-в): модуль «Настройки шаблона» при включённой модификации кладёт все страницы.
+
+### SQL из репозитория — в базу боевого сайта: `sql.sh`
+
+```bash
+SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" site/production/sql.sh site/production/sql/naketano-frame.sql
+SSH_CMD=… site/production/sql.sh site/staging/sql/np-schema.sql site/staging/sql/np-seed.sql
+```
+
+- Доступ к MySQL берётся из `config.php` на сервере, пароль передаётся через `MYSQL_PWD` и не попадает ни в `argv`, ни в вывод.
+- Перед применением — копия всех таблиц `potolki_*` (`BACKUP=0` — без неё). Копия кладётся в `DIR_STORAGE/backup-db`, если SSH-пользователь может туда писать. На боевом сайте не может (ACL), поэтому копия — в `public_html/system/storage/backup-db`: каталог 700, файлы 600, свой `.htaccess` «Deny from all» и `system/.htaccess`. Из веба такие файлы не скачать: проверено, nginx отвечает 405, Apache — 403.
+- Штатный префикс `` `oc_ `` в файлах заменяется на `` `potolki_ ``, файлы применяются по порядку, ошибка останавливает следующие.
+- После применения скрипт чистит кэш данных ocStore (`cache.*`), если он доступен. На боевом сайте кэш в закрытом `storage`: настройки и модули макетов кэш не держит, они видны сразу, а список языков витрина обновит сама в течение часа (`cache_expire` 3600 с).
+- В `config.php` должен быть адрес сайта (`SITE_HOST`, по умолчанию natyazhnyye-potolki.ru), иначе — стоп: чужую базу скрипт не тронет.
+
+### Прототипы этапа 2 на боевом домене: `prototypes.sh`
+
+```bash
+SSH_CMD=… site/production/prototypes.sh             # выложить в /prototip/
+SSH_CMD=… REMOVE=1 site/production/prototypes.sh    # убрать перед запуском
+```
+
+Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
 
 ### Переход на отдельную базу (по желанию)
 
@@ -182,12 +230,19 @@ site/production/
 ├── install.sh                 однократная установка (запускается локально, работает по ssh)
 ├── https.sh                   перевод адресов на https после выпуска SSL (запускается локально, работает по ssh)
 ├── theme.sh                   тема витрины: Unishop2 или default + naketano (запускается локально, работает по ssh)
+├── sql.sh                     SQL из репозитория в базу сайта с копией таблиц и сменой префикса (локально, по ssh)
+├── prototypes.sh              прототипы этапа 2 и 3D-сцена в /prototip/ (локально, по ssh)
+├── sql/naketano-frame.sql     данные магазина и макет «Главная» для каркаса default + naketano
 ├── server/install-remote.sh   серверная часть install.sh (через ssh … bash -s)
 ├── server/https-remote.sh     серверная часть https.sh
 ├── server/theme-remote.sh     серверная часть theme.sh
+├── server/sql-remote.sh       серверная часть sql.sh
 ├── tests/install.test.mjs     node:test: установка на «сервере» во временном каталоге (npm test)
 ├── tests/https.test.mjs       node:test: перевод на https, регрессия «сайт без стилей, вход не проходит» (npm test)
-└── tests/theme.test.mjs       node:test: переключение темы, регрессия «500 на главной из-за модификации» (npm test)
+├── tests/theme.test.mjs       node:test: переключение темы, регрессия «500 на главной из-за модификации» (npm test)
+├── tests/sql.test.mjs         node:test: sql.sh — копия, префикс, порядок, пароль не в argv, закрытый storage (npm test)
+├── tests/naketano-frame.test.mjs  node:test: каркас совпадает с заглушкой и ТЗ, регрессия «демо-магазин на боевом» (npm test)
+└── tests/prototypes.test.mjs  node:test: prototypes.sh, noindex и отсутствие внешних хостов в прототипах (npm test)
 ```
 
 Обёртка CLI-установщика общая со staging: `site/staging/server/files/install/np-cli-install.php`. Для боевого сайта доступ к MySQL она берёт из переменных `DB_USER`, `DB_PASSWORD` и `DB_HOST`: FTP-аккаунт сайта не может создать `~/.np-my.cnf` вне веб-каталога.
@@ -224,7 +279,15 @@ site/production/
 
 ## Как проверить
 
-**На привязанном домене** (сейчас):
+**Каркас этапа 2 и прототипы** (сейчас):
+
+```bash
+NODE_PATH=$(npm root -g) node experiments/production_frame_shots.mjs       # главная, контакты, карточка: 200, H1, телефон, без демо и сторонних хостов
+NODE_PATH=$(npm root -g) node experiments/production_prototypes_check.mjs  # 17 страниц /prototip/ и 3D-сцена: 200, X-Robots-Tag, без ошибок JS
+curl -s -H 'Accept-Language: en-US' https://natyazhnyye-potolki.ru/ | grep -c 'About Us'  # 0 — витрина только на русском
+```
+
+**На привязанном домене** (вход в админку):
 
 ```bash
 ADMIN_USER=… ADMIN_PASS=… NODE_PATH=$(npm root -g) node experiments/production_live_check.mjs
