@@ -9,15 +9,18 @@
 # Что делает (см. site/production/server/theme-remote.sh):
 #   MODE=status   — показывает тему витрины, настройки тем default и unishop2, модификации Unishop2;
 #                   ничего не меняет;
-#   MODE=naketano — выкладывает site/staging/theme/naketano в catalog/view/theme/naketano (прошлая
+#   MODE=naketano — только при выключенной модификации «Юнишоп2» (иначе главная — 500, см. ниже):
+#                   выкладывает site/staging/theme/naketano в catalog/view/theme/naketano (прошлая
 #                   версия — в system/storage/backup-theme/), создаёт недостающие настройки темы
 #                   default (значения формы ocStore), включает её с каталогом naketano и делает темой
 #                   витрины (config_theme=default);
-#   MODE=unishop2 — возвращает config_theme=unishop2. Файлы naketano и настройки default остаются:
-#                   переключение туда-обратно — одной командой, без потерь.
-# Шаблон Unishop2, его модификации и модуль «Настройки шаблона» (таблица uni_setting) не удаляются:
-# удаление модуля при включённой модификации «Юнишоп2» даёт 500 на всех страницах витрины.
-# Порядок полного удаления — в docs/stage-2/shablon-bez-pokupki.md.
+#   MODE=unishop2 — только при включённой модификации «Юнишоп2»: возвращает config_theme=unishop2.
+#                   Файлы naketano и настройки default остаются: обратный переход — без потерь.
+# Модификация «Юнишоп2» добавляет на главную модуль uni_home_banner, шаблон которого есть только в теме
+# unishop2, — поэтому её включают и выключают в админке («Модификаторы» → «Обновить») или скриптом
+# experiments/production_modification.mjs до переключения. Шаблон Unishop2 и модуль «Настройки шаблона»
+# (таблица uni_setting) скрипт не удаляет: удаление модуля при включённой модификации даёт 500 на всех
+# страницах. Порядок перехода и полного удаления — в docs/stage-2/shablon-bez-pokupki.md.
 #
 # После переключения главная https://SITE_HOST/ проверяется curl: код 200 и стили выбранной темы
 # в HTML (CHECK=0 — не проверять). Пароли не нужны: доступ к MySQL серверная часть берёт из
@@ -66,6 +69,7 @@ CODE="$(curl -sS -o "$PAGE" -w '%{http_code}' --max-time 60 "https://$SITE_HOST/
 if [ "$CODE" = 200 ] && grep -qF "$MARK" "$PAGE"; then
   echo "витрина https://$SITE_HOST/: 200, тема $MODE"
 else
-  echo "витрина https://$SITE_HOST/: код $CODE, в HTML нет $MARK — проверьте сайт; откат: MODE=$([ "$MODE" = naketano ] && echo unishop2 || echo naketano) $0" >&2
+  echo "витрина https://$SITE_HOST/: код $CODE, в HTML нет $MARK — проверьте сайт. Если модификацию «Юнишоп2»" >&2
+  echo "переключали в админке, нажмите «Обновить» в «Модификаторах». Откат: см. docs/stage-2/shablon-bez-pokupki.md" >&2
   exit 1
 fi

@@ -55,6 +55,23 @@ Unishop2 и нажмите «Обновить» в «Модификаторах�
 fi
 [ "$MODE" = status ] && exit 0
 
+# Модификация «Юнишоп2» привязана к своей теме: catalog/model/design/layout.php в ней добавляет в макет
+# «Главная» модуль uni_home_banner (настройки config_unishop2), а его шаблон есть только в теме
+# unishop2. С другой темой главная падает с «Could not load template …/uni_home_banner.twig» — 500
+# (проверено на боевом сайте 02.12.2026). Поэтому: другая тема — только при выключенной модификации,
+# Unishop2 — только при включённой. Статус в базе меняет админка, «Обновить» пересобирает кэш модификаций.
+MOD_ON=0
+printf '%s\n' "$MODS" | grep -q $'^UniShop2 template\t1$' && MOD_ON=1
+MOD_HELP="Дополнения → Модификаторы → «Юнишоп2» → %s, затем «Обновить» (или experiments/production_modification.mjs)"
+if [ "$MODE" = naketano ] && [ "$MOD_ON" = 1 ]; then
+  fail "модификация «Юнишоп2» включена — с темой default главная отдаёт 500 (модуль uni_home_banner без шаблона).
+Сначала отключите её: $(printf "$MOD_HELP" «Отключить»)"
+fi
+if [ "$MODE" = unishop2 ] && [ "$MOD_ON" = 0 ]; then
+  fail "модификация «Юнишоп2» выключена или удалена — тема Unishop2 без неё не работает.
+Сначала включите её: $(printf "$MOD_HELP" «Включить»)"
+fi
+
 set_theme() {
   sql <<SQL
 UPDATE $S SET value='$1' WHERE store_id=0 AND \`code\`='config' AND \`key\`='config_theme';

@@ -7,6 +7,9 @@
 // (с config_theme=default витрина ответила бы «Error: A theme has not been assigned to this store!»).
 // Регрессия «ловушки удаления»: модуль «Настройки шаблона» удалён (таблицы uni_setting нет), а
 // модификация «Юнишоп2» включена — 500 на всех страницах; скрипт обязан остановиться и подсказать порядок.
+// Регрессия сбоя 02.12.2026: модификация «Юнишоп2» добавляет на главную модуль uni_home_banner, шаблон
+// которого есть только в теме unishop2, — с темой default главная отдаёт 500. Поэтому naketano — только
+// при выключенной модификации, unishop2 — только при включённой (переключает админка, не скрипт).
 //
 // «Сервер» — временный каталог: SSH_CMD заменён на «env HOME=… bash -c». mysql — подделка на node,
 // которая хранит таблицы setting и modification в JSON и понимает ровно те запросы, что шлёт скрипт;
@@ -138,6 +141,12 @@ const read = (p) => readFileSync(p, 'utf8');
 const db = (w) => JSON.parse(read(w.dbFile));
 const setting = (w, k) => (db(w).setting.find((s) => s[1] === k) || [])[2];
 const mysqlLog = (w) => (existsSync(join(w.log, 'mysql.log')) ? read(join(w.log, 'mysql.log')) : '');
+// То, что заказчик делает в админке: «Модификаторы» → «Юнишоп2» → «Отключить»/«Включить» → «Обновить».
+function setMod(w, status) {
+  const d = db(w);
+  d.modification.find((m) => m[0] === 'UniShop2 template')[1] = status;
+  writeFileSync(w.dbFile, JSON.stringify(d));
+}
 const filesOf = (d) => readdirSync(d, { recursive: true }).filter((f) => !f.endsWith('/')).sort();
 
 test('theme.sh и theme-remote.sh: синтаксис bash, паролей в файлах нет', () => {
@@ -170,6 +179,7 @@ test('MODE=status (по умолчанию): показывает тему и м
 test('MODE=naketano на боевом состоянии #9: файлы темы, все настройки default, config_theme=default, витрина проверена', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  setMod(w, '0');
   const r = run(w, { MODE: 'naketano' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /файлы naketano выложены/);
@@ -193,7 +203,7 @@ test('MODE=naketano на боевом состоянии #9: файлы темы
   // Unishop2 не тронут: можно вернуться одной командой.
   assert.equal(setting(w, 'theme_unishop2_status'), '1');
   assert.equal(setting(w, 'theme_unishop2_key'), LICENSE_KEY);
-  assert.deepEqual(db(w).modification, prodDb().modification);
+  assert.deepEqual(db(w).modification, [['UniShop2 fix', '1'], ['UniShop2 template', '0']], 'модификации скрипт не трогает');
   assert.ok(existsSync(join(w.home, 'catalog/view/theme/unishop2/template/common/header.twig')));
   assert.doesNotMatch(mysqlLog(w), /uni_setting`|DROP|modification` SET/);
 
@@ -206,6 +216,7 @@ test('MODE=naketano на боевом состоянии #9: файлы темы
 test('MODE=naketano повторно: файлы актуальны, копий нет; свои значения настроек default не затираются', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  setMod(w, '0');
   assert.equal(run(w, { MODE: 'naketano' }).status, 0);
   // Заказчик поменял в админке число товаров на странице.
   const d = db(w);
@@ -232,7 +243,9 @@ test('MODE=naketano повторно: файлы актуальны, копий 
 test('MODE=unishop2: возврат после naketano — config_theme=unishop2, файлы и настройки default остаются', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  setMod(w, '0');
   assert.equal(run(w, { MODE: 'naketano' }).status, 0);
+  setMod(w, '1');
   const r = run(w, { MODE: 'unishop2' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /готово: тема витрины — unishop2/);
@@ -264,17 +277,51 @@ test('регрессия #9 (ловушка удаления): модуль «Н
   assert.equal(setting(w, 'config_theme'), 'default');
 });
 
-test('витрина без стилей выбранной темы или не 200 — ошибка и команда отката', { skip }, (t) => {
+test('витрина без стилей выбранной темы или не 200 — ошибка, подсказка про «Обновить» и откат', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  setMod(w, '0');
   const r = run(w, { MODE: 'naketano', NP_TEST_HTTP: '500' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /код 500/);
-  assert.match(r.stderr, /откат: MODE=unishop2/);
+  assert.match(r.stderr, /нажмите «Обновить» в «Модификаторах»/);
+  assert.match(r.stderr, /Откат: см\. docs\/stage-2\/shablon-bez-pokupki\.md/);
   // CHECK=0 — витрина сознательно не проверяется.
+  setMod(w, '1');
   const r2 = run(w, { MODE: 'unishop2', CHECK: '0', NP_TEST_HTTP: '500' });
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
   assert.equal(read(join(w.log, 'curl.log')).trim().split('\n').length, 1);
+});
+
+test('регрессия сбоя 02.12.2026: naketano при включённой модификации «Юнишоп2», unishop2 при выключенной — стоп до изменений', { skip }, (t) => {
+  const w = makeWorld();
+  t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  const before = read(w.dbFile);
+  let r = run(w, { MODE: 'naketano' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /модификация «Юнишоп2» включена — с темой default главная отдаёт 500 \(модуль uni_home_banner без шаблона\)/);
+  assert.match(r.stderr, /Модификаторы → «Юнишоп2» → «Отключить», затем «Обновить»/);
+  assert.equal(read(w.dbFile), before);
+  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/naketano')));
+  assert.ok(!existsSync(join(w.log, 'curl.log')));
+  assert.doesNotMatch(mysqlLog(w), /UPDATE|INSERT|DELETE/);
+
+  // После отключения — переход; вернуться на Unishop2, не включив модификацию, нельзя.
+  setMod(w, '0');
+  assert.equal(run(w, { MODE: 'naketano' }).status, 0);
+  r = run(w, { MODE: 'unishop2' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /модификация «Юнишоп2» выключена или удалена — тема Unishop2 без неё не работает/);
+  assert.match(r.stderr, /«Включить», затем «Обновить»/);
+  assert.equal(setting(w, 'config_theme'), 'default');
+  // Модификация удалена совсем — тоже стоп.
+  const d = db(w);
+  d.modification = d.modification.filter((m) => m[0] !== 'UniShop2 template');
+  writeFileSync(w.dbFile, JSON.stringify(d));
+  r = run(w, { MODE: 'unishop2' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /выключена или удалена/);
+  assert.equal(setting(w, 'config_theme'), 'default');
 });
 
 test('нет Unishop2 или он выключен — на unishop2 не переключаемся', { skip }, (t) => {
