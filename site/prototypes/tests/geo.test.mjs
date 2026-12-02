@@ -257,3 +257,15 @@ test('metro.html: все 450 координат data-geo — в Москве и 
   const ps = at('Покровское-Стрешнево')[0];
   for (const p of at('Покровское')) assert.ok(p[0] < 55.65 && G.distanceKm(p, ps) > 10, 'Покровское');
 });
+
+test('appendix/metro-stations.csv: координаты совпадают с metro.html — ошибки справочника исправлены и в приложении ТЗ', () => {
+  const html = readFileSync(fileURLToPath(new URL('../metro.html', import.meta.url)), 'utf8');
+  const proto = [...html.matchAll(/<li data-geo="([^"]*)">([^<]+)<\/li>/g)].map((m) => [m[2], m[1]]);
+  const csv = readFileSync(fileURLToPath(new URL('../../../docs/appendix/metro-stations.csv', import.meta.url)), 'utf8')
+    .trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+  assert.equal(csv.length, proto.length);
+  csv.forEach((f, i) => {
+    assert.equal(f[5], proto[i][0], `строка ${i + 2}: станция`);
+    assert.equal(`${f[6]},${f[7]}`, proto[i][1], `строка ${i + 2}: ${f[5]} (${f[1]})`);
+  });
+});
