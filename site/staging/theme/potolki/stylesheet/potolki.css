@@ -344,7 +344,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-page { padding: 8px 0 64px; }
 .np-page__grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
 .np-page__head { padding: 28px 0 8px; }
-.np-article { padding: 28px 30px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); font-size: 17px; }
+.np-article { padding: 28px 30px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); font-size: 17px; overflow-wrap: break-word; min-width: 0; }
 .np-article h2 { font-size: 26px; margin-top: 28px; }
 .np-article h3 { margin-top: 22px; }
 .np-article h2:first-child, .np-article h3:first-child { margin-top: 0; }
@@ -436,6 +436,10 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-calc__row--2 { grid-template-columns: minmax(0, 1fr); }
   .np-article { padding: 20px 18px; font-size: 16px; }
   .np-table th, .np-table td { padding: 10px 12px; }
+  /* Таблица прайса шире телефона: листается внутри статьи, а не страница целиком. */
+  .np-article .np-table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; font-size: 14px; }
+  .np-article .np-table td:last-child { white-space: normal; }
+  .np-article .np-table th, .np-article .np-table td { padding: 9px 10px; }
   .np-btns .np-btn { flex: 1 1 100%; }
 }
 @media (max-width: 479px) {
