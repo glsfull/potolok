@@ -1,0 +1,131 @@
+# Отчёт: этап 2 «Архитектура и прототипирование»
+
+**Дата:** 01.12.2026.
+
+**Основание:** задача [#9](https://github.com/glsfull/potolok/issues/9). Заказчик сообщил, что заглушка работает и тестовая заявка дошла, и попросил переходить к этапу 2. Метрику, Вебмастер, Яндекс Бизнес и замеры не подключаем: домен тестовый. Wordstat попробовать через API-ключ Yandex Cloud (AI Studio) заказчика.
+
+**Что такое этап 2 в ТЗ** (2.7.1). Нужно:
+
+- выбрать шаблон по критериям 2.2.2 на тестовых стендах;
+- описать схему данных и модулей, API и ЧПУ-маршруты;
+- сделать ч/б прототипы 11 шаблонов сайта и 4 экранов CRM (мобайл и десктоп);
+- сделать раскадровку 3D-сцены и карту форм и событий Метрики;
+- написать архитектурный документ;
+- купить лицензию шаблона;
+- поднять staging на Beget.
+
+Этап закрывается флажком **F2 «Каркас утверждён»** (2.7.3).
+
+## 1. Что сделано
+
+| № | Результат | Где смотреть |
+|---|---|---|
+| 1 | **Staging на Beget:** `https://naketano.ru/staging/`.<br>— ocStore 3.0.3.7, закрыт Basic-auth, `noindex`, админка на случайном пути;<br>— таблицы стенда с префиксом `stg_` в базе старого сайта; таблицы `oc_*` старого сайта не тронуты;<br>— `system/storage` вынесен из веб-корня (ТЗ 2.2.6);<br>— установка и выкладка одной командой: `install.sh`, `deploy.sh`; повторный прогон безопасен. Доступы лежат на сервере в `~/staging-access.txt`, в Git их нет | [`site/staging/README.md`](../../site/staging/README.md) |
+| 2 | **Дочерняя тема `naketano`** поверх `default`: стиль «Свет на графите», шрифт Manrope локально, без запросов к Google Fonts. Lighthouse на телефоне — **94** | [`site/staging/theme/naketano/`](../../site/staging/theme/naketano/) |
+| 3 | **Выбор шаблона по критериям ТЗ 2.2.2.** Сравнены 4 кандидата.<br>— Основной — **Unishop2**: ключ 3 290 ₽ на домен, обновлён 17.11.2026, демо — Lighthouse 81–82.<br>— Резерв — `default` + `naketano`.<br>— Moneymaker 2 и Revolution сняты с продажи.<br>— ocStore 3.0.3.7 проверен на PHP 7.4 и 8.0–8.3. Фатальных ошибок нет, на 8.2–8.3 около 100 предупреждений на страницу.<br>— Предложение: перейти на ocStore 3.0.4.1 + PHP 8.2 | [`vybor-shablona.md`](vybor-shablona.md) |
+| 4 | **Прототипы 11 шаблонов сайта**, ч/б HTML, мобайл (360 px) и десктоп (1440 px): главная, вид потолка, помещение, услуга, калькулятор, портфолио, проект, статья, контакты, для бизнеса, метро. Формы и цели Метрики размечены, автотест сверяет их с картой форм. Открываются на staging: `/staging/prototip/` | [`site/prototypes/`](../../site/prototypes/), тест [`prototypes.test.mjs`](../../site/prototypes/tests/prototypes.test.mjs) |
+| 5 | **Прототипы 4 экранов CRM v1:**<br>— канбан сделок;<br>— карточка сделки;<br>— календарь бригады;<br>— мобильный экран замерщика (от 360 px) | [`site/prototypes/crm/`](../../site/prototypes/crm/), тест [`crm.test.mjs`](../../site/prototypes/tests/crm.test.mjs) |
+| 6 | **Модель данных модулей `np_*`:** 34 таблицы, 42 внешних ключа, ER-диаграмма. DDL и сид для MySQL 5.7 и 8.0. На staging применены дважды подряд, справочники не задвоились | [`model-dannyh.md`](model-dannyh.md), [`np-schema.sql`](../../site/staging/sql/np-schema.sql), [`np-seed.sql`](../../site/staging/sql/np-seed.sql), тест [`schema.test.mjs`](../../site/staging/tests/schema.test.mjs) |
+| 7 | **Спецификация API** (OpenAPI 3.0.3): 28 операций — заявки, калькулятор, 3D-сцена, автоблог, CRM. 13 операций CRM v1 помечены `x-scope: crm-v1` | [`api.openapi.json`](api.openapi.json) |
+| 8 | **ЧПУ-маршруты:** 41 маршрут, порядок разрешения запроса, редиректы, фильтры и canonical, 404 и 410. Таблица машиночитаемая, тест сверяет её с картой страниц, прототипами и API | [`marshruty.md`](marshruty.md), [`marshruty.json`](marshruty.json), тест [`routes.test.mjs`](../../site/staging/tests/routes.test.mjs) |
+| 9 | **Карта форм и событий Метрики:** формы, скрытые поля, цели, привязка к шаблонам. Документ собирается из JSON, `check:docs` проверяет совпадение | [`karta-form-i-celey.md`](karta-form-i-celey.md), [`formy-i-celi.json`](formy-i-celi.json) |
+| 10 | **Раскадровка 3D-сцены** «Потолок в разрезе»: 5 шагов, 11 точек, тексты, 2D-вариант для слабых устройств, страницы и стартовые шаги | [`raskadrovka-3d.md`](raskadrovka-3d.md) |
+| 11 | **Архитектурный документ** (уточнение ТЗ 2.2):<br>— окружение: ТЗ и факт;<br>— слои и модули;<br>— объём CRM v1 (риск 4);<br>— отступления от ТЗ;<br>— неясности ТЗ с предложениями | [`arhitektura.md`](arhitektura.md) |
+| 12 | **CI:** `npm test` на Node 20 и PHP 7.4 на каждый push и PR. Деплой staging из GitHub Actions после слияния в `main` | [`ci.yml`](../../.github/workflows/ci.yml), [`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml) |
+| 13 | **Wordstat по API Yandex Cloud** (ключ заказчика). Точная частотность `"!фраза"` по региону 1 и фразы «Что искали со словом». Снимки замеров лежат в репозитории, ядро пересобирается по замеру, а не по оценке. Снято 9 004 фразы (около 184 ₽). Итог: ядро 1 756 фраз в 57 кластерах, у каждой фразы замер — критерий 2 флажка F1 выполнен ([отчёт по ядру](../stage-1/semanticheskoe-yadro.md), [протокол F1](../stage-1/protokol-F1.md)) | [`experiments/wordstat_api.py`](../../experiments/wordstat_api.py), [`semantic-core-full.csv`](../appendix/semantic-core-full.csv) |
+| 14 | **Протокол флажка F2:** пять критериев, доказательства, чего не хватает, место для подписей | [`protokol-F2.md`](protokol-F2.md) |
+
+## 2. Скриншоты
+
+Все прототипы — ч/б, без дизайна: они фиксируют состав блоков, порядок, формы и цели. Дизайн «вау» делается на этапе 3. Слева — десктоп 1440 px, справа — телефон 360 px.
+
+**Главная**
+
+| Десктоп | Телефон |
+|---|---|
+| ![Главная, десктоп](../screenshots/stage-2-proto-glavnaya-desktop.png) | ![Главная, телефон](../screenshots/stage-2-proto-glavnaya-mobile.png) |
+
+**Вид потолка, помещение, услуга**
+
+| Вид потолка | Помещение | Услуга |
+|---|---|---|
+| ![Вид потолка, десктоп](../screenshots/stage-2-proto-vid-potolka-desktop.png) | ![Помещение, десктоп](../screenshots/stage-2-proto-pomeshchenie-desktop.png) | ![Услуга, десктоп](../screenshots/stage-2-proto-usluga-desktop.png) |
+| ![Вид потолка, телефон](../screenshots/stage-2-proto-vid-potolka-mobile.png) | ![Помещение, телефон](../screenshots/stage-2-proto-pomeshchenie-mobile.png) | ![Услуга, телефон](../screenshots/stage-2-proto-usluga-mobile.png) |
+
+**Калькулятор, портфолио, проект**
+
+| Калькулятор | Портфолио | Проект |
+|---|---|---|
+| ![Калькулятор, десктоп](../screenshots/stage-2-proto-kalkulyator-desktop.png) | ![Портфолио, десктоп](../screenshots/stage-2-proto-portfolio-desktop.png) | ![Проект, десктоп](../screenshots/stage-2-proto-proekt-desktop.png) |
+| ![Калькулятор, телефон](../screenshots/stage-2-proto-kalkulyator-mobile.png) | ![Портфолио, телефон](../screenshots/stage-2-proto-portfolio-mobile.png) | ![Проект, телефон](../screenshots/stage-2-proto-proekt-mobile.png) |
+
+**Статья, контакты, для бизнеса, метро**
+
+| Статья | Контакты | Для бизнеса | Метро |
+|---|---|---|---|
+| ![Статья, десктоп](../screenshots/stage-2-proto-statya-desktop.png) | ![Контакты, десктоп](../screenshots/stage-2-proto-kontakty-desktop.png) | ![Для бизнеса, десктоп](../screenshots/stage-2-proto-dlya-biznesa-desktop.png) | ![Метро, десктоп](../screenshots/stage-2-proto-metro-desktop.png) |
+| ![Статья, телефон](../screenshots/stage-2-proto-statya-mobile.png) | ![Контакты, телефон](../screenshots/stage-2-proto-kontakty-mobile.png) | ![Для бизнеса, телефон](../screenshots/stage-2-proto-dlya-biznesa-mobile.png) | ![Метро, телефон](../screenshots/stage-2-proto-metro-mobile.png) |
+
+**CRM v1: канбан, сделка, календарь, замерщик**
+
+| Канбан | Карточка сделки | Календарь бригады | Замерщик |
+|---|---|---|---|
+| ![Канбан, десктоп](../screenshots/stage-2-crm-kanban-desktop.png) | ![Сделка, десктоп](../screenshots/stage-2-crm-sdelka-desktop.png) | ![Календарь, десктоп](../screenshots/stage-2-crm-kalendar-desktop.png) | ![Замерщик, десктоп](../screenshots/stage-2-crm-zamershchik-desktop.png) |
+| ![Канбан, телефон](../screenshots/stage-2-crm-kanban-mobile.png) | ![Сделка, телефон](../screenshots/stage-2-crm-sdelka-mobile.png) | ![Календарь, телефон](../screenshots/stage-2-crm-kalendar-mobile.png) | ![Замерщик, телефон](../screenshots/stage-2-crm-zamershchik-mobile.png) |
+
+**3D-сцена:** все кадры раскадровки, десктоп и телефон — в [`raskadrovka-3d.md`](raskadrovka-3d.md#кадры). Первый кадр:
+
+| Десктоп | Телефон |
+|---|---|
+| ![3D, кадр 1, десктоп](../screenshots/stage-2-3d-1-room-desktop.png) | ![3D, кадр 1, телефон](../screenshots/stage-2-3d-1-room-mobile.png) |
+
+## 3. Флажок F2: статус критериев на 01.12.2026
+
+Подробно, с доказательствами и местом для подписей, — [`protokol-F2.md`](protokol-F2.md).
+
+| № | Критерий F2 (ТЗ 2.7.3) | Статус | Что мешает или что дальше |
+|---|---|---|---|
+| 1 | Выбран и куплен шаблон, Lighthouse ≥ 70 на staging | 🟡 Выбран Unishop2; ✅ Lighthouse на staging — 94; ⛔ шаблон не куплен | Купить ключ Unishop2 на домен, разрешить триал или выбрать резерв `default` + `naketano` |
+| 2 | Прототипы 11 шаблонов сайта и 4 экранов CRM утверждены | 🟡 Готовы, на staging и на скриншотах | Утверждение заказчиком; согласие на HTML вместо Figma |
+| 3 | Раскадровка 3D-сцены утверждена | 🟡 [Готова](raskadrovka-3d.md) | Ответ по 4 пунктам [«Что согласовать»](raskadrovka-3d.md#что-согласовать) |
+| 4 | Спецификация модулей и API согласована, объём CRM v1 зафиксирован | 🟡 [Архитектура](arhitektura.md), [модель данных](model-dannyh.md), [API](api.openapi.json), [маршруты](marshruty.md) готовы | Согласование и ответы на неясности ТЗ ([раздел 6](arhitektura.md#6-неясности-тз-найденные-на-этапе-2)) |
+| 5 | Staging закрыт Basic-auth, Git и деплой работают | ✅ Стенд закрыт, деплой `deploy.sh` работает, CI запускает тесты; 🟡 деплой из GitHub Actions ждёт секретов | Владелец репозитория добавляет 3 секрета Beget ([как](../../site/staging/README.md#деплой-из-github-actions)) |
+
+Флажок F2 **не закрыт**. Всё, что можно сделать без решений заказчика, сделано. Этап 3 «Дизайн и бренд» по ТЗ 2.7.1 начинается после приёмки F2.
+
+Флажок F1 этапа 1 тоже ещё не подписан ([протокол F1](../stage-1/protokol-F1.md)). Этап 2 начат по прямому указанию заказчика в задаче #9. Хвосты F1 (карта страниц, интервью CRM, топ-10) закрываются параллельно.
+
+## 4. Что нужно от заказчика
+
+1. **Удалить ключ API Yandex Cloud**, опубликованный в задаче #9, и при необходимости выпустить новый. Пока ключ в открытом доступе, им может пользоваться кто угодно за счёт заказчика. Новый ключ передавать не в задаче.
+2. **Сменить пароль Beget**: он тоже опубликован в открытой задаче.
+3. **Шаблон:** купить ключ Unishop2 на natyazhnyye-potolki.ru (3 290 ₽), разрешить 3-дневный триал или выбрать резерв `default` + `naketano` ([выбор шаблона, раздел 5](vybor-shablona.md#5-лицензия)).
+4. **Утвердить прототипы** 11 шаблонов и 4 экранов CRM. Они на staging (`/staging/prototip/`, пароль — у исполнителя) и на скриншотах выше. Согласиться на HTML вместо Figma.
+5. **Ответить по раскадровке 3D** — 4 пункта [«Что согласовать»](raskadrovka-3d.md#что-согласовать).
+6. **Согласовать архитектуру, API и объём CRM v1** и ответить на неясности ТЗ ([архитектура, раздел 6](arhitektura.md#6-неясности-тз-найденные-на-этапе-2)).
+7. **Решить по PHP 8:** перейти на ocStore 3.0.4.1 + PHP 8.2 до этапа 4 ([выбор шаблона, раздел 4](vybor-shablona.md#4-проверка-ocstore-3037-на-php-8x-q1)). И нужно ли просить у Beget MySQL 8.
+8. **Деплой из GitHub Actions:** добавить 3 секрета Beget в настройках репозитория ([как](../../site/staging/README.md#деплой-из-github-actions)).
+
+## 5. Следующий шаг
+
+1. **После решения по шаблону:** Unishop2 на отдельном стенде (`stand-unishop2`, префикс `su2_`), Lighthouse, проверка конструктора главной и PHP 8. Если выбран резерв, критерий 1 закрыт сразу.
+2. **После замечаний к прототипам, 3D и спецификации:** правки в источниках правды (HTML, JSON, SQL), прогон тестов, протокол F2 на подпись.
+3. **После приёмки F2 — этап 3 «Дизайн и бренд»** (ТЗ 2.7.1):
+   - мини-брендбук;
+   - мудборд и 3 направления стиля;
+   - UI-кит;
+   - макеты всех шаблонов в Figma;
+   - спецификация движения;
+   - стиль 3D-сцены.
+
+   Этап закрывается флажком F3.
+
+## 6. Как проверить
+
+```bash
+npm test                                         # всё, включая прототипы, схему БД и маршруты (Node 18+, PHP 7.4+)
+node --test site/prototypes/tests/*.test.mjs     # только прототипы сайта и CRM
+node --test site/staging/tests/*.test.mjs        # схема БД и маршруты
+python3 -m http.server 8092 -d site/prototypes   # прототипы: http://127.0.0.1:8092/
+# на сервере, из каталога стенда: php8.2 ~/php8_smoke.php 'route=common/home' — проверка ocStore на PHP 8 (vybor-shablona.md, раздел 4)
+```

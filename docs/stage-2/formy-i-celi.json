@@ -1,0 +1,551 @@
+{
+ "$comment": "Карта форм и целей Яндекс Метрики (этап 2, ТЗ 2.6.2, 2.3.6, 2.6.11). Источник правды для прототипов site/prototypes: у каждого прототипа набор <form data-form> совпадает с pages[].forms, все data-goal есть в goals. Проверка: node --test site/prototypes/tests/prototypes.test.mjs",
+ "version": "2026-12-01",
+ "hidden_fields": [
+  "page_url",
+  "referrer",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+  "yclid",
+  "ym_client_id",
+  "form_id",
+  "csrf_token",
+  "ts_start",
+  "website"
+ ],
+ "forms": [
+  {
+   "id": "callback",
+   "title": "Обратный звонок",
+   "lead_type": "callback",
+   "goals": [
+    "lead_callback"
+   ],
+   "fields": [
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "name",
+     "required": false
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "placements": "Шапка (модальное окно), плавающая кнопка, первый экран",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "zamer",
+   "title": "Вызов замерщика",
+   "lead_type": "zamer",
+   "goals": [
+    "lead_zamer"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "required": true
+    },
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "address",
+     "required": false
+    },
+    {
+     "name": "time",
+     "required": false
+    },
+    {
+     "name": "comment",
+     "required": false
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "placements": "Посадочные страницы, «Замер», подвал",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "calc",
+   "title": "Заявка с калькулятора",
+   "lead_type": "calc",
+   "goals": [
+    "lead_calc"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "required": true
+    },
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "contact_method",
+     "required": false
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "hidden": [
+    "calc_payload"
+   ],
+   "placements": "Калькулятор (страница и блок на посадочных)",
+   "source": "ТЗ 2.6.2, 2.6.3"
+  },
+  {
+   "id": "question",
+   "title": "Вопрос",
+   "lead_type": "question",
+   "goals": [
+    "lead_question"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "required": true
+    },
+    {
+     "name": "contact",
+     "required": true
+    },
+    {
+     "name": "question",
+     "required": true
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "placements": "FAQ, статьи",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "b2b",
+   "title": "Заявка от юрлица",
+   "lead_type": "b2b",
+   "goals": [
+    "lead_b2b"
+   ],
+   "fields": [
+    {
+     "name": "company",
+     "required": true
+    },
+    {
+     "name": "inn",
+     "required": false
+    },
+    {
+     "name": "contact_person",
+     "required": true
+    },
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "email",
+     "required": true
+    },
+    {
+     "name": "area",
+     "required": false
+    },
+    {
+     "name": "deadline",
+     "required": false
+    },
+    {
+     "name": "file",
+     "required": false
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "placements": "/dlya-biznesa/ и сегменты",
+   "source": "ТЗ 2.6.2, 2.3.5"
+  },
+  {
+   "id": "promo",
+   "title": "Акция",
+   "lead_type": "promo",
+   "goals": [
+    "lead_promo"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "required": true
+    },
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "hidden": [
+    "promo_id"
+   ],
+   "placements": "Карточка акции /akcii/{акция}/ (в 11 прототипов не входит)",
+   "source": "ТЗ 2.6.2; цель lead_promo — уточнение этапа 2"
+  },
+  {
+   "id": "metro_zamer",
+   "title": "Замер у станции метро",
+   "lead_type": "zamer",
+   "goals": [
+    "lead_zamer",
+    "metro_zamer"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "required": true
+    },
+    {
+     "name": "phone",
+     "required": true
+    },
+    {
+     "name": "metro_station_id",
+     "required": true
+    },
+    {
+     "name": "time",
+     "required": false
+    },
+    {
+     "name": "consent",
+     "required": true
+    }
+   ],
+   "placements": "/metro/ — после выбора станции",
+   "source": "ТЗ 2.3.6"
+  }
+ ],
+ "goals": [
+  {
+   "id": "lead_callback",
+   "trigger": "Успешная отправка формы «Обратный звонок» (ответ сервера 200)",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "lead_zamer",
+   "trigger": "Успешная отправка формы «Вызов замерщика» (в том числе с /metro/)",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "lead_calc",
+   "trigger": "Успешная отправка заявки с калькулятора",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "lead_question",
+   "trigger": "Успешная отправка формы «Вопрос»",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "lead_b2b",
+   "trigger": "Успешная отправка заявки от юрлица",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "lead_promo",
+   "trigger": "Успешная отправка формы акции (параметр promo_id)",
+   "source": "Уточнение этапа 2: в ТЗ 2.6.2 форма есть, цели не было"
+  },
+  {
+   "id": "calc_start",
+   "trigger": "Первое изменение в калькуляторе",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "calc_result",
+   "trigger": "Показ итога калькулятора",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "click_phone",
+   "trigger": "Клик по номеру телефона (tel:)",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "click_tg",
+   "trigger": "Клик по кнопке Telegram",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "click_wa",
+   "trigger": "Клик по кнопке WhatsApp",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "click_max",
+   "trigger": "Клик по кнопке MAX",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "chat_open",
+   "trigger": "Открытие онлайн-чата",
+   "source": "ТЗ 2.6.2"
+  },
+  {
+   "id": "ceiling3d_engaged",
+   "trigger": "Дошёл до шага 5 3D-сцены или кликнул точку",
+   "source": "ТЗ 2.6.11"
+  },
+  {
+   "id": "ceiling3d_hotspot",
+   "trigger": "Клик по точке 3D-сцены, параметр — код точки",
+   "source": "ТЗ 2.6.11"
+  },
+  {
+   "id": "ceiling3d_fallback",
+   "trigger": "Показан 2D-вариант сцены, параметр — причина",
+   "source": "ТЗ 2.6.11"
+  },
+  {
+   "id": "metro_search",
+   "trigger": "Выбрана станция в поиске на /metro/",
+   "source": "ТЗ 2.3.6"
+  },
+  {
+   "id": "metro_zamer",
+   "trigger": "Заявка на замер с выбранной станцией",
+   "source": "ТЗ 2.3.6"
+  }
+ ],
+ "pages": [
+  {
+   "id": "home",
+   "file": "glavnaya.html",
+   "title": "Главная",
+   "url": "/",
+   "forms": [
+    "callback",
+    "calc",
+    "zamer",
+    "question"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open",
+    "calc_start",
+    "calc_result",
+    "ceiling3d_engaged",
+    "ceiling3d_hotspot",
+    "ceiling3d_fallback"
+   ]
+  },
+  {
+   "id": "ceiling_type",
+   "file": "vid-potolka.html",
+   "title": "Тип потолка",
+   "url": "/vidy/matovye/",
+   "forms": [
+    "callback",
+    "calc",
+    "zamer",
+    "question"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open",
+    "calc_start",
+    "calc_result",
+    "ceiling3d_engaged",
+    "ceiling3d_hotspot",
+    "ceiling3d_fallback"
+   ]
+  },
+  {
+   "id": "room",
+   "file": "pomeshchenie.html",
+   "title": "Помещение",
+   "url": "/pomeshcheniya/na-kuhnyu/",
+   "forms": [
+    "callback",
+    "calc",
+    "zamer",
+    "question"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open",
+    "calc_start",
+    "calc_result"
+   ]
+  },
+  {
+   "id": "service",
+   "file": "usluga.html",
+   "title": "Услуга",
+   "url": "/uslugi/sliv-vody/",
+   "forms": [
+    "callback",
+    "zamer",
+    "question"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "calculator",
+   "file": "kalkulyator.html",
+   "title": "Калькулятор",
+   "url": "/kalkulyator/",
+   "forms": [
+    "callback",
+    "calc"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open",
+    "calc_start",
+    "calc_result"
+   ]
+  },
+  {
+   "id": "portfolio",
+   "file": "portfolio.html",
+   "title": "Портфолио",
+   "url": "/portfolio/",
+   "forms": [
+    "callback",
+    "zamer"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "project",
+   "file": "proekt.html",
+   "title": "Карточка проекта",
+   "url": "/portfolio/paryashchiy-potolok-zhk-lyublinskiy-park/",
+   "forms": [
+    "callback",
+    "zamer"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "article",
+   "file": "statya.html",
+   "title": "Статья",
+   "url": "/blog/kakoy-natyazhnoy-potolok-luchshe-matovyy-ili-glyancevyy/",
+   "forms": [
+    "callback",
+    "question"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "contacts",
+   "file": "kontakty.html",
+   "title": "Контакты",
+   "url": "/kontakty/",
+   "forms": [
+    "callback",
+    "zamer"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "b2b",
+   "file": "dlya-biznesa.html",
+   "title": "Для бизнеса (B2B)",
+   "url": "/dlya-biznesa/",
+   "forms": [
+    "callback",
+    "b2b"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open"
+   ]
+  },
+  {
+   "id": "metro",
+   "file": "metro.html",
+   "title": "Метро",
+   "url": "/metro/",
+   "forms": [
+    "callback",
+    "metro_zamer"
+   ],
+   "goals": [
+    "click_phone",
+    "click_tg",
+    "click_wa",
+    "click_max",
+    "chat_open",
+    "metro_search"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /spasibo/
+Disallow: /lead.php
+Allow: /
+
+# Яндекс: не создавать дубли из-за меток (как в 2.4.3 ТЗ)
+Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&openstat&from&etext /
+
+Sitemap: https://natyazhnyye-potolki.ru/sitemap.xml

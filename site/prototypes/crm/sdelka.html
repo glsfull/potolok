@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Карточка сделки #1048 — прототип CRM np_crm</title>
+<link rel="stylesheet" href="assets/crm.css">
+</head>
+<body>
+<div class="proto-banner">Прототип CRM · экран 2 из 4 · ТЗ 2.6.10 · <a href="index.html">все экраны</a></div>
+<div class="app">
+  <aside class="sidebar" aria-label="Меню CRM">
+    <div class="sidebar-head">
+      <a class="brand" href="index.html">НАКЕТАНО<small>CRM · модуль np_crm</small></a>
+      <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="crm-nav">Меню</button>
+    </div>
+    <nav class="sidebar-nav" id="crm-nav">
+      <ul>
+        <li><a class="nav-item" href="kanban.html" aria-current="location">Сделки <span class="count" title="открытых сделок">1000</span></a></li>
+        <li><a class="nav-item" href="kalendar.html">Календарь</a></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Контакты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Компании</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Задачи <span class="count">7</span></span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Бригады</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Отчёты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Настройки</span></li>
+      </ul>
+      <div class="nav-sep"></div>
+      <ul>
+        <li><a class="nav-item" href="zamershchik.html">Мобильный: замерщик</a></li>
+        <li><a class="nav-item" href="index.html">Все экраны прототипа</a></li>
+      </ul>
+      <p class="nav-note">Серые пункты — разделы CRM v1 вне прототипа (ТЗ 2.6.8, п. 2а).</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <!-- ===== Шапка сделки ===== -->
+    <header class="panel" aria-labelledby="deal-title">
+      <p class="crumbs"><a href="kanban.html">Сделки</a> / Воронка B2C / #1048</p>
+      <div class="panel-head">
+        <h1 id="deal-title">Сделка #1048 · Кухня 20 м², глянцевое ПВХ</h1>
+        <span class="tz">oc_np_crm_deal: id, pipeline_id, stage_id, title, amount, responsible_id</span>
+      </div>
+      <div class="page-head">
+        <div class="dropdown" data-dropdown>
+          <button class="btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="stage-menu">Этап: <span data-stage-label>Замер назначен</span> ▾</button>
+          <ul class="dropdown-menu" id="stage-menu" role="menu" hidden>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Новая" data-index="0">Новая</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Связались" data-index="1">Связались</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="true" data-stage="Замер назначен" data-index="2">Замер назначен</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Замер выполнен" data-index="3">Замер выполнен</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Смета отправлена" data-index="4">Смета отправлена</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Договор" data-index="5">Договор</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Монтаж назначен" data-index="6">Монтаж назначен</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Монтаж выполнен" data-index="7">Монтаж выполнен</button></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Оплачено" data-index="8">Оплачено</button></li>
+            <li class="sep" role="separator"></li>
+            <li><button type="button" role="menuitemradio" aria-checked="false" data-stage="Провал (нужна причина)" data-index="99">Провал — указать причину…</button></li>
+          </ul>
+        </div>
+        <span class="badge">Воронка B2C</span>
+        <span class="small muted">Ответственный: <b>Ольга К.</b> (менеджер)</span>
+        <span class="kcard-sum" style="font-size:18px">23 510 ₽</span>
+      </div>
+      <ol class="stagebar" aria-label="Этапы воронки B2C">
+        <li class="is-done">Новая</li>
+        <li class="is-done">Связались</li>
+        <li class="is-current" aria-current="step">Замер назначен</li>
+        <li>Замер выполнен</li>
+        <li>Смета отправлена</li>
+        <li>Договор</li>
+        <li>Монтаж назначен</li>
+        <li>Монтаж выполнен</li>
+        <li>Оплачено</li>
+      </ol>
+      <div class="action-bar">
+        <a class="btn btn-primary" href="tel:+79000000001">Позвонить</a>
+        <a class="btn" href="kalendar.html">Назначить замер</a>
+        <button class="btn" type="button">Создать смету</button>
+        <button class="btn btn-ghost" type="button">Ещё ▾</button>
+      </div>
+      <p class="small muted">«Позвонить» — click-to-call через облачную АТС (опция), запись разговора придёт вебхуком <code>api/np/crm/call</code> в ленту. На мобильном — обычная ссылка <code>tel:</code>. Обязательные поля этапа «Замер назначен»: дата замера и замерщик — заполнены. <span class="tz">oc_np_crm_stage.sla_hours · обязательные поля этапа</span></p>
+    </header>
+
+    <div class="deal-grid">
+      <!-- ===== Левая колонка: клиент, адрес, источник ===== -->
+      <div>
+        <section class="panel" aria-labelledby="h-contact">
+          <div class="panel-head"><h2 id="h-contact">Контакт</h2><span class="tz">oc_np_crm_contact</span></div>
+          <dl class="props">
+            <dt>Имя</dt><dd>Ирина Т. <span class="muted small">(фиктивный клиент)</span></dd>
+            <dt>Телефон</dt><dd><a href="tel:+79000000001">+7 900 000-00-01</a> <span class="muted small">E.164</span></dd>
+            <dt>E-mail</dt><dd>client-1048@example.com</dd>
+            <dt>Мессенджер</dt><dd>Telegram (предпочитает)</dd>
+            <dt>Согласие ПДн</dt><dd>да · версия текста v1.2 · 01.12.2026 09:12</dd>
+            <dt>Все сделки</dt><dd>1 (эта) · повторных обращений за 30 дней нет</dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-company">
+          <div class="panel-head"><h2 id="h-company">Компания</h2><span class="tz">oc_np_crm_company</span></div>
+          <p class="small muted">Частный клиент (B2C) — компания не привязана. Для B2B здесь: название, ИНН, КПП, ОГРН, адрес, сегмент (офис / ритейл / HoReCa / медицина / застройщик), проверка по ИНН через DaData (опция).</p>
+          <button class="btn btn-sm" type="button">+ Привязать компанию</button>
+        </section>
+
+        <section class="panel" aria-labelledby="h-address">
+          <div class="panel-head"><h2 id="h-address">Адрес объекта</h2><span class="tz">deal.address · metro_station_id</span></div>
+          <dl class="props">
+            <dt>Адрес</dt><dd>г. Москва, ул. Примерная, д. 0, кв. 0 <span class="muted small">(фиктивный)</span></dd>
+            <dt>Метро</dt><dd>Люблино · 10 мин пешком</dd>
+            <dt>Дни выезда</dt><dd>вт, чт, сб <span class="tz">oc_np_metro_station.visit_days</span></dd>
+            <dt>Подъезд / этаж</dt><dd>2 / 7, домофон 0К</dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-source">
+          <div class="panel-head"><h2 id="h-source">Источник и метки</h2><span class="tz">oc_np_lead: type, form_id, utm_*, yclid, ym_client_id · deal.source, deal.utm</span></div>
+          <p><span class="badge badge-src" data-form-id="calc">Заявка с калькулятора</span> <code>form_id=calc</code> · заявка <a href="#ev-lead">№1024</a></p>
+          <dl class="props utm">
+            <dt>utm_source</dt><dd>yandex</dd>
+            <dt>utm_medium</dt><dd>cpc</dd>
+            <dt>utm_campaign</dt><dd>kuhnya_msk_search</dd>
+            <dt>utm_content</dt><dd>gloss_v2</dd>
+            <dt>utm_term</dt><dd>натяжной потолок на кухню</dd>
+            <dt>yclid</dt><dd>0000000000000000001</dd>
+            <dt>ym_client_id</dt><dd>0000000000.0000000001</dd>
+            <dt>page_url</dt><dd>/pomeshcheniya/na-kuhnyu/</dd>
+            <dt>referrer</dt><dd>yandex.ru (поиск)</dd>
+          </dl>
+          <p class="small muted">При переходе в «Договор» и «Оплачено» сделка попадёт в выгрузку офлайн-конверсий Метрики по <code>yclid</code> / ClientID (ТЗ 2.6.10, «Отчёты»).</p>
+        </section>
+      </div>
+
+      <!-- ===== Средняя колонка: лента ===== -->
+      <div>
+        <section class="panel" aria-labelledby="h-feed">
+          <div class="panel-head"><h2 id="h-feed">Лента сделки</h2><span class="tz">oc_np_crm_activity: type, payload, user_id, created_at</span></div>
+          <form class="comment-box" onsubmit="return false" aria-label="Новый комментарий">
+            <label class="field">Комментарий
+              <textarea name="comment" placeholder="Комментарий, @упоминание коллеги"></textarea>
+            </label>
+            <div class="action-bar" style="margin:0">
+              <button class="btn btn-sm btn-primary" type="submit">Добавить</button>
+              <button class="btn btn-sm" type="button">+ Задача</button>
+              <button class="btn btn-sm" type="button">+ Файл</button>
+            </div>
+          </form>
+          <div class="seg" role="group" aria-label="Фильтр ленты" style="margin-bottom:10px">
+            <button type="button" aria-pressed="true">Все</button>
+            <button type="button" aria-pressed="false">Звонки</button>
+            <button type="button" aria-pressed="false">Комментарии</button>
+            <button type="button" aria-pressed="false">Этапы</button>
+          </div>
+          <ol class="timeline">
+            <li>
+              <span class="tl-icon dark" aria-hidden="true">→</span>
+              <div class="tl-head"><strong>Смена этапа</strong><span>01.12.2026 09:41 · Ольга К.</span></div>
+              <div class="tl-body">Связались → <b>Замер назначен</b> · замер 02.12, 10:00, замерщик Петров А.</div>
+            </li>
+            <li>
+              <span class="tl-icon" aria-hidden="true">✓</span>
+              <div class="tl-head"><strong>Задача создана</strong><span>01.12.2026 09:40 · Ольга К.</span></div>
+              <div class="tl-body">Замер · 02.12.2026 10:00–11:00 · исполнитель Петров А. · занятость проверена</div>
+            </li>
+            <li>
+              <span class="tl-icon dark" aria-hidden="true">☎</span>
+              <div class="tl-head"><strong>Исходящий звонок</strong><span>01.12.2026 09:35 · Ольга К. · 3 мин 12 с</span></div>
+              <div class="tl-body">Клиентка подтвердила расчёт, просит замер завтра утром.
+                <div class="audio-ph" role="group" aria-label="Запись звонка (заглушка)">
+                  <button class="btn btn-sm" type="button" aria-label="Прослушать запись">▶</button>
+                  <span class="bar" aria-hidden="true"></span>
+                  <span>Запись: ссылка из АТС (заглушка) · <code>api/np/crm/call</code></span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <span class="tl-icon" aria-hidden="true">→</span>
+              <div class="tl-head"><strong>Смена этапа</strong><span>01.12.2026 09:35 · автоматически</span></div>
+              <div class="tl-body">Новая → Связались (по факту звонка) · первый звонок через 23 мин — <span class="badge badge-overdue">SLA 15 мин нарушен</span></div>
+            </li>
+            <li>
+              <span class="tl-icon" aria-hidden="true">✎</span>
+              <div class="tl-head"><strong>Комментарий</strong><span>01.12.2026 09:20 · Денис В. (РОП)</span></div>
+              <div class="tl-body">@Ольга К. возьми, клиент с Директа, на кухне вытяжка — уточни обвод.</div>
+            </li>
+            <li id="ev-lead">
+              <span class="tl-icon dark" aria-hidden="true">✉</span>
+              <div class="tl-head"><strong>Заявка с сайта №1024</strong><span>01.12.2026 09:12 · форма <code>calc</code></span></div>
+              <div class="tl-body">«Заявка с калькулятора»: Ирина Т., +7 900 000-00-01, способ связи — Telegram. Страница <code>/pomeshcheniya/na-kuhnyu/</code>. Доставка: сохранена → сделка создана → Telegram ✓ → e-mail ✓. <span class="tz">oc_np_lead · oc_np_lead_event</span></div>
+            </li>
+            <li>
+              <span class="tl-icon" aria-hidden="true">+</span>
+              <div class="tl-head"><strong>Сделка создана</strong><span>01.12.2026 09:12 · автоматически</span></div>
+              <div class="tl-body">Воронка B2C, этап «Новая» (тип заявки <code>calc</code> → B2C). Сумма из <code>calc_payload</code>.</div>
+            </li>
+          </ol>
+          <p class="small"><a href="#h-feed">Журнал изменений сделки (кто, что, когда)</a> <span class="tz">журнал 2.2.6</span></p>
+        </section>
+      </div>
+
+      <!-- ===== Правая колонка: расчёт, задачи, замер, документы, оплаты ===== -->
+      <div>
+        <section class="panel" aria-labelledby="h-calc">
+          <div class="panel-head"><h2 id="h-calc">Расчёт калькулятора</h2><span class="tz">deal.calc_payload (JSON) · ТЗ 2.6.3</span></div>
+          <dl class="props">
+            <dt>Помещение</dt><dd>Кухня, 20 м², периметр 18 м, 6 углов</dd>
+            <dt>Стены</dt><dd>бетон</dd>
+            <dt>Полотно</dt><dd>Глянцевое ПВХ (MSD), ступень «от 15 м²»</dd>
+            <dt>Профиль</dt><dd>стандартный, белая вставка</dd>
+            <dt>Освещение</dt><dd>6 светильников, 1 потолочная люстра</dd>
+            <dt>Опции</dt><dd>обвод труб — 2</dd>
+          </dl>
+          <div class="table-wrap">
+            <table class="tbl" aria-label="Детализация расчёта">
+              <thead><tr><th>Позиция</th><th class="r">Сумма, ₽</th></tr></thead>
+              <tbody>
+                <tr><td>Полотно 20 × 516</td><td class="r num">10 320</td></tr>
+                <tr><td>Натяжка 20 × 150</td><td class="r num">3 000</td></tr>
+                <tr><td>Профиль 18 × 244</td><td class="r num">4 392</td></tr>
+                <tr><td>Вставка 18 × 60</td><td class="r num">1 080</td></tr>
+                <tr><td>Углы 2 × 150</td><td class="r num">300</td></tr>
+                <tr><td>Свет 6 × 520 + 592</td><td class="r num">3 712</td></tr>
+                <tr><td>Трубы 2 × 353</td><td class="r num">706</td></tr>
+              </tbody>
+              <tfoot><tr><td>Итого</td><td class="r num">23 510</td></tr></tfoot>
+            </table>
+          </div>
+          <p class="small muted">Клиент видел 23 510 ₽ · пересчитано сервером 23 510 ₽ · флага «Цена изменилась» нет. Рассрочка 0% на 8 мес. — 2 939 ₽/мес.</p>
+          <details class="small"><summary>calc_payload (JSON)</summary>
+<pre class="utm" style="white-space:pre-wrap;margin:6px 0 0">{"v":1,"area":20,"perimeter":18,"corners":6,
+ "walls":"concrete","canvas":"canvas.glossy",
+ "profile":"profile.standard","insert":"white",
+ "spotLight":6,"chandelier":1,"pipe":2,
+ "total_client":23510,"total_server":23510}</pre>
+          </details>
+        </section>
+
+        <section class="panel" aria-labelledby="h-tasks">
+          <div class="panel-head"><h2 id="h-tasks">Задачи</h2><span class="tz">oc_np_crm_task: type, due_at, assignee_id, status</span></div>
+          <ul class="task-list">
+            <li class="is-overdue"><input type="checkbox" aria-label="Выполнить: отправить расчёт"><div class="task-main"><strong>Звонок · отправить расчёт в Telegram</strong><br><span class="small">срок 01.12 09:30 · Ольга К.</span> <span class="badge badge-overdue">Просрочено</span></div></li>
+            <li><input type="checkbox" aria-label="Выполнить: напомнить о замере"><div class="task-main"><strong>Звонок · напомнить о замере</strong><br><span class="small muted">02.12 09:00 · Ольга К. · напоминание в Telegram</span></div></li>
+            <li><input type="checkbox" aria-label="Выполнить: замер"><div class="task-main"><strong>Замер</strong><br><span class="small muted">02.12 10:00 · Петров А. (замерщик)</span></div></li>
+            <li><input type="checkbox" checked aria-label="Выполнено: первый звонок"><div class="task-main"><s>Звонок · первый звонок (SLA)</s><br><span class="small muted">выполнено 01.12 09:35</span></div></li>
+          </ul>
+          <button class="btn btn-sm" type="button">+ Задача (звонок / замер / монтаж / оплата)</button>
+        </section>
+
+        <section class="panel" aria-labelledby="h-crew">
+          <div class="panel-head"><h2 id="h-crew">Замер и монтаж</h2><span class="tz">deal.measure_at, install_at, crew_id · oc_np_crm_crew</span></div>
+          <dl class="props">
+            <dt>Замер</dt><dd><b>02.12.2026, 10:00–11:00</b></dd>
+            <dt>Замерщик</dt><dd>Петров А. · <span class="badge">свободен ✓</span></dd>
+            <dt>Монтаж</dt><dd class="muted">не назначен</dd>
+            <dt>Бригада</dt><dd>
+              <label class="visually-hidden" for="crew-select">Бригада</label>
+              <select id="crew-select" class="input">
+                <option>— выбрать после договора —</option>
+                <option>Бригада №1 · 40 м²/день</option>
+                <option>Бригада №2 · 60 м²/день</option>
+                <option>Бригада №3 · 35 м²/день</option>
+              </select></dd>
+          </dl>
+          <p class="small muted">Назначение проверяет занятость по календарю; при пересечении — предупреждение «Конфликт» и ближайшие свободные окна. <a href="kalendar.html">Открыть календарь</a></p>
+        </section>
+
+        <section class="panel" aria-labelledby="h-docs">
+          <div class="panel-head"><h2 id="h-docs">Документы</h2><span class="tz">oc_np_crm_document: type, number, file, total</span></div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead><tr><th>Документ</th><th>Статус</th><th class="r">Сумма</th></tr></thead>
+              <tbody>
+                <tr><td>Смета С-0415 (PDF)</td><td>черновик из калькулятора</td><td class="r num">23 510 ₽</td></tr>
+                <tr><td>Договор</td><td class="muted">после замера</td><td class="r"><button class="btn btn-sm" type="button" disabled>Создать</button></td></tr>
+                <tr><td>Акт</td><td class="muted">после монтажа</td><td class="r"><button class="btn btn-sm" type="button" disabled>Создать</button></td></tr>
+                <tr><td>Счёт</td><td class="muted">по запросу</td><td class="r"><button class="btn btn-sm" type="button">Создать</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">PDF по шаблонам, реквизиты юрлица из настроек, сквозная нумерация.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="h-pay">
+          <div class="panel-head"><h2 id="h-pay">Оплаты</h2><span class="tz">oc_np_crm_payment: kind, amount, method, paid_at</span></div>
+          <div class="paybar" role="img" aria-label="Оплачено 0 из 23 510 рублей"><span style="width:0%"></span></div>
+          <p class="small">Оплачено <b>0 ₽</b> из 23 510 ₽ · к получению <b>23 510 ₽</b></p>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead><tr><th>Платёж</th><th>План</th><th class="r">Сумма</th></tr></thead>
+              <tbody>
+                <tr><td>Аванс (предоплата)</td><td>при договоре</td><td class="r num">10 000 ₽</td></tr>
+                <tr><td>Остаток (доплата)</td><td>после монтажа</td><td class="r num">13 510 ₽</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">Сделка переходит в «Оплачено», когда сумма оплат = сумме договора.</p>
+          <button class="btn btn-sm" type="button">+ Платёж</button>
+        </section>
+      </div>
+    </div>
+
+    <p class="note">Карточка открывается ≤ 1 с (ТЗ 2.6.10): шапка, контакт и расчёт — одним запросом по <code>deal_id</code>; лента подгружается порциями по 30 событий, записи звонков — только ссылкой (файл хранит АТС).</p>
+  </main>
+</div>
+<script src="assets/crm.js"></script>
+</body>
+</html>

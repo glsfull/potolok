@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Мобильный экран замерщика — прототип CRM np_crm</title>
+<link rel="stylesheet" href="assets/crm.css">
+</head>
+<body>
+<div class="proto-banner">Прототип CRM · экран 4 из 4 · ТЗ 2.6.10 · <a href="index.html">все экраны</a></div>
+<div class="app">
+  <aside class="sidebar" aria-label="Меню CRM">
+    <div class="sidebar-head">
+      <a class="brand" href="index.html">НАКЕТАНО<small>CRM · модуль np_crm</small></a>
+      <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="crm-nav">Меню</button>
+    </div>
+    <nav class="sidebar-nav" id="crm-nav">
+      <ul>
+        <li><a class="nav-item" href="kanban.html">Сделки <span class="count" title="открытых сделок">1000</span></a></li>
+        <li><a class="nav-item" href="kalendar.html">Календарь</a></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Контакты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Компании</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Задачи <span class="count">7</span></span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Бригады</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Отчёты</span></li>
+        <li><span class="nav-item is-stub" title="Не входит в прототип этапа 2">Настройки</span></li>
+      </ul>
+      <div class="nav-sep"></div>
+      <ul>
+        <li><a class="nav-item" href="zamershchik.html" aria-current="page">Мобильный: замерщик</a></li>
+        <li><a class="nav-item" href="index.html">Все экраны прототипа</a></li>
+      </ul>
+      <p class="nav-note">Замерщик видит только упрощённый шаблон справа; меню админки показано для навигации по прототипу.</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <p class="crumbs"><a href="index.html">CRM</a> / Мобильный интерфейс</p>
+      <h1>Мобильный экран замерщика</h1>
+    </div>
+
+    <div class="phone-stage">
+      <div class="phone" role="region" aria-label="Экран телефона замерщика, ширина 360 px">
+        <div class="phone-bar"><strong>Мои выезды</strong><span>Петров А. · Вт 01.12</span></div>
+        <div class="phone-body">
+          <div class="offline" role="status"><b>Офлайн-режим</b><span>Нет сети — данные замера и фото сохраняются на телефоне и отправятся автоматически, когда связь появится. Не закрывайте вкладку до синхронизации.</span></div>
+
+          <!-- ===== Список выездов на сегодня ===== -->
+          <section class="phone-section" aria-labelledby="h-today">
+            <h2 id="h-today"><span>Сегодня · 3 выезда</span><span class="tz">oc_np_crm_task type=замер, assignee_id=я</span></h2>
+            <ol class="visit-list">
+              <li><a class="visit is-done" href="#visit"><span class="time">09:00</span><span><span class="addr">Текстильщики, ул. Примерная, 0</span><br><span class="small">#1035 · выполнен ✓</span></span></a></li>
+              <li><a class="visit" href="#visit"><span class="time">12:00</span><span><span class="addr">Волжская, пр-д Тестовый, 0</span><br><span class="small">#1022 · 68 м² · подтверждён</span></span></a></li>
+              <li><a class="visit is-active" href="#visit" aria-current="true"><span class="time">15:00</span><span><span class="addr">Люблино, ул. Примерная, 0, кв. 0</span><br><span class="small">#1041 · спальня · в пути</span></span></a></li>
+            </ol>
+            <p class="small muted">Маршрут дня: 3 точки · 18 км · <a href="#visit">открыть текущий выезд</a></p>
+          </section>
+
+          <!-- ===== Карточка выезда ===== -->
+          <section class="phone-section" id="visit" aria-labelledby="h-visit">
+            <h2 id="h-visit"><span>Выезд 15:00 · сделка #1041</span><span class="badge badge-dark">В пути</span></h2>
+            <span class="tz tz-block">oc_np_crm_deal: address, metro_station_id, measure_at · oc_np_crm_contact.phone</span>
+            <div class="map-ph" role="img" aria-label="Карта: заглушка, точка адреса">Карта (заглушка, без внешних тайлов)<br>ул. Примерная, 0 · м. Люблино</div>
+            <p style="margin-top:8px"><b>г. Москва, ул. Примерная, д. 0, кв. 0</b><br><span class="small">Подъезд 2, этаж 7, домофон 0К · м. Люблино</span></p>
+            <p class="small">Клиент: <b>Анна В.</b> (фиктивный) · +7 900 000-00-02</p>
+            <div class="btn-row">
+              <a class="btn btn-primary btn-lg" href="tel:+79000000002">Позвонить</a>
+              <button class="btn btn-lg" type="button">Маршрут</button>
+            </div>
+            <p class="small muted">«Маршрут» открывает навигатор на телефоне по координатам адреса. Комментарий менеджера: «Нужен замер спальни, хочет парящий профиль».</p>
+            <p class="small">Предварительный расчёт клиента: спальня 14 м², матовое ПВХ — <b>17 300 ₽</b> <span class="tz">calc_payload</span></p>
+          </section>
+
+          <!-- ===== Форма замера ===== -->
+          <section class="phone-section" aria-labelledby="h-measure">
+            <h2 id="h-measure"><span>Замер</span><span class="tz">calc_payload «по замеру» → смета</span></h2>
+            <form onsubmit="return false" aria-labelledby="h-measure">
+              <fieldset class="room" style="margin-inline:0">
+                <legend class="visually-hidden">Помещение 1</legend>
+                <div class="room-head"><b>Помещение 1</b><button class="btn btn-sm btn-ghost" type="button">Удалить</button></div>
+                <label class="field">Название
+                  <select name="room1_name"><option>Спальня</option><option>Кухня</option><option>Гостиная</option><option>Ванная</option><option>Коридор</option><option>Другое</option></select>
+                </label>
+                <div class="grid2" style="margin-top:8px">
+                  <label class="field">Площадь, м²<input type="number" name="room1_area" inputmode="decimal" step="0.1" value="14.6"></label>
+                  <label class="field">Периметр, м<input type="number" name="room1_perimeter" inputmode="decimal" step="0.1" value="15.4"></label>
+                  <label class="field">Углы, шт.<input type="number" name="room1_corners" inputmode="numeric" value="4"></label>
+                  <label class="field">Трубы, шт.<input type="number" name="room1_pipes" inputmode="numeric" value="0"></label>
+                  <label class="field">Светильники, шт.<input type="number" name="room1_spots" inputmode="numeric" value="6"></label>
+                  <label class="field">Люстры, шт.<input type="number" name="room1_chandeliers" inputmode="numeric" value="1"></label>
+                </div>
+                <label class="field" style="margin-top:8px">Полотно
+                  <select name="room1_canvas"><option>Матовое ПВХ (MSD)</option><option>Сатиновое ПВХ</option><option>Глянцевое ПВХ</option><option>Тканевое Descor</option></select>
+                </label>
+                <label class="field" style="margin-top:8px">Профиль
+                  <select name="room1_profile"><option>Парящий</option><option>Стандартный</option><option>Теневой</option><option>Бесщелевой</option></select>
+                </label>
+                <label class="field" style="margin-top:8px">Материал стен
+                  <select name="room1_walls"><option>Бетон / кирпич</option><option>ГКЛ</option><option>Кафель</option><option>Керамогранит</option></select>
+                </label>
+                <p class="small" style="margin:8px 0 0">Фото помещения</p>
+                <div class="photo-ph">
+                  <label for="room1_photos">+ Фото<br>камера</label>
+                  <span>фото 1</span>
+                  <span>фото 2</span>
+                </div>
+                <input class="visually-hidden" type="file" id="room1_photos" name="room1_photos" accept="image/*" capture="environment" multiple>
+              </fieldset>
+              <button class="btn btn-block" type="button">+ Добавить помещение</button>
+              <label class="field" style="margin-top:10px">Комментарий замерщика
+                <textarea name="measure_comment" placeholder="Особенности: вытяжка, ниша под шторы, высота > 3 м…"></textarea>
+              </label>
+              <p class="small" style="margin-top:10px">Итог по замеру: <b>≈ 24 640 ₽</b> <span class="muted">(было 17 300 ₽ по калькулятору)</span></p>
+              <button class="btn btn-primary btn-lg btn-block" type="button">Сформировать смету</button>
+              <p class="small muted" style="margin-top:6px">Смета строится по прайсу <code>oc_np_calc_price</code>, клиенту можно показать PDF на месте.</p>
+            </form>
+          </section>
+
+          <!-- ===== Статус выезда ===== -->
+          <section class="phone-section" aria-labelledby="h-status">
+            <h2 id="h-status"><span>Статус выезда</span><span class="tz">task.status · смена этапа сделки</span></h2>
+            <div class="status-row">
+              <button class="btn btn-lg" type="button">На месте</button>
+              <button class="btn btn-primary btn-lg" type="button">Замер выполнен</button>
+              <button class="btn btn-lg" type="button">Перенос / не открыли</button>
+              <button class="btn btn-lg" type="button">Отказ клиента</button>
+            </div>
+            <p class="small muted" style="margin-top:6px">«Замер выполнен» требует хотя бы 1 фото и размеры; сделка переходит на этап «Замер выполнен», менеджер получает уведомление.</p>
+          </section>
+        </div>
+        <nav class="phone-tabbar" aria-label="Разделы мобильного интерфейса">
+          <span aria-current="page">Сегодня</span>
+          <span>Неделя</span>
+          <span>Сметы</span>
+          <span>Профиль</span>
+        </nav>
+      </div>
+
+      <aside class="phone-aside small" aria-label="Пояснения к экрану">
+        <section class="panel">
+          <h2>Что фиксирует экран</h2>
+          <ul>
+            <li>ТЗ 2.6.10: «Мобильный интерфейс для замерщика и бригадира: маршрут дня, телефон клиента, смета, отметка „выполнено“ с фото».</li>
+            <li>Работает с 360 px без установки приложения — отдельный упрощённый шаблон админки.</li>
+            <li>Роль «Замерщик / бригадир» (ТЗ 2.6.8): только назначенные выезды, без отчётов и чужих сделок.</li>
+            <li>Офлайн: черновик замера и фото — в IndexedDB браузера, отправка при появлении сети (опция для этапа 3).</li>
+            <li>Бригадир видит тот же экран с монтажами: «Монтаж выполнен» с фото и актом.</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="assets/crm.js"></script>
+</body>
+</html>
