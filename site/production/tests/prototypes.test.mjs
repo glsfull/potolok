@@ -1,0 +1,116 @@
+// Проверка site/production/prototypes.sh: серые прототипы этапа 2 — на боевой домен в /prototip/.
+// Запуск: node --test site/production/tests/prototypes.test.mjs
+//
+// «Сервер» — временный каталог: SSH_CMD заменён на «env HOME=… bash -c», curl — подделка (сеть не нужна).
+// Главное: на открытом домене прототипы не индексируются и не ходят на внешние хосты.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve, delimiter } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const SCRIPT = join(ROOT, 'site/production/prototypes.sh');
+const PROTO = join(ROOT, 'site/prototypes');
+const SCENE = join(ROOT, 'examples/ceiling-3d');
+const SCENE_FILES = ['index.html', 'style.css', 'app.mjs', 'scene.mjs', 'sections.mjs', 'scene-config.json'];
+
+function makeWorld(host = 'natyazhnyye-potolki.ru') {
+  const dir = mkdtempSync(join(tmpdir(), 'np-proto-'));
+  const home = join(dir, 'home');
+  const bin = join(dir, 'bin');
+  for (const d of [join(home, 'system/storage'), bin]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(home, 'config.php'), `<?php\ndefine('HTTP_SERVER', 'https://${host}/');\n`);
+  writeFileSync(join(bin, 'curl'), '#!/bin/sh\nprintf 200\n');
+  chmodSync(join(bin, 'curl'), 0o755);
+  return { dir, home, bin };
+}
+const run = (w, env = {}) => spawnSync('bash', [SCRIPT], {
+  env: { PATH: [w.bin, process.env.PATH].join(delimiter), SSH_CMD: `env HOME=${w.home} bash -c`, ...env },
+  cwd: ROOT, encoding: 'utf8', timeout: 60_000,
+});
+const htmlFiles = (d) => readdirSync(d, { recursive: true }).filter((f) => f.endsWith('.html') && !f.startsWith('tests'));
+
+test('prototypes.sh: синтаксис bash', () => {
+  const r = spawnSync('bash', ['-n', SCRIPT], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('каждая страница прототипа — noindex, без внешних хостов и без отправки форм', () => {
+  const files = htmlFiles(PROTO);
+  assert.equal(files.length, 17, '1 оглавление + 11 страниц + оглавление CRM + 4 экрана CRM');
+  for (const f of files) {
+    const html = readFileSync(join(PROTO, f), 'utf8');
+    assert.match(html, /<meta name="robots" content="noindex, nofollow">/, `${f}: noindex`);
+    assert.doesNotMatch(html, /(src|href|action)="(https?:)?\/\//i, `${f}: внешний адрес`);
+    // Формы заявок (action — будущий api/np/lead этапа 4) перехватывает proto.js, служебные — onsubmit.
+    for (const [form] of html.matchAll(/<form\b[^>]*>/gi)) {
+      assert.match(form, /\bdata-form="|onsubmit="return false"/, `${f}: форма без перехвата отправки — ${form}`);
+    }
+  }
+  const js = readFileSync(join(PROTO, 'assets/proto.js'), 'utf8');
+  assert.match(js, /\$\$\('form\[data-form\]'\)\.forEach\(function \(form\) \{[\s\S]*?form\.addEventListener\('submit', function \(e\) \{\s*e\.preventDefault\(\);/,
+    'proto.js отменяет отправку каждой формы заявки');
+  for (const f of readdirSync(PROTO, { recursive: true }).filter((x) => /\.(js|css)$/.test(x))) {
+    assert.doesNotMatch(readFileSync(join(PROTO, f), 'utf8'), /\bfetch\(|XMLHttpRequest|sendBeacon|https?:\/\//, `${f}: запросы наружу`);
+  }
+});
+
+test('3D-сцена для /prototip/3d/: noindex, импорты только свои, без внешних хостов', () => {
+  assert.match(readFileSync(join(SCENE, 'index.html'), 'utf8'), /<meta name="robots" content="noindex, nofollow">/);
+  const files = [...SCENE_FILES.map((f) => join(SCENE, f)), join(ROOT, 'examples/calculator/calculator.mjs')];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    assert.doesNotMatch(src, /(src|href|action)="(https?:)?\/\/|https?:\/\/|XMLHttpRequest|sendBeacon/i, `${f}: запросы наружу`);
+    // Всё, что импортирует сцена, выкладывается (prototypes.sh копирует ровно эти файлы).
+    for (const [, dep] of src.matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
+      assert.ok(files.includes(resolve(dirname(f), dep)), `${f}: импорт ${dep} не выкладывается`);
+    }
+  }
+});
+
+test('выкладка: /prototip/ c index.html, X-Robots-Tag, без тестов; повтор — прошлая версия в system/storage', (t) => {
+  const w = makeWorld();
+  t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  let r = run(w);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /прототипы выложены: https:\/\/natyazhnyye-potolki\.ru\/prototip\/ \(18 страниц\)/);
+  assert.match(r.stdout, /https:\/\/natyazhnyye-potolki\.ru\/prototip\/crm\/: 200/);
+  const dest = join(w.home, 'prototip');
+  assert.deepEqual(htmlFiles(dest).sort(), [...htmlFiles(PROTO), '3d/ceiling-3d/index.html'].sort());
+  for (const f of SCENE_FILES) assert.equal(readFileSync(join(dest, '3d/ceiling-3d', f), 'utf8'), readFileSync(join(SCENE, f), 'utf8'), f);
+  assert.ok(existsSync(join(dest, '3d/calculator/calculator.mjs')));
+  assert.ok(!existsSync(join(dest, '3d/ceiling-3d/scene.test.mjs')), 'тесты сцены не выкладываются');
+  assert.ok(!existsSync(join(dest, 'tests')), 'тесты не выкладываются');
+  const ht = readFileSync(join(dest, '.htaccess'), 'utf8');
+  assert.match(ht, /^DirectoryIndex index\.html$/m);
+  assert.match(ht, /^Options -Indexes$/m);
+  assert.match(ht, /^AddType text\/javascript \.mjs$/m, 'модули сцены — с JS-типом');
+  assert.match(ht, /Header set X-Robots-Tag "noindex, nofollow"/);
+  assert.ok(!existsSync(join(w.home, 'system/storage/.prototip-new')));
+
+  r = run(w);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /прошлая версия: system\/storage\/backup-prototip\/prototip\.\d{8}-\d{6}/);
+  assert.equal(readdirSync(join(w.home, 'system/storage/backup-prototip')).length, 1);
+
+  r = run(w, { REMOVE: '1' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /прототипы убраны/);
+  assert.ok(!existsSync(dest));
+});
+
+test('config.php другого сайта или кривые параметры — стоп, файлы не трогаются', (t) => {
+  const w = makeWorld('naketano.ru');
+  t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  const r = run(w);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /в config\.php нет адресов natyazhnyye-potolki\.ru — это другой сайт/);
+  assert.ok(!existsSync(join(w.home, 'prototip')));
+  for (const env of [{ REMOVE: 'yes' }, { SITE_HOST: 'https://x.ru' }, { WEB_DIR: 'a b' }]) {
+    assert.notEqual(run(w, { ...env, SSH_CMD: 'false' }).status, 0, JSON.stringify(env));
+  }
+});
