@@ -65,7 +65,7 @@ flowchart LR
 | API | `catalog/controller/api/np/*` | 28 операций, адрес — `index.php?route=api/np/…`, хвост маршрута разбирает контроллер. Ответы JSON, ошибки полей — 422 (автоблог — 400 по ТЗ 2.5.3) |
 | Модули | `admin/controller/extension/module/np_*` и модели `np_*` | Таблицы и связи — [model-dannyh.md](model-dannyh.md). FK только между таблицами `np_*`, статусы — `VARCHAR`-коды |
 | Фоновые задачи | cron Beget запускает PHP-скрипты модулей из CLI | Очередь доставки `np_lead_queue`, напоминания CRM, sitemap, IndexNow. Расписание — ТЗ 2.2.1, без изменений |
-| 3D | `catalog/view/javascript/np/ceiling3d/` | 5 кадров, 11 точек, 2D-вариант без WebGL — [raskadrovka-3d.md](raskadrovka-3d.md). Цены точек — из `np_calc_price` через `GET api/np/ceiling3d/config` |
+| 3D | `catalog/view/javascript/np/ceiling3d/` | 5 кадров, 38 точек, 3D-комната на Three.js (своя копия, без CDN), 2D-вариант на постерах без WebGL — [raskadrovka-3d.md](raskadrovka-3d.md). Цены точек — из `np_calc_price` через `GET api/np/ceiling3d/config` |
 
 ## 3. Модули `np_*`
 

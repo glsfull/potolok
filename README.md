@@ -103,4 +103,4 @@ python3 -m http.server 8765 --bind 127.0.0.1
 # http://127.0.0.1:8765/examples/ceiling-3d/
 ```
 
-![3D-сцена «Потолок в разрезе», шаг 1: клик по люстре](docs/screenshots/ceiling-3d-step1-hotspot.png)
+![3D-сцена «Потолок в разрезе», шаг 1: карточка точечного светильника](docs/screenshots/stage-2-3d-card-desktop.png)
