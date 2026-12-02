@@ -1,0 +1,134 @@
+# Выполняется на сервере Beget: site/production/theme.sh передаёт этот файл в «bash -s»,
+# предварив его строками VAR=значение. Вручную не запускать.
+#
+# Переключает тему витрины ocStore: MODE=naketano — default + дочерняя тема naketano,
+# MODE=unishop2 — обратно на Unishop2, MODE=status — только показывает состояние.
+# Меняет только каталог catalog/view/theme/naketano и настройки config_theme и theme_default_*.
+set -euo pipefail
+
+: "${MODE:?}" "${SITE_HOST:?}" "${WEB_DIR:?}" "${PHP_BIN:?}"
+THEME_B64="${THEME_B64:-}"
+
+cd ~
+cd "$WEB_DIR"
+fail() { echo "$*" >&2; exit 1; }
+[ -f config.php ] || fail "нет config.php — ocStore не установлен"
+grep -q "'https\?://$SITE_HOST/" config.php || fail "в config.php нет адресов $SITE_HOST — это другой сайт"
+
+# Доступ к MySQL — из config.php, пароль только в окружении.
+eval "$("$PHP_BIN" -r 'include "config.php";
+  foreach (["DB_HOSTNAME", "DB_USERNAME", "DB_DATABASE", "DB_PREFIX", "DB_PASSWORD"] as $k) echo $k, "=", escapeshellarg(constant($k)), "\n";')"
+export MYSQL_PWD="$DB_PASSWORD"
+case "$DB_PREFIX" in *[!A-Za-z0-9_]*|'') fail "DB_PREFIX в config.php: ожидались латиница, цифры и «_»" ;; esac
+S="\`${DB_PREFIX}setting\`"
+sql() { mysql --default-character-set=utf8 -N -B -h "$DB_HOSTNAME" -u "$DB_USERNAME" "$DB_DATABASE"; }
+
+# Состояние. Ключ лицензии Unishop2 (theme_unishop2_key) не читается и не выводится.
+SETTINGS="$(sql <<SQL
+SELECT \`code\`, \`key\`, value FROM $S WHERE store_id=0 AND (\`key\`='config_theme' OR \`code\` IN ('theme_default','theme_unishop2')) AND \`key\`<>'theme_unishop2_key' ORDER BY \`code\`, \`key\`;
+SQL
+)"
+MODS="$(sql <<SQL
+SELECT \`code\`, status FROM \`${DB_PREFIX}modification\` WHERE \`code\` LIKE 'UniShop2%' ORDER BY \`code\`;
+SQL
+)"
+UNI_TABLE="$(sql <<SQL
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='${DB_PREFIX}uni_setting';
+SQL
+)"
+get() { printf '%s\n' "$SETTINGS" | awk -F '\t' -v k="$1" '$2 == k { print $3; exit }'; }
+has() { printf '%s\n' "$SETTINGS" | awk -F '\t' -v k="$1" '$2 == k { f = 1 } END { exit !f }'; }
+
+echo "тема витрины (config_theme): $(get config_theme)"
+echo "default: status=$(get theme_default_status) directory=$(get theme_default_directory)"
+echo "unishop2: status=$(get theme_unishop2_status) directory=$(get theme_unishop2_directory)"
+echo "модификации Unishop2 (code status): $(printf '%s' "$MODS" | tr '\t\n' ' ;')"
+echo "таблица ${DB_PREFIX}uni_setting: $([ "$UNI_TABLE" = 1 ] && echo есть || echo нет)"
+echo "каталоги тем: $(ls catalog/view/theme | tr '\n' ' ')"
+
+# Ловушка задачи #9: включённая модификация «Юнишоп2» на каждой странице витрины читает
+# uni_setting (catalog/controller/startup/startup.php). Без таблицы — 500 при любой теме.
+if printf '%s\n' "$MODS" | grep -q $'^UniShop2 template\t1$' && [ "$UNI_TABLE" != 1 ]; then
+  fail "модификация «Юнишоп2» включена, а таблицы ${DB_PREFIX}uni_setting нет — витрина отдаёт 500.
+Верните модуль «Настройки шаблона» (Модули → Настройки шаблона → Установить) или отключите модификации
+Unishop2 и нажмите «Обновить» в «Модификаторах» — порядок в docs/stage-2/shablon-bez-pokupki.md"
+fi
+[ "$MODE" = status ] && exit 0
+
+set_theme() {
+  sql <<SQL
+UPDATE $S SET value='$1' WHERE store_id=0 AND \`code\`='config' AND \`key\`='config_theme';
+SQL
+}
+
+if [ "$MODE" = unishop2 ]; then
+  [ -f catalog/view/theme/unishop2/template/common/header.twig ] || fail "нет catalog/view/theme/unishop2 — Unishop2 не установлен"
+  [ "$(get theme_unishop2_status)" = 1 ] || fail "тема unishop2 выключена (theme_unishop2_status) — включите её в «Расширения → Темы»"
+  set_theme unishop2
+  echo "готово: тема витрины — unishop2"
+  exit 0
+fi
+
+# MODE=naketano. 1. Файлы темы: новая версия — рядом, прошлая — в system/storage/backup-theme/.
+[ -f catalog/view/theme/default/template/common/header.twig ] || fail "нет catalog/view/theme/default — тема default ocStore удалена"
+[ -n "$THEME_B64" ] || fail "нет архива темы naketano (THEME_B64)"
+NEW="system/storage/.theme-naketano-new"
+rm -rf "$NEW"
+mkdir -p "$NEW"
+printf '%s' "$THEME_B64" | base64 -d | tar xzf - -C "$NEW"
+[ -f "$NEW/naketano/template/common/header.twig" ] || fail "архив темы naketano повреждён"
+DEST=catalog/view/theme/naketano
+if [ -d "$DEST" ] && diff -r "$DEST" "$NEW/naketano" > /dev/null; then
+  echo "файлы naketano уже актуальны"
+  rm -rf "$NEW"
+else
+  if [ -d "$DEST" ]; then
+    ts=$(date +%Y%m%d-%H%M%S)
+    mkdir -p system/storage/backup-theme
+    mv "$DEST" "system/storage/backup-theme/naketano.$ts"
+    echo "прошлая версия naketano: system/storage/backup-theme/naketano.$ts"
+  fi
+  mv "$NEW/naketano" "$DEST"
+  rm -rf "$NEW"
+  echo "файлы naketano выложены в $DEST"
+fi
+
+# 2. Настройки темы default. После переустановки темы default (её удаляют при установке Unishop2)
+#    в базе нет ни одной настройки theme_default_*: витрина с config_theme=default ответила бы
+#    «Error: A theme has not been assigned to this store!». Недостающие — значения формы ocStore
+#    (admin/controller/extension/theme/default.php), имеющиеся не трогаются; каталог и статус — свои.
+DEFAULTS='product_limit 15
+product_description_length 100
+image_category_width 80
+image_category_height 80
+image_manufacturer_width 80
+image_manufacturer_height 80
+image_thumb_width 228
+image_thumb_height 228
+image_popup_width 500
+image_popup_height 500
+image_product_width 228
+image_product_height 228
+image_additional_width 74
+image_additional_height 74
+image_related_width 80
+image_related_height 80
+image_compare_width 90
+image_compare_height 90
+image_wishlist_width 47
+image_wishlist_height 47
+image_cart_width 47
+image_cart_height 47
+image_location_width 268
+image_location_height 50'
+put() {
+  printf "DELETE FROM %s WHERE store_id=0 AND \`code\`='theme_default' AND \`key\`='%s';\n" "$S" "$1"
+  printf "INSERT INTO %s (store_id, \`code\`, \`key\`, value, serialized) VALUES (0, 'theme_default', '%s', '%s', 0);\n" "$S" "$1" "$2"
+}
+{
+  while read -r k v; do has "theme_default_$k" || put "theme_default_$k" "$v"; done <<< "$DEFAULTS"
+  put theme_default_directory naketano
+  put theme_default_status 1
+} | sql
+set_theme default
+echo "готово: тема витрины — default, каталог naketano"
