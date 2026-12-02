@@ -31,3 +31,9 @@ UPDATE `oc_setting` SET `value` = 'Натяжные потолки в Москв
 
 DELETE FROM `oc_layout_module`
   WHERE `layout_id` = 1 AND (`code` LIKE 'slideshow.%' OR `code` LIKE 'featured.%' OR `code` LIKE 'carousel.%');
+
+-- Сайт только на русском (ТЗ). ocStore выбирает язык витрины по заголовку браузера Accept-Language:
+-- посетитель с английским браузером получал английские названия страниц «Информации» в подвале рядом
+-- с русской шапкой. Выключенный язык витрина не предлагает (getLanguages() — только status = 1);
+-- язык по умолчанию и язык админки — ru-ru, сам английский пакет не удаляется.
+UPDATE `oc_language` SET `status` = 0 WHERE `code` = 'en-gb';

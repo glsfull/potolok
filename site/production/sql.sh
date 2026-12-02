@@ -10,8 +10,10 @@
 # Файлы пишутся со штатным префиксом ocStore: имена таблиц только в обратных кавычках (`oc_…`).
 # Скрипт меняет `oc_ на префикс из config.php сервера (на боевом — potolki_) одной заменой, как
 # site/staging/deploy.sh для стенда. Перед применением — копия всех таблиц с этим префиксом
-# (mysqldump | gzip → system/storage/backup-db/, BACKUP=0 — без копии). Файлы применяются по порядку,
-# на первой ошибке скрипт останавливается. Пароль к MySQL сервер берёт из config.php и передаёт в
+# (mysqldump | gzip → <DIR_STORAGE из config.php>/backup-db/, на боевом — вне public_html; BACKUP=0 —
+# без копии). Файлы применяются по порядку, на первой ошибке скрипт останавливается. После всех файлов
+# очищается кэш данных ocStore (DIR_CACHE/cache.*): иначе витрина до часа показывает старые настройки
+# и языки. Пароль к MySQL сервер берёт из config.php и передаёт в
 # окружении (MYSQL_PWD), а не в argv. Запускать повторно можно, если сами файлы идемпотентны
 # (np-schema — CREATE TABLE IF NOT EXISTS, np-seed — ON DUPLICATE KEY UPDATE, naketano-frame — UPDATE/DELETE).
 set -euo pipefail

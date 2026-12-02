@@ -66,6 +66,8 @@ test('подвал и главная: телефон, мессенджеры, а
   assert.match(f, /{% for information in informations %}/, 'страницы «Информации» из админки');
   for (const demo of ['{{ voucher }}', '{{ affiliate }}', '{{ return }}', '{{ manufacturer }}', '{{ powered }}']) assert.ok(!f.includes(demo), `в подвале осталось ${demo}`);
   assert.ok(f.includes('{% for script in scripts %}') && f.includes('{% for style in styles %}'));
+  // Lighthouse heading-order: после H3 главной заголовки подвала — H2, а не H5 из default.
+  assert.doesNotMatch(f, /<h[3-6][\s>]/, 'заголовки подвала — H2');
 });
 
 test('главная: модули макета, блоки прототипа, цены «от» из ТЗ 2.8, без выдуманных отзывов, акций и форм', () => {
@@ -127,10 +129,13 @@ test('naketano-frame.sql: данные магазина — как на загл
   const row = read('docs/TZ.md').split('\n').find((l) => l.startsWith('| Главная | `Натяжные потолки в Москве от'));
   assert.ok(row && row.includes(`\`${settingValue('config_meta_title')}\``), 'title главной — из ТЗ 2.4');
   assert.match(settingValue('config_meta_description'), /^Натяжные потолки в Москве под ключ: бесплатный замер, цена в договоре, гарантия\./);
-  // Только UPDATE настроек и DELETE из макета «Главная»; e-mail (config_email) не трогаем.
+  // Витрина только на русском: английский язык выключен, иначе ocStore отдаёт его по Accept-Language.
+  assert.match(FRAME_SQL, /UPDATE `oc_language` SET `status` = 0 WHERE `code` = 'en-gb';/);
+  assert.doesNotMatch(FRAME_SQL, /`code` = 'ru-ru'/, 'русский не трогаем');
+  // Только UPDATE настроек, выключение en-gb и DELETE из макета «Главная»; e-mail (config_email) не трогаем.
   const statements = FRAME_SQL.replace(/^--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean);
   for (const s of statements) {
-    assert.match(s, /^(SET NAMES utf8mb4|UPDATE `oc_setting` SET|DELETE FROM `oc_layout_module`\s+WHERE `layout_id` = 1 AND)/, s);
+    assert.match(s, /^(SET NAMES utf8mb4|UPDATE `oc_setting` SET|DELETE FROM `oc_layout_module`\s+WHERE `layout_id` = 1 AND|UPDATE `oc_language` SET `status` = 0 WHERE `code` = 'en-gb'$)/, s);
   }
   assert.doesNotMatch(FRAME_SQL.replace(/^--.*$/gm, ''), /config_email|DROP|TRUNCATE/);
   // Префикс меняет sql.sh одной заменой: oc_ — только внутри обратных кавычек.

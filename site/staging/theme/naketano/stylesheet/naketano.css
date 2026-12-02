@@ -104,7 +104,8 @@ h1, h2 { letter-spacing: -.02em; font-weight: 800; }
 /* Подвал */
 .nk-footer { background: var(--graphite-900); color: #B9C0CB; padding: 40px 0 24px; margin-top: 0; }
 .nk-footer a { color: #E7EAEF; }
-.nk-footer h5 { color: #fff; font-weight: 700; }
+.nk-footer__title { color: #fff; font-weight: 700; font-size: 14px; margin: 10px 0; }
+.nk-footer li a, .nk-footer p a { display: inline-block; padding: 4px 0; min-height: 24px; } /* цель касания ≥ 24×24 (WCAG 2.5.8) */
 .nk-footer__grid { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr; gap: 24px; }
 .nk-footer__brand b { color: #fff; letter-spacing: .08em; font-size: 18px; }
 .nk-footer__phone { font-size: 20px; font-weight: 800; }
