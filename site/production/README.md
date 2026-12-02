@@ -23,7 +23,25 @@
 - **Ошибки PHP** пишутся только в журнал `system/storage/logs/error.log` и на страницы не выводятся. Иначе Notice виджета «Домовой» попадал на рабочий стол админки.
 - **Адреса в `config.php`: `https://`** (с 02.12.2026, см. ниже «Сайт без стилей и вход в админку»). При установке стояли `http://`: SSL тогда ещё не был выпущен.
 
+## Состояние на 03.12.2026: многостраничный сайт «Натяжные потолки»
+
+По замечаниям заказчика от 02.12.2026, 18:51 (задача #9: «это многостраничник или заглушка?», бренд «Натяжные потолки» вместо «Накетано», формы заявки, яркий подвал, длинная главная, цены «от», минимальный выезд 15 000 ₽):
+
+1. **Тема `potolki` вместо `naketano`** (`theme.sh MODE=potolki`). Прежний каталог `catalog/view/theme/naketano` убран в `system/storage/backup-theme/naketano.legacy.*`. Бренд «Накетано» убран из темы, SQL и прототипов; тест `potolki-frame.test.mjs` это проверяет.
+2. **Многостраничный сайт.** Шапка с меню разделов: виды потолков, помещения, цены, освещение, работы, о компании, контакты. **28 страниц «Информации»** (id 3–30) со своими title, description, H1 и текстами — `site/production/pages/pages.mjs`, SQL собирает `pages/build-sql.mjs` → `sql/potolki-pages.sql`. Цены «от» на страницах берутся из прайса калькулятора (`examples/calculator/calculator.mjs`), а не пишутся руками. Поле `noindex` = 1: в ocStore это «индексировать».
+3. **Длинная главная:** первый экран, виды, **калькулятор** (тот же расчёт, что `examples/calculator`, копия `javascript/calculator.js`) с формой «Отправить расчёт», помещения, освещение, порядок работ, цены «от», 3D-сцена, районы, о компании, FAQ, форма «Задать вопрос», контакты. **Минимальный заказ — 15 000 ₽** (минимальный выезд мастера или бригады).
+4. **Формы заявки** (`template/np/lead_form.twig`): телефон с маской и комментарий, e-mail не спрашиваем; согласие на обработку ПДн; скрытые поля против ботов (`website`, время заполнения). Кнопки «Вызвать замерщика», «Перезвоните мне», «Задать вопрос» открывают модальное окно. Приём — `index.php?route=api/np/lead` (PHP-оверлей `site/staging/ocstore/`, выкладывает `theme.sh` с `php -l` и копией прежних файлов): запись в `np_lead` и `np_lead_event`, письмо на `config_email`, ограничение частоты, проверка Origin/Referer. Без JavaScript форма уходит обычным POST и ведёт на страницу «Спасибо». IP хранится только как хеш.
+5. **Значки WhatsApp и Telegram** — оригинальные, **красочный подвал** с 4 колонками ссылок, **блоки приподнимаются при наведении** (без движения при `prefers-reduced-motion`).
+
+Проверка в Chromium (`experiments/production_frame_shots.mjs`): главная, «Матовые потолки», «Цены», «Контакты» на компьютере и телефоне — 200, один H1, нет горизонтальной прокрутки (таблицы цен на телефоне листаются внутри статьи), калькулятор считает «от 19 455 ₽» для 18 м² и 6 светильников, окно заявки открывается, запросов к сторонним хостам нет.
+
+| Главная | Цены | Калькулятор | Окно заявки |
+|---|---|---|---|
+| ![Главная](../../docs/screenshots/stage-2-production-frame-home-mobile.png) | ![Цены](../../docs/screenshots/stage-2-production-frame-ceny-mobile.png) | ![Калькулятор](../../docs/screenshots/stage-2-production-calc-mobile.png) | ![Окно заявки](../../docs/screenshots/stage-2-production-dialog-mobile.png) |
+
 ## Состояние на 02.12.2026, ночь: default + naketano, каркас этапа 2
+
+История: до 03.12.2026 тема называлась `naketano`, файлы — `naketano-frame.sql`, `naketano-frame.test.mjs`; теперь `potolki`.
 
 Заказчик выбрал вариант «без покупки» (задача #9, 02.12.2026: «я соглашаюсь действовать без покупки, начинай воплощать 2 этап в реальность»). Что сделано на боевом сайте:
 
@@ -164,23 +182,23 @@ grep -n "_SERVER\|_CATALOG" config.php admin/config.php   # все адреса 
 
 и «Использовать SSL» в «Система → Настройки → (магазин) → Редактировать → Сервер».
 
-### Тема витрины: Unishop2 или default + naketano
+### Тема витрины: Unishop2 или default + potolki
 
-Вариант без покупки Unishop2 — [`docs/stage-2/shablon-bez-pokupki.md`](../../docs/stage-2/shablon-bez-pokupki.md). **С 02.12.2026 на витрине `default` + `naketano`, Unishop2 удалён** (выше, «Состояние на 02.12.2026, ночь»). `MODE=unishop2` теперь вернёт тему только после повторной установки Unishop2. Обновить тему после правок в `site/staging/theme/naketano` — тот же `MODE=naketano`: прошлая версия уходит в `system/storage/backup-theme/`.
+Вариант без покупки Unishop2 — [`docs/stage-2/shablon-bez-pokupki.md`](../../docs/stage-2/shablon-bez-pokupki.md). **С 02.12.2026 на витрине `default` + `naketano`, с 03.12.2026 — `default` + `potolki`; Unishop2 удалён** (выше, «Состояние на 02.12.2026, ночь»). `MODE=unishop2` теперь вернёт тему только после повторной установки Unishop2. Обновить тему после правок в `site/staging/theme/potolki` — тот же `MODE=potolki`: прошлая версия уходит в `system/storage/backup-theme/`.
 
 ```bash
-# 1. Модификация «Юнишоп2»: выключить перед naketano (STATE=off), включить перед unishop2 (STATE=on).
+# 1. Модификация «Юнишоп2»: выключить перед potolki (STATE=off), включить перед unishop2 (STATE=on).
 #    То же руками: «Расширения → Модификаторы» → «Юнишоп2» → «Отключить»/«Включить» → «Обновить».
 ADMIN_USER=… ADMIN_PASS=… STATE=off NODE_PATH=$(npm root -g) node experiments/production_modification.mjs
-# 2. Тема витрины: status (по умолчанию) | naketano | unishop2
-SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" MODE=naketano site/production/theme.sh
+# 2. Тема витрины: status (по умолчанию) | potolki | unishop2
+SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" MODE=potolki site/production/theme.sh
 # 3. Проверка глазами покупателя: скриншоты с телефона и список сторонних хостов
-NODE_PATH=$(npm root -g) SHOT_TAG=naketano node experiments/production_storefront_shots.mjs
+NODE_PATH=$(npm root -g) SHOT_TAG=potolki node experiments/production_storefront_shots.mjs
 ```
 
 `theme.sh`:
 
-- при `MODE=naketano` выкладывает `site/staging/theme/naketano` в `catalog/view/theme/naketano` (прошлую версию — в `system/storage/backup-theme/`), создаёт недостающие настройки темы `default` и переключает тему витрины;
+- при `MODE=potolki` выкладывает `site/staging/theme/potolki` в `catalog/view/theme/potolki` (прошлую версию — в `system/storage/backup-theme/`) и PHP-оверлей `site/staging/ocstore/` (приём заявок `api/np/lead`) после `php -l` с копией прежних файлов, прежний каталог `naketano` убирает в резерв, создаёт недостающие настройки темы `default` и переключает тему витрины;
 - при `MODE=unishop2` возвращает Unishop2, ничего не удаляя;
 - **не переключает**, если модификация «Юнишоп2» в неверном состоянии. Она добавляет на главную модуль `uni_home_banner`, шаблон которого есть только в теме Unishop2: с другой темой главная отдаёт 500 (так было 02.12.2026 в 16:46:49–16:47:06 UTC);
 - после переключения проверяет главную: код 200 и стили выбранной темы в HTML.
@@ -190,7 +208,7 @@ NODE_PATH=$(npm root -g) SHOT_TAG=naketano node experiments/production_storefron
 ### SQL из репозитория — в базу боевого сайта: `sql.sh`
 
 ```bash
-SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" site/production/sql.sh site/production/sql/naketano-frame.sql
+SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" site/production/sql.sh site/production/sql/potolki-frame.sql site/production/sql/potolki-pages.sql
 SSH_CMD=… site/production/sql.sh site/staging/sql/np-schema.sql site/staging/sql/np-seed.sql
 ```
 
@@ -229,10 +247,13 @@ SSH_CMD=… REMOVE=1 site/production/prototypes.sh    # убрать перед 
 site/production/
 ├── install.sh                 однократная установка (запускается локально, работает по ssh)
 ├── https.sh                   перевод адресов на https после выпуска SSL (запускается локально, работает по ssh)
-├── theme.sh                   тема витрины: Unishop2 или default + naketano (запускается локально, работает по ssh)
+├── theme.sh                   тема витрины: Unishop2 или default + potolki, PHP-оверлей заявок (локально, по ssh)
 ├── sql.sh                     SQL из репозитория в базу сайта с копией таблиц и сменой префикса (локально, по ssh)
 ├── prototypes.sh              прототипы этапа 2 и 3D-сцена в /prototip/ (локально, по ssh)
-├── sql/naketano-frame.sql     данные магазина и макет «Главная» для каркаса default + naketano
+├── sql/potolki-frame.sql      данные магазина и макет «Главная» темы potolki
+├── sql/potolki-pages.sql      28 страниц «Информации» (собирается из pages/: node site/production/pages/build-sql.mjs)
+├── pages/pages.mjs            тексты, title, description и H1 страниц «Информации»; цены «от» — из прайса калькулятора
+├── pages/build-sql.mjs        сборка sql/potolki-pages.sql
 ├── server/install-remote.sh   серверная часть install.sh (через ssh … bash -s)
 ├── server/https-remote.sh     серверная часть https.sh
 ├── server/theme-remote.sh     серверная часть theme.sh
@@ -241,7 +262,9 @@ site/production/
 ├── tests/https.test.mjs       node:test: перевод на https, регрессия «сайт без стилей, вход не проходит» (npm test)
 ├── tests/theme.test.mjs       node:test: переключение темы, регрессия «500 на главной из-за модификации» (npm test)
 ├── tests/sql.test.mjs         node:test: sql.sh — копия, префикс, порядок, пароль не в argv, закрытый storage (npm test)
-├── tests/naketano-frame.test.mjs  node:test: каркас совпадает с заглушкой и ТЗ, регрессия «демо-магазин на боевом» (npm test)
+├── tests/potolki-frame.test.mjs   node:test: тема potolki — бренд, меню, главная, формы, подвал, многостраничность (npm test)
+├── tests/potolki-pages.test.mjs   node:test: страницы «Информации» и их SQL (npm test)
+├── tests/lead.test.mjs        node:test: приём заявок api/np/lead — проверка полей, антиспам, 405/403/422/429, письмо (npm test, нужен php)
 └── tests/prototypes.test.mjs  node:test: prototypes.sh, noindex и отсутствие внешних хостов в прототипах (npm test)
 ```
 

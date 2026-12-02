@@ -15,7 +15,7 @@
 | **Unishop2** (автор — Spectrum / LiveOpencart) | 3.6.7.2 «актуальный стабильный релиз» на демо автора; в магазине — файл `unishop2_v3.6.8.0` от 17.11.2026 | Ключ активации полной версии — 3 290 ₽ (liveopencart.ru). Бесплатная версия Unishop2 free без поддержки. Триал — 3 дня (shop.opencart-russia.ru). «Одна покупка = один домен» | [unishop2.com](https://unishop2.com/), [new3.unishop2.com](https://new3.unishop2.com/), [shop.opencart-russia.ru/unishop2-template](https://shop.opencart-russia.ru/unishop2-template), [liveopencart.ru: Unishop2 free](https://liveopencart.ru/opencart-moduli-shablony/shablonyi/unishop2-free) |
 | **Moneymaker 2** | 2.7.3 от 13.10.2021 | **Снят с продажи** администрацией маркетплейса | [opencartforum.com/files/file/2993](https://opencartforum.com/files/file/2993-shablon-moneymaker-2-podarok/) |
 | **Revolution** | 5.2.1, обновлён 05.03.2022 | **Снят с продажи** («продажи остановлены администрацией форума») | [opencartforum.com/files/file/3193](https://opencartforum.com/files/file/3193-revolution-adaptivnyj-universalnyj-shablon/) |
-| **`default` + дочерняя тема `naketano`** (резерв из ТЗ 2.2.2, п. 3) | Входит в ocStore 3.0.3.7 | GPL v3, бесплатно | [site/staging/theme/naketano/](../../site/staging/theme/naketano/) |
+| **`default` + дочерняя тема `naketano`** (резерв из ТЗ 2.2.2, п. 3) | Входит в ocStore 3.0.3.7 | GPL v3, бесплатно | [site/staging/theme/potolki/](../../site/staging/theme/potolki/) (до 03.12.2026 — `naketano`) |
 
 Страницы продавцов прочитаны 01.12.2026. Часть из них на украинском (opencartforum.com, демо new3.unishop2.com), цитаты ниже — дословно.
 
