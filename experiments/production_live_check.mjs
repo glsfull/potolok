@@ -11,7 +11,7 @@
 // Скрипт падает (код 1), если: <base href> не https, есть запросы к http:// на сайт или
 // сообщения mixed content, не применились стили (у body остаётся шрифт браузера по умолчанию),
 // вход не дошёл до рабочего стола, есть ошибки JS или ответы 5xx.
-// Снимает: витрину, страницу входа, рабочий стол и «Расширения → Установка расширений».
+// Снимает: витрину, карточку товара, страницу входа, рабочий стол и «Расширения → Установка расширений».
 // SHOTS=0 — без скриншотов, SHOT_TAG — часть имени файла (по умолчанию live). Пароль берётся только из окружения.
 import { createRequire } from 'node:module';
 import { resolve, dirname } from 'node:path';
@@ -63,8 +63,17 @@ async function check(name) {
   if (css.sheets === 0 || /^"?(Times New Roman|serif)"?$/i.test(css.font)) fail(`${name}: стили не применились (листов: ${css.sheets}, шрифт: ${css.font})`);
   console.log(`${problems === before ? 'ok  ' : 'BAD '} ${name}: ${hide(page.url())} | ${await page.title()} | base ${base} | листов CSS ${css.sheets} | шрифт ${css.font.split(',')[0]}`);
   if (SHOTS) {
+    // Почта магазина (в подвале Unishop2 и на странице контактов) — личные данные заказчика, в репозиторий не попадает.
+    await page.evaluate(() => {
+      // replace с /g сам сбрасывает lastIndex, поэтому без предварительного test().
+      const re = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+      const mask = (s) => s.replace(re, 'почта@скрыта');
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) { const v = mask(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+      for (const el of document.querySelectorAll('input')) { const v = mask(el.value); if (v !== el.value) el.value = v; }
+    });
     const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), 3000);
-    await page.screenshot({ path: resolve(OUT, `stage-2-production-${TAG}-${name}.png`), clip: { x: 0, y: 0, width: 1440, height } , fullPage: true });
+    await page.screenshot({ path: resolve(OUT, `stage-2-production-${TAG}-${name}.png`), clip: { x: 0, y: 0, width: 1440, height }, fullPage: true });
   }
 }
 
@@ -72,6 +81,14 @@ async function check(name) {
 await page.goto(`http://${HOST}/`, { waitUntil: 'load' });
 if (!page.url().startsWith('https://')) fail(`витрина осталась на ${page.url()}`);
 await check('home');
+
+// Карточка товара: тема (Unishop2) меняет шаблоны каталога, 500 на них главная не покажет.
+const productUrl = await page.evaluate(() => document.querySelector('a[href*="product_id="], .product-thumb a[href]')?.href || '');
+if (!productUrl) fail('на витрине нет ссылки на товар');
+else {
+  await page.goto(productUrl, { waitUntil: 'load' });
+  await check('product');
+}
 
 await page.goto(`http://${HOST}/admin/`, { waitUntil: 'load' });
 // Beget перед админкой иногда отдаёт JS-заглушку, которая ставит cookie beget=begetok и перезагружает страницу.

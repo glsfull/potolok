@@ -114,11 +114,29 @@ test('install-remote.sh и install.sh: синтаксис bash', () => {
 test('в репозитории нет паролей и почты заказчика: всё берётся из окружения', () => {
   // Сами секреты в тест не вписываем: ищем любое присваивание пароля значением, а не переменной,
   // и любой адрес почты.
-  for (const f of [INSTALL, REMOTE, join(ROOT, 'site/production/README.md')]) {
+  const files = [INSTALL, REMOTE, join(ROOT, 'site/production/README.md'),
+    join(ROOT, 'experiments/production_live_check.mjs'), join(ROOT, 'experiments/production_unishop2_step.mjs')];
+  for (const f of files) {
     const s = read(f);
     assert.doesNotMatch(s, /(PASS(WORD)?|PWD|ADMIN_EMAIL)=(?!["']?\$|…|\s|$)/m, `${f}: значение пароля или почты вписано в файл`);
     assert.doesNotMatch(s, /[\w.+-]+@(?!LOGIN\.)[\w-]+\.[a-z]{2,}/, `${f}: в файле адрес почты (кроме шаблона LOGIN@LOGIN.beget.tech)`);
   }
+});
+
+test('регрессия #9 (Unishop2): шаг «Настройки шаблона» в порядке установки, проверка карточки товара и маска почты', () => {
+  // Без модуля uni_settings нет таблицы DB_PREFIX.uni_setting, и витрина с темой unishop2 отвечает 500
+  // (02.12.2026). Главная может этого не показать, поэтому боевая проверка открывает и карточку товара.
+  const readme = read(join(ROOT, 'site/production/README.md'));
+  const steps = readme.slice(readme.indexOf('## Что сделать заказчику'), readme.indexOf('### Переход на https'));
+  assert.match(steps, /UniShop2 - Настройки шаблона[^\n]*Применить \(сохранить\) настройки[^\n]*500/);
+  const live = read(join(ROOT, 'experiments/production_live_check.mjs'));
+  assert.match(live, /product_id=/);
+  assert.match(live, /await check\('product'\)/);
+  // Почта магазина в подвале Unishop2 не должна попасть на скриншоты.
+  assert.match(live, /почта@скрыта/);
+  assert.ok(live.indexOf('почта@скрыта') < live.indexOf('page.screenshot('), 'маска почты — до снимка');
+  const step = read(join(ROOT, 'experiments/production_unishop2_step.mjs'));
+  assert.match(step, /extension=uni_settings/);
 });
 
 test('установка на заглушку Beget: ocStore, адреса http, .htaccess, robots, SQL, без следов паролей', { skip }, (t) => {
