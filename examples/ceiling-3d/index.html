@@ -7,6 +7,10 @@
   <title>Как устроен натяжной потолок: 3D-разрез — прототип np_ceiling3d</title>
   <meta name="description" content="Прототип 3D-сцены «Потолок в разрезе» (ТЗ 2.6.11): полотно MSD, пластиковый багет, парящий профиль, ниша под шторы, светильники по клику.">
   <link rel="stylesheet" href="style.css">
+  <!-- Three.js лежит рядом (vendor/three, MIT) — никаких CDN и запросов к чужим серверам. -->
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+  </script>
 </head>
 <body>
   <header class="hero">
@@ -19,9 +23,10 @@
   <!-- Секция np_ceiling3d. Тексты шагов — обычный HTML (индексируются), сцена — «остров» поверх. -->
   <section class="c3d" id="ceiling3d" aria-label="Потолок в разрезе">
     <div class="c3d__stage">
-      <div class="c3d__viewport" aria-hidden="false">
-        <div class="c3d__world" id="world"></div>
+      <div class="c3d__viewport" id="viewport">
+        <img class="c3d__poster" id="poster" alt="" hidden>
       </div>
+      <div class="c3d__hotspots" id="hotspots" role="group" aria-label="Точки на сцене: светильники, узлы, закладные"></div>
       <div class="c3d__textures" id="textures" role="group" aria-label="Фактура полотна">
         <button type="button" data-texture="matte" aria-pressed="true">Мат</button>
         <button type="button" data-texture="satin" aria-pressed="false">Сатин</button>
@@ -46,7 +51,7 @@
   </div>
 
   <footer class="after">
-    <p>Прототип сценария модуля <code>np_ceiling3d</code> (ТЗ, раздел 2.6.11). Отрисовка — CSS 3D без зависимостей; в продакшене — Three.js с той же конфигурацией <code>scene-config.json</code>.
+    <p>Прототип сценария модуля <code>np_ceiling3d</code> (ТЗ, раздел 2.6.11). Отрисовка — Three.js (лежит в <code>vendor/</code>, без CDN): комната, свет, тени и разрезы узлов строятся кодом по <code>scene-config.json</code>; точки — из того же файла (в продакшене — из админки).
       Режимы: <a href="?mode=2d">2D-вариант</a> · <a href="?">3D</a>. Цели Метрики пишутся в <code>window.__ceiling3dEvents</code>.</p>
   </footer>
 

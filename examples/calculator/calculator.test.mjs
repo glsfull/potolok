@@ -97,6 +97,16 @@ test('минимальная сумма заказа', () => {
   assert.equal(r.total, DEFAULT_PRICING.minOrder);
 });
 
+test('минимальный заказ (выезд мастера или бригады) — 15 000 ₽ (решение заказчика 02.12.2026)', () => {
+  assert.equal(DEFAULT_PRICING.minOrder, 15000);
+  // 5 м² матового без светильников меньше минимума — итог поднимается до 15 000 ₽
+  const small = calculate({ area: 5, canvas: 'matte', perimeter: 9 });
+  assert.equal(small.minOrderApplied, true);
+  assert.equal(small.total, 15000);
+  // пример ТЗ (23 510 ₽) выше минимума — не меняется
+  assert.equal(calculate({ area: 20, canvas: 'glossy', perimeter: 18, corners: 6, items: { spotLight: 6, chandelier: 1, pipe: 2 } }).minOrderApplied, false);
+});
+
 test('цены собственных позиций помечены own, а позиции образца — нет', () => {
   assert.equal(DEFAULT_PRICING.items.pipe.own, undefined);
   assert.equal(DEFAULT_PRICING.items.trackM.own, true);
@@ -119,9 +129,10 @@ test('валидация входных данных', () => {
 });
 
 test('payload для заявки содержит входные данные и итог', () => {
-  const input = { area: 12, canvas: 'matte', perimeter: 14, items: { spotLight: 4 } };
+  // 16 м² — выше минимального заказа 15 000 ₽ (при 12 м² итог 13 980 ₽ поднялся бы до минимума)
+  const input = { area: 16, canvas: 'matte', perimeter: 14, items: { spotLight: 4 } };
   const payload = JSON.parse(toLeadPayload(input, calculate(input)));
   assert.equal(payload.v, 2);
   assert.deepEqual(payload.input, input);
-  assert.equal(payload.total, 12 * 487 + 12 * 150 + 14 * 244 + 14 * 60 + 4 * 520);
+  assert.equal(payload.total, 16 * 438 + 16 * 150 + 14 * 244 + 14 * 60 + 4 * 520);
 });

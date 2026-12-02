@@ -90,7 +90,7 @@
 
 Скрипт [`production_storefront_shots.mjs`](../../experiments/production_storefront_shots.mjs) открывает главную и карточку товара как iPhone 13 и записывает все домены, к которым обращается страница. Первый прогон нашёл на карточке товара скрипт `s7.addthis.com`: штатные шаблоны ocStore `product/product.twig` и `blog/article.twig` подключают кнопки «Поделиться» AddThis. Этот сервис закрыт в 2023 году, а его скрипт грузится с зарубежного CDN.
 
-В `naketano` добавлены копии этих двух шаблонов без AddThis ([`product.twig`](../../site/staging/theme/naketano/template/product/product.twig), [`article.twig`](../../site/staging/theme/naketano/template/blog/article.twig)). Google Fonts тема убирала и раньше. Повторный прогон: **ни одного запроса к сторонним хостам, ошибок JS и ответов 5xx нет.** Тест `theme.test.mjs` теперь проверяет, что шаблоны `naketano` не подключают внешние скрипты, стили и шрифты.
+В `naketano` (с 03.12.2026 — `potolki`) добавлены копии этих двух шаблонов без AddThis ([`product.twig`](../../site/staging/theme/potolki/template/product/product.twig), [`article.twig`](../../site/staging/theme/potolki/template/blog/article.twig)). Google Fonts тема убирала и раньше. Повторный прогон: **ни одного запроса к сторонним хостам, ошибок JS и ответов 5xx нет.** Тест `theme.test.mjs` теперь проверяет, что шаблоны `naketano` не подключают внешние скрипты, стили и шрифты.
 
 ## 4. Что даёт Unishop2 и чем это заменить
 

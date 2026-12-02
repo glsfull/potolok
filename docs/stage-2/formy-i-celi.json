@@ -1,6 +1,6 @@
 {
- "$comment": "Карта форм и целей Яндекс Метрики (этап 2, ТЗ 2.6.2, 2.3.6, 2.6.11). Источник правды для прототипов site/prototypes: у каждого прототипа набор <form data-form> совпадает с pages[].forms, все data-goal есть в goals. Проверка: node --test site/prototypes/tests/prototypes.test.mjs",
- "version": "2026-12-01",
+ "$comment": "Карта форм и целей Яндекс Метрики (этап 2, ТЗ 2.6.2, 2.3.6, 2.6.11). Источник правды для прототипов site/prototypes: у каждого прототипа набор <form data-form> совпадает с pages[].forms, все data-goal есть в goals. Проверка: node --test site/prototypes/tests/prototypes.test.mjs Решение заказчика 02.12.2026 (issue #9): во всех заявках — имя, телефон и комментарий, e-mail не обязателен (в b2b — необязательный).",
+ "version": "2026-12-02",
  "hidden_fields": [
   "page_url",
   "referrer",
@@ -31,6 +31,10 @@
     },
     {
      "name": "name",
+     "required": false
+    },
+    {
+     "name": "comment",
      "required": false
     },
     {
@@ -98,6 +102,10 @@
      "required": false
     },
     {
+     "name": "comment",
+     "required": false
+    },
+    {
      "name": "consent",
      "required": true
     }
@@ -121,7 +129,7 @@
      "required": true
     },
     {
-     "name": "contact",
+     "name": "phone",
      "required": true
     },
     {
@@ -162,7 +170,7 @@
     },
     {
      "name": "email",
-     "required": true
+     "required": false
     },
     {
      "name": "area",
@@ -174,6 +182,10 @@
     },
     {
      "name": "file",
+     "required": false
+    },
+    {
+     "name": "comment",
      "required": false
     },
     {
@@ -199,6 +211,10 @@
     {
      "name": "phone",
      "required": true
+    },
+    {
+     "name": "comment",
+     "required": false
     },
     {
      "name": "consent",
@@ -234,6 +250,10 @@
     },
     {
      "name": "time",
+     "required": false
+    },
+    {
+     "name": "comment",
      "required": false
     },
     {

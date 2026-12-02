@@ -1,0 +1,45 @@
+{{ header }}
+{# potolki, этап 2: «Контакты». Адрес, телефон и часы — из настроек магазина (sql/potolki-frame.sql),
+   мессенджеры — оригинальные иконки из спрайта шапки. Форма — общая форма заявки (телефон и
+   комментарий, без e-mail): стандартная форма ocStore с e-mail заменена (задача #9). Карты нет:
+   внешние скрипты карт не подключаем (152-ФЗ) — ссылка на метро и ориентир. #}
+<main id="content" class="np-page">
+  <div class="container">
+    <ul class="breadcrumb">
+      {% for breadcrumb in breadcrumbs %}
+      <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="np-page__head"><h1>{{ heading_title }}</h1></div>
+    {{ content_top }}
+    <div class="np-page__grid">
+      <div class="np-article">
+        <h2>Шоурум и офис</h2>
+        <ul class="np-contacts np-contacts--light">
+          <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-pin"/></svg><span>{{ address }} (м. Люблино)</span></li>
+          <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-phone"/></svg><a href="tel:{{ telephone|replace({' ': '', '(': '', ')': '', '-': ''}) }}">{{ telephone }}</a></li>
+          {% if open %}<li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg><span>{{ open }}</span></li>{% endif %}
+        </ul>
+        <p class="np-footer__msg">
+          <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
+          <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+        </p>
+        {% if comment %}<div class="np-callout">{{ comment }}</div>{% endif %}
+        <h2>Как добраться</h2>
+        <p>Метро «Люблино», далее пешком по улице Люблинской до дома 141. Перед визитом в шоурум позвоните — подготовим образцы полотен и профилей.</p>
+        <h2>Выезд на замер</h2>
+        <p>Замер бесплатный по Москве и ближнему Подмосковью. Замерщик привозит образцы и считает смету на месте; минимальный заказ — 15 000 ₽ (минимальный выезд мастера или бригады).</p>
+        {{ column_left }}{{ column_right }}
+      </div>
+      <aside class="np-aside" aria-label="Форма обратной связи">
+        <div class="np-aside__card">
+          <h2>Напишите нам</h2>
+          <p>Оставьте телефон и вопрос — перезвоним в рабочее время.</p>
+          {% include 'potolki/template/np/lead_form.twig' with {uid: 'contact', form_id: 'contact', submit: 'Отправить', placeholder: 'Ваш вопрос или удобное время для звонка', variant: 'dark'} %}
+        </div>
+      </aside>
+    </div>
+    {{ content_bottom }}
+  </div>
+</main>
+{{ footer }}

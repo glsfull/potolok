@@ -2,13 +2,13 @@
 // Запуск: node --test site/production/tests/theme.test.mjs
 //
 // Задача #9 (02.12.2026): заказчик спрашивает, можно ли не покупать ключ Unishop2. Вариант без
-// покупки — тема default с дочерней темой naketano. Тест воспроизводит состояние боевой базы:
+// покупки — тема default с дочерней темой potolki. Тест воспроизводит состояние боевой базы:
 // тема default переустановлена при установке Unishop2, поэтому настроек theme_default_* нет совсем
 // (с config_theme=default витрина ответила бы «Error: A theme has not been assigned to this store!»).
 // Регрессия «ловушки удаления»: модуль «Настройки шаблона» удалён (таблицы uni_setting нет), а
 // модификация «Юнишоп2» включена — 500 на всех страницах; скрипт обязан остановиться и подсказать порядок.
 // Регрессия сбоя 02.12.2026: модификация «Юнишоп2» добавляет на главную модуль uni_home_banner, шаблон
-// которого есть только в теме unishop2, — с темой default главная отдаёт 500. Поэтому naketano — только
+// которого есть только в теме unishop2, — с темой default главная отдаёт 500. Поэтому potolki — только
 // при выключенной модификации, unishop2 — только при включённой (переключает админка, не скрипт).
 //
 // «Сервер» — временный каталог: SSH_CMD заменён на «env HOME=… bash -c». mysql — подделка на node,
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const THEME = join(ROOT, 'site/production/theme.sh');
 const REMOTE = join(ROOT, 'site/production/server/theme-remote.sh');
-const NAKETANO = join(ROOT, 'site/staging/theme/naketano');
+const POTOLKI = join(ROOT, 'site/staging/theme/potolki');
 const PHP = spawnSync('php', ['-v']).status === 0 ? 'php' : null;
 const skip = PHP ? false : 'нет PHP';
 const DB_PASSWORD = 'db-Secret-42';
@@ -159,11 +159,11 @@ test('theme.sh и theme-remote.sh: синтаксис bash, паролей в ф
 
 // Критерий 6 ТЗ 2.2.2: без зарубежных CDN. Шаблоны default ocStore грузят Google Fonts (шапка) и AddThis
 // (карточка товара и статья блога) — на боевом сайте 02.12.2026 AddThis нашла проверка в браузере.
-test('тема naketano: шаблоны не подключают скрипты, стили и шрифты со сторонних хостов (AddThis, Google Fonts)', () => {
-  const twigs = filesOf(join(NAKETANO, 'template')).filter((f) => f.endsWith('.twig'));
+test('тема potolki: шаблоны не подключают скрипты, стили и шрифты со сторонних хостов (AddThis, Google Fonts)', () => {
+  const twigs = filesOf(join(POTOLKI, 'template')).filter((f) => f.endsWith('.twig'));
   assert.ok(twigs.includes('product/product.twig') && twigs.includes('blog/article.twig'), 'AddThis убран из карточки и статьи');
   for (const f of twigs) {
-    const html = read(join(NAKETANO, 'template', f)).replace(/{#[\s\S]*?#}/g, '');
+    const html = read(join(POTOLKI, 'template', f)).replace(/{#[\s\S]*?#}/g, '');
     assert.doesNotMatch(html, /<(script|link|img|iframe)\b[^>]*\b(src|href)="(https?:)?\/\//i, f);
     assert.doesNotMatch(html, /addthis|googleapis|gstatic/i, f);
   }
@@ -180,7 +180,7 @@ test('MODE=status (по умолчанию): показывает тему и м
   assert.match(r.stdout, /модификации Unishop2 \(code status\): UniShop2 fix 1;UniShop2 template 1/);
   assert.match(r.stdout, /таблица potolki_uni_setting: есть/);
   assert.equal(read(w.dbFile), before);
-  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/naketano')));
+  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/potolki')));
   assert.ok(!existsSync(join(w.log, 'curl.log')), 'в режиме status витрина не проверяется');
   assert.ok(!(r.stdout + r.stderr).includes(LICENSE_KEY), 'ключ Unishop2 не попадает в вывод');
   assert.ok(!(r.stdout + r.stderr + mysqlLog(w)).includes(DB_PASSWORD), 'пароль MySQL не попадает в вывод и argv');
@@ -188,26 +188,26 @@ test('MODE=status (по умолчанию): показывает тему и м
   assert.doesNotMatch(mysqlLog(w), /UPDATE|INSERT|DELETE/);
 });
 
-test('MODE=naketano на боевом состоянии #9: файлы темы, все настройки default, config_theme=default, витрина проверена', { skip }, (t) => {
+test('MODE=potolki на боевом состоянии #9: файлы темы, все настройки default, config_theme=default, витрина проверена', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
   setMod(w, '0');
-  const r = run(w, { MODE: 'naketano' });
+  const r = run(w, { MODE: 'potolki' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /файлы naketano выложены/);
-  assert.match(r.stdout, /готово: тема витрины — default, каталог naketano/);
-  assert.match(r.stdout, /витрина https:\/\/natyazhnyye-potolki\.ru\/: 200, тема naketano/);
+  assert.match(r.stdout, /файлы potolki выложены/);
+  assert.match(r.stdout, /готово: тема витрины — default, каталог potolki/);
+  assert.match(r.stdout, /витрина https:\/\/natyazhnyye-potolki\.ru\/: 200, тема potolki/);
 
   // Файлы — те же, что в репозитории; временный каталог убран.
-  const dest = join(w.home, 'catalog/view/theme/naketano');
-  assert.deepEqual(filesOf(dest), filesOf(NAKETANO));
-  for (const f of ['template/common/header.twig', 'stylesheet/naketano.css']) assert.equal(read(join(dest, f)), read(join(NAKETANO, f)));
-  assert.ok(!existsSync(join(w.home, 'system/storage/.theme-naketano-new')));
+  const dest = join(w.home, 'catalog/view/theme/potolki');
+  assert.deepEqual(filesOf(dest), filesOf(POTOLKI));
+  for (const f of ['template/common/header.twig', 'stylesheet/potolki.css']) assert.equal(read(join(dest, f)), read(join(POTOLKI, f)));
+  assert.ok(!existsSync(join(w.home, 'system/storage/.theme-potolki-new')));
 
   // Без theme_default_status витрина ocStore останавливается — все 26 настроек должны появиться.
   assert.equal(setting(w, 'config_theme'), 'default');
   assert.equal(setting(w, 'theme_default_status'), '1');
-  assert.equal(setting(w, 'theme_default_directory'), 'naketano');
+  assert.equal(setting(w, 'theme_default_directory'), 'potolki');
   assert.equal(setting(w, 'theme_default_product_limit'), '15');
   assert.equal(setting(w, 'theme_default_image_thumb_width'), '228');
   assert.equal(setting(w, 'theme_default_image_location_height'), '50');
@@ -225,46 +225,76 @@ test('MODE=naketano на боевом состоянии #9: файлы темы
   assert.doesNotMatch(curl, /(^|\s)(-k|--insecure)(\s|$)/);
 });
 
-test('MODE=naketano повторно: файлы актуальны, копий нет; свои значения настроек default не затираются', { skip }, (t) => {
+test('MODE=potolki повторно: файлы актуальны, копий нет; свои значения настроек default не затираются', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
   setMod(w, '0');
-  assert.equal(run(w, { MODE: 'naketano' }).status, 0);
+  assert.equal(run(w, { MODE: 'potolki' }).status, 0);
   // Заказчик поменял в админке число товаров на странице.
   const d = db(w);
   d.setting.find((s) => s[1] === 'theme_default_product_limit')[2] = '30';
   writeFileSync(w.dbFile, JSON.stringify(d));
-  const r = run(w, { MODE: 'naketano' });
+  const r = run(w, { MODE: 'potolki' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /файлы naketano уже актуальны/);
+  assert.match(r.stdout, /файлы potolki уже актуальны/);
   assert.ok(!existsSync(join(w.home, 'system/storage/backup-theme')));
   assert.equal(setting(w, 'theme_default_product_limit'), '30');
   assert.equal(db(w).setting.filter((s) => s[0] === 'theme_default').length, 26);
 
   // Изменённая на сервере тема уходит в копию, на место встаёт версия из репозитория.
-  writeFileSync(join(w.home, 'catalog/view/theme/naketano/stylesheet/naketano.css'), '/* правка на сервере */');
-  const r2 = run(w, { MODE: 'naketano' });
+  writeFileSync(join(w.home, 'catalog/view/theme/potolki/stylesheet/potolki.css'), '/* правка на сервере */');
+  const r2 = run(w, { MODE: 'potolki' });
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
   const backups = readdirSync(join(w.home, 'system/storage/backup-theme'));
   assert.equal(backups.length, 1);
-  assert.match(backups[0], /^naketano\.\d{8}-\d{6}$/);
-  assert.equal(read(join(w.home, 'system/storage/backup-theme', backups[0], 'stylesheet/naketano.css')), '/* правка на сервере */');
-  assert.equal(read(join(w.home, 'catalog/view/theme/naketano/stylesheet/naketano.css')), read(join(NAKETANO, 'stylesheet/naketano.css')));
+  assert.match(backups[0], /^potolki\.\d{8}-\d{6}$/);
+  assert.equal(read(join(w.home, 'system/storage/backup-theme', backups[0], 'stylesheet/potolki.css')), '/* правка на сервере */');
+  assert.equal(read(join(w.home, 'catalog/view/theme/potolki/stylesheet/potolki.css')), read(join(POTOLKI, 'stylesheet/potolki.css')));
 });
 
-test('MODE=unishop2: возврат после naketano — config_theme=unishop2, файлы и настройки default остаются', { skip }, (t) => {
+test('MODE=potolki: PHP-файлы приёма заявок (site/staging/ocstore) выложены, заменённые — в копии; прежний каталог naketano — в резерве', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
   setMod(w, '0');
-  assert.equal(run(w, { MODE: 'naketano' }).status, 0);
+  // Прежнее рабочее название темы (до решения заказчика 02.12.2026) и старая версия контроллера.
+  mkdirSync(join(w.home, 'catalog/view/theme/naketano/template/common'), { recursive: true });
+  writeFileSync(join(w.home, 'catalog/view/theme/naketano/template/common/header.twig'), 'old header');
+  mkdirSync(join(w.home, 'catalog/controller/api/np'), { recursive: true });
+  writeFileSync(join(w.home, 'catalog/controller/api/np/lead.php'), '<?php // old');
+  const r = run(w, { MODE: 'potolki' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const f of ['catalog/controller/api/np/lead.php', 'system/library/np/leadform.php']) {
+    assert.equal(read(join(w.home, f)), read(join(ROOT, 'site/staging/ocstore', f)), f);
+    assert.match(r.stdout, new RegExp(`PHP: выложен ${f.replace(/[./]/g, '\\$&')}`));
+  }
+  const [bk] = readdirSync(join(w.home, 'system/storage/backup-ocstore'));
+  assert.equal(read(join(w.home, 'system/storage/backup-ocstore', bk, 'catalog/controller/api/np/lead.php')), '<?php // old');
+  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/naketano')), 'каталог naketano убран с витрины');
+  const legacy = readdirSync(join(w.home, 'system/storage/backup-theme')).filter((d) => d.startsWith('naketano.legacy.'));
+  assert.equal(legacy.length, 1);
+  assert.equal(read(join(w.home, 'system/storage/backup-theme', legacy[0], 'template/common/header.twig')), 'old header');
+  assert.ok(!existsSync(join(w.home, 'system/storage/.ocstore-new')));
+
+  // Повторно: файлы совпадают — ничего не копируется.
+  const r2 = run(w, { MODE: 'potolki' });
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.doesNotMatch(r2.stdout, /PHP: выложен/);
+  assert.equal(readdirSync(join(w.home, 'system/storage/backup-ocstore')).length, 1);
+});
+
+test('MODE=unishop2: возврат после potolki — config_theme=unishop2, файлы и настройки default остаются', { skip }, (t) => {
+  const w = makeWorld();
+  t.after(() => rmSync(w.dir, { recursive: true, force: true }));
+  setMod(w, '0');
+  assert.equal(run(w, { MODE: 'potolki' }).status, 0);
   setMod(w, '1');
   const r = run(w, { MODE: 'unishop2' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /готово: тема витрины — unishop2/);
   assert.match(r.stdout, /витрина https:\/\/natyazhnyye-potolki\.ru\/: 200, тема unishop2/);
   assert.equal(setting(w, 'config_theme'), 'unishop2');
-  assert.equal(setting(w, 'theme_default_directory'), 'naketano');
-  assert.ok(existsSync(join(w.home, 'catalog/view/theme/naketano/template/common/header.twig')));
+  assert.equal(setting(w, 'theme_default_directory'), 'potolki');
+  assert.ok(existsSync(join(w.home, 'catalog/view/theme/potolki/template/common/header.twig')));
 });
 
 test('регрессия #9 (ловушка удаления): модуль «Настройки шаблона» удалён при включённой модификации — стоп с подсказкой', { skip }, (t) => {
@@ -272,19 +302,19 @@ test('регрессия #9 (ловушка удаления): модуль «Н
   broken.tables = broken.tables.filter((x) => x !== 'potolki_uni_setting');
   const w = makeWorld({ db: broken });
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
-  for (const mode of ['status', 'naketano', 'unishop2']) {
+  for (const mode of ['status', 'potolki', 'unishop2']) {
     const r = run(w, { MODE: mode });
     assert.notEqual(r.status, 0, mode);
     assert.match(r.stderr, /модификация «Юнишоп2» включена, а таблицы potolki_uni_setting нет — витрина отдаёт 500/);
     assert.match(r.stderr, /shablon-bez-pokupki\.md/);
   }
   assert.equal(setting(w, 'config_theme'), 'unishop2');
-  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/naketano')));
+  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/potolki')));
   // Модификации выключены (Unishop2 удалён по порядку) — таблица не нужна, переключение проходит.
   const d = db(w);
   d.modification = d.modification.map(([c]) => [c, '0']);
   writeFileSync(w.dbFile, JSON.stringify(d));
-  const r = run(w, { MODE: 'naketano' });
+  const r = run(w, { MODE: 'potolki' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(setting(w, 'config_theme'), 'default');
 });
@@ -293,7 +323,7 @@ test('витрина без стилей выбранной темы или не
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
   setMod(w, '0');
-  const r = run(w, { MODE: 'naketano', NP_TEST_HTTP: '500' });
+  const r = run(w, { MODE: 'potolki', NP_TEST_HTTP: '500' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /код 500/);
   assert.match(r.stderr, /нажмите «Обновить» в «Модификаторах»/);
@@ -305,22 +335,22 @@ test('витрина без стилей выбранной темы или не
   assert.equal(read(join(w.log, 'curl.log')).trim().split('\n').length, 1);
 });
 
-test('регрессия сбоя 02.12.2026: naketano при включённой модификации «Юнишоп2», unishop2 при выключенной — стоп до изменений', { skip }, (t) => {
+test('регрессия сбоя 02.12.2026: potolki при включённой модификации «Юнишоп2», unishop2 при выключенной — стоп до изменений', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
   const before = read(w.dbFile);
-  let r = run(w, { MODE: 'naketano' });
+  let r = run(w, { MODE: 'potolki' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /модификация «Юнишоп2» включена — с темой default главная отдаёт 500 \(модуль uni_home_banner без шаблона\)/);
   assert.match(r.stderr, /Модификаторы → «Юнишоп2» → «Отключить», затем «Обновить»/);
   assert.equal(read(w.dbFile), before);
-  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/naketano')));
+  assert.ok(!existsSync(join(w.home, 'catalog/view/theme/potolki')));
   assert.ok(!existsSync(join(w.log, 'curl.log')));
   assert.doesNotMatch(mysqlLog(w), /UPDATE|INSERT|DELETE/);
 
   // После отключения — переход; вернуться на Unishop2, не включив модификацию, нельзя.
   setMod(w, '0');
-  assert.equal(run(w, { MODE: 'naketano' }).status, 0);
+  assert.equal(run(w, { MODE: 'potolki' }).status, 0);
   r = run(w, { MODE: 'unishop2' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /модификация «Юнишоп2» выключена или удалена — тема Unishop2 без неё не работает/);
@@ -356,18 +386,18 @@ test('ocStore не установлен, другой домен, неверны
   const empty = makeWorld({ installed: false });
   const other = makeWorld({ host: 'naketano.ru' });
   t.after(() => { rmSync(empty.dir, { recursive: true, force: true }); rmSync(other.dir, { recursive: true, force: true }); });
-  let r = run(empty, { MODE: 'naketano' });
+  let r = run(empty, { MODE: 'potolki' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /ocStore не установлен/);
-  r = run(other, { MODE: 'naketano' });
+  r = run(other, { MODE: 'potolki' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /это другой сайт/);
   const before = read(other.dbFile);
   for (const [k, v, msg] of [['MODE', 'remove', /MODE/], ['SITE_HOST', 'https://x.ru/', /SITE_HOST/], ['PHP_BIN', 'php; rm -rf ~', /PHP_BIN/], ['CHECK', 'yes', /CHECK/]]) {
-    r = run(other, { MODE: 'naketano', [k]: v });
+    r = run(other, { MODE: 'potolki', [k]: v });
     assert.notEqual(r.status, 0, k);
     assert.match(r.stderr, msg);
   }
   assert.equal(read(other.dbFile), before);
-  assert.ok(!existsSync(join(other.home, 'catalog/view/theme/naketano')));
+  assert.ok(!existsSync(join(other.home, 'catalog/view/theme/potolki')));
 });

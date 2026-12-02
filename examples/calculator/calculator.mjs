@@ -14,7 +14,7 @@ export const AREA_TIERS = Object.freeze([100, 40, 25, 15, 5]);
 
 export const DEFAULT_PRICING = Object.freeze({
   currency: 'RUB',
-  minOrder: 6000, // минимальная сумма заказа, ₽ (own)
+  minOrder: 15000, // минимальный заказ = минимальный выезд мастера или бригады, ₽ (решение заказчика 02.12.2026, issue #9; было 6 000)
   // цена полотна, ₽/м², по ступеням AREA_TIERS (от 100 / 40 / 25 / 15 / 5 м²)
   canvas: Object.freeze({
     matte: { title: 'Матовое ПВХ (MSD)', material: 'pvc', tiers: [319, 365, 398, 438, 487] }, // 319 — цена «от» (Q9, 01.12.2026)

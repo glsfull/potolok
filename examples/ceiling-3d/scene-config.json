@@ -1,286 +1,87 @@
 {
-  "version": 1,
+  "version": 2,
   "film": "MSD",
-  "room": {
-    "w": 640,
-    "d": 520,
-    "h": 300,
-    "gap": 36,
-    "niche": 64
-  },
+  "room": { "w": 5.6, "d": 4.6, "h": 2.8, "gap": 0.06, "niche": 0.16 },
   "steps": [
     {
       "id": "room",
       "title": "Готовый потолок за 1 день",
-      "text": "Так выглядит натяжной потолок на плёнке MSD после монтажа нашей бригады: ровная плоскость, свет встроен, на мебели — ни пылинки. Нажмите на любой светильник, чтобы узнать, что это.",
-      "camera": {
-        "rx": 12,
-        "ry": -18,
-        "zoom": 0,
-        "focus": [
-          0,
-          -30,
-          0
-        ]
-      },
+      "text": "Так выглядит гостиная с натяжным потолком на плёнке MSD после монтажа нашей бригады: ровная плоскость, свет встроен, шторы выходят прямо из потолка, на мебели — ни пылинки. Нажмите на любую точку — светильник, гардину, трубу, датчик — чтобы узнать, что это и сколько стоит.",
+      "camera": { "rx": 13, "ry": -24, "dist": 3.6, "fov": 58, "focus": [0.35, 1.95, -0.55] },
       "explode": 0,
-      "highlight": [
-        "lights"
-      ]
+      "highlight": ["lights"]
     },
     {
       "id": "canvas",
       "title": "Полотно MSD",
-      "text": "Полотно опускается, чтобы показать, что над ним: бетонная плита остаётся нетронутой, а плёнка MSD держит до 100 литров воды на 1 м² при протечке сверху. Переключите фактуру: мат, сатин, глянец.",
-      "camera": {
-        "rx": 38,
-        "ry": -8,
-        "zoom": 120,
-        "focus": [
-          0,
-          -60,
-          0
-        ]
-      },
-      "explode": 70,
-      "highlight": [
-        "canvas"
-      ]
+      "text": "Полотно опускается, чтобы показать, что над ним: бетонная плита остаётся нетронутой, а закладные под люстру, гардину и шкаф-купе, проводка и площадки под светильники ставятся до натяжки. Плёнка MSD держит до 100 литров воды на 1 м² при протечке сверху. Переключите фактуру: мат, сатин, глянец.",
+      "camera": { "rx": 12, "ry": -20, "dist": 3.9, "fov": 56, "focus": [0.1, 2.35, -0.7] },
+      "explode": 0.55,
+      "highlight": ["canvas"]
     },
     {
       "id": "baguette",
       "title": "Пластиковый багет",
-      "text": "Стандартный крепёж: ПВХ-багет на стене держит гарпун полотна, маскировочная вставка закрывает технологический зазор. Быстро, недорого, подходит для любой комнаты.",
-      "camera": {
-        "rx": 6,
-        "ry": 0,
-        "zoom": 470,
-        "focus": [
-          0,
-          -60,
-          -260
-        ]
-      },
+      "text": "Стандартный крепёж: ПВХ-багет на стене держит гарпун полотна, маскировочная вставка закрывает технологический зазор. Быстро, недорого, подходит для любой комнаты. Вместо багета можно поставить теневой или бесщелевой профиль.",
+      "camera": { "rx": 8, "ry": 68, "dist": 0.17, "fov": 40, "focus": [0.62, 2.755, -2.272] },
       "explode": 0,
-      "highlight": [
-        "baguette"
-      ]
+      "highlight": ["baguette"]
     },
     {
       "id": "floating",
       "title": "Парящий потолок на алюминиевом профиле",
       "text": "Алюминиевый профиль с каналом под светодиодную ленту: свет идёт по контуру, и потолок как будто висит в воздухе. Профиль жёсткий, лента меняется без демонтажа полотна.",
-      "camera": {
-        "rx": 6,
-        "ry": -82,
-        "zoom": 470,
-        "focus": [
-          -320,
-          -55,
-          0
-        ]
-      },
+      "camera": { "rx": 8, "ry": 32, "dist": 0.3, "fov": 40, "focus": [-2.775, 2.75, 0.2] },
       "explode": 0,
-      "highlight": [
-        "floating"
-      ]
+      "highlight": ["floating"]
     },
     {
       "id": "niche",
       "title": "Ниша под шторы",
-      "text": "Карниз спрятан в нише над окном: шторы выходят прямо из потолка, крепежа не видно. Нишу делаем в том же монтаже, что и полотно.",
-      "camera": {
-        "rx": 6,
-        "ry": 80,
-        "zoom": 400,
-        "focus": [
-          300,
-          -55,
-          -40
-        ]
-      },
+      "text": "Карниз спрятан в нише над окном: шторы выходят прямо из потолка, крепежа не видно. Нишу делаем в том же монтаже, что и полотно; в ней же — подсветка штор и электрокарниз.",
+      "camera": { "rx": 6, "ry": -30, "dist": 0.6, "fov": 40, "focus": [2.66, 2.7, 1.4] },
       "explode": 0,
-      "highlight": [
-        "niche"
-      ]
+      "highlight": ["niche"]
     }
   ],
   "hotspots": [
-    {
-      "code": "spot",
-      "kind": "light",
-      "host": "canvas",
-      "left": 14,
-      "top": 25,
-      "copies": [
-        [
-          14,
-          50
-        ],
-        [
-          14,
-          75
-        ],
-        [
-          86,
-          25
-        ],
-        [
-          86,
-          75
-        ]
-      ],
-      "steps": [
-        "room",
-        "canvas"
-      ],
-      "title": "Точечный светильник GX53, 9 Вт",
-      "text": "Встраивается в полотно через термокольцо; не греет плёнку. Ставим по сетке из расчёта 1 светильник на 1,5–2 м².",
-      "priceCode": "items.spotLight",
-      "url": "/uslugi/ustanovka-svetilnikov/"
-    },
-    {
-      "code": "chandelier",
-      "kind": "light",
-      "host": "canvas",
-      "left": 50,
-      "top": 48,
-      "steps": [
-        "room",
-        "canvas"
-      ],
-      "title": "Люстра на закладной",
-      "text": "Под люстру заранее ставим закладную на плите, чтобы вес не давил на полотно. Подойдёт и крюк, и монтажная планка.",
-      "priceCode": "items.chandelier",
-      "url": "/uslugi/ustanovka-svetilnikov/"
-    },
-    {
-      "code": "lightLine",
-      "kind": "light",
-      "host": "canvas",
-      "left": 50,
-      "top": 84,
-      "steps": [
-        "room",
-        "canvas"
-      ],
-      "title": "Световая линия",
-      "text": "Встроенный профиль со светодиодной лентой и рассеивателем: линия света прямо в потолке, вместо люстры или вместе с ней.",
-      "priceCode": "items.lightLineM",
-      "url": "/vidy/so-svetovymi-liniyami/"
-    },
-    {
-      "code": "track",
-      "kind": "light",
-      "host": "canvas",
-      "left": 68,
-      "top": 50,
-      "steps": [
-        "room",
-        "canvas"
-      ],
-      "title": "Магнитная трековая система",
-      "text": "Шинопровод утоплен в потолок, светильники снимаются и переставляются без инструмента: свет над столом, картиной или кухней.",
-      "priceCode": "items.trackM",
-      "url": "/vidy/so-svetovymi-liniyami/"
-    },
-    {
-      "code": "canvas",
-      "kind": "node",
-      "host": "canvas",
-      "left": 32,
-      "top": 30,
-      "steps": [
-        "canvas"
-      ],
-      "title": "Полотно MSD",
-      "text": "ПВХ-плёнка MSD: сертификаты пожарной и санитарной безопасности, без запаха, фактуры мат, сатин и глянец, гарантия производителя.",
-      "priceCode": "canvas.matte",
-      "url": "/vidy/matovye/"
-    },
-    {
-      "code": "baguette",
-      "kind": "node",
-      "host": "baguette",
-      "left": 30,
-      "top": 41,
-      "steps": [
-        "baguette"
-      ],
-      "title": "Пластиковый багет",
-      "text": "ПВХ-профиль крепится к стене через 8–10 см, гарпун полотна защёлкивается в нём. Подходит для ровных и неровных стен.",
-      "priceCode": "profile.standard",
-      "url": "/ceny/"
-    },
-    {
-      "code": "insert",
-      "kind": "node",
-      "host": "baguette",
-      "left": 18,
-      "top": 60,
-      "steps": [
-        "baguette"
-      ],
-      "title": "Маскировочная вставка",
-      "text": "Гибкая вставка закрывает зазор 5–10 мм между полотном и стеной. Белая или в цвет стены.",
-      "priceCode": "insert.white",
-      "url": "/ceny/"
-    },
-    {
-      "code": "floatingProfile",
-      "kind": "node",
-      "host": "floating",
-      "left": 25,
-      "top": 42,
-      "steps": [
-        "floating"
-      ],
-      "title": "Алюминиевый профиль парящего потолка",
-      "text": "Жёсткий алюминиевый профиль с каналом под ленту и рассеивателем. Даёт ровный контур света без пятен.",
-      "priceCode": "profile.floating",
-      "url": "/vidy/paryashchie/"
-    },
-    {
-      "code": "ledStrip",
-      "kind": "light",
-      "host": "floating",
-      "left": 36,
-      "top": 58,
-      "steps": [
-        "floating"
-      ],
-      "title": "Светодиодная лента контура",
-      "text": "Тёплый, нейтральный или RGB-свет; диммер и управление с телефона по желанию.",
-      "priceCode": "items.ledStripM",
-      "url": "/vidy/paryashchie/"
-    },
-    {
-      "code": "niche",
-      "kind": "node",
-      "host": "niche",
-      "left": 58,
-      "top": 39,
-      "steps": [
-        "niche"
-      ],
-      "title": "Ниша под шторы",
-      "text": "Короб из бруса или ГКЛ по ширине окна, полотно примыкает к нему. Глубина 10–15 см — под два ряда штор.",
-      "priceCode": "items.curtainNicheM",
-      "url": "/uslugi/skrytyy-karniz/"
-    },
-    {
-      "code": "hiddenCornice",
-      "kind": "node",
-      "host": "niche",
-      "left": 73,
-      "top": 24,
-      "steps": [
-        "niche"
-      ],
-      "title": "Скрытый карниз",
-      "text": "Двухрядный алюминиевый карниз внутри ниши; можно поставить электропривод.",
-      "priceCode": "items.hiddenCorniceM",
-      "url": "/uslugi/skrytyy-karniz/"
-    }
+    { "code": "spot", "kind": "light", "host": "canvas", "left": 11, "top": 37, "copies": [[11, 65.2], [11, 91.3], [89.2, 26.1], [55.1, 89.1], [88.2, 92.4]], "steps": ["room"], "title": "Точечный светильник GX53, 9 Вт", "text": "Встраивается в полотно через термокольцо; не греет плёнку. Ставим по сетке из расчёта 1 светильник на 1,5–2 м².", "priceCode": "items.spotLight", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "chandelier", "kind": "light", "host": "canvas", "left": 55.1, "top": 39.1, "steps": ["room"], "title": "Люстра на закладной", "text": "Под люстру заранее ставим закладную на плите, чтобы вес не давил на полотно. Подойдёт и крюк, и монтажная планка.", "priceCode": "items.chandelier", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "pendant", "kind": "light", "host": "canvas", "left": 73.5, "top": 69.6, "copies": [[84.6, 69.6]], "steps": ["room"], "title": "Подвесные светильники над столом", "text": "Подвесы вешаем на крюк-закладную, провод выводим через термокольцо. Высоту подвеса подбираем по столу — обычно 70–80 см от столешницы.", "priceCode": "items.chandelierHook", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "lightLine", "kind": "light", "host": "canvas", "left": 33.1, "top": 58.7, "steps": ["room"], "title": "Световая линия", "text": "Встроенный профиль со светодиодной лентой и рассеивателем: линия света прямо в потолке, вместо люстры или вместе с ней.", "priceCode": "items.lightLineM", "url": "/vidy/so-svetovymi-liniyami/" },
+    { "code": "track", "kind": "light", "host": "canvas", "left": 55.1, "top": 18.5, "steps": ["room"], "title": "Магнитная трековая система", "text": "Шинопровод утоплен в потолок, светильники снимаются и переставляются без инструмента: свет над диваном, картиной или кухней.", "priceCode": "items.trackM", "url": "/vidy/so-svetovymi-liniyami/" },
+    { "code": "secondLevel", "kind": "node", "host": "canvas", "left": 67.1, "top": 58.7, "steps": ["room"], "title": "Второй уровень с подсветкой", "text": "Короб над обеденной зоной: зонирует комнату и прячет проводку подвесов. По контуру — светодиодная лента, свет мягко уходит на полотно.", "priceCode": "items.secondLevelLitM", "url": "/vidy/dvuhurovnevye/" },
+    { "code": "surfaceSpot", "kind": "light", "host": "canvas", "left": 14.7, "top": 18.5, "steps": ["room"], "title": "Накладной светильник над шкафом", "text": "Светильник-цилиндр крепится на закладную и не требует выреза в полотне большого диаметра: удобно светить на фасад шкафа-купе или в прихожей.", "priceCode": "items.spotLight", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "curtainRail", "kind": "mount", "host": "canvas", "left": 87.3, "top": 3.3, "steps": ["room"], "title": "Гардина над балконной дверью", "text": "Потолочная шина для тюля крепится к брусу-закладной над полотном: гардина не провиснет и не порвёт плёнку. Длину подбираем по проёму с запасом 20–30 см.", "priceCode": "items.curtainRailM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "pipe", "kind": "mount", "host": "canvas", "left": 97.4, "top": 33.7, "steps": ["room"], "title": "Обвод трубы отопления", "text": "Полотно аккуратно обходит стояк: вокруг трубы — закладное кольцо и декоративная накладка, зазор не виден, плёнка не касается горячей трубы.", "priceCode": "items.pipe", "url": "/uslugi/ustanovka/" },
+    { "code": "conditioner", "kind": "mount", "host": "wallBack", "left": 46, "top": 12.5, "steps": ["room"], "title": "Кондиционер: трасса над полотном", "text": "Фреоновую трассу и дренаж прокладываем по плите до натяжки, полотно обходит блок по контуру. После монтажа трассы не видно.", "priceCode": "items.conditioner", "url": "/uslugi/ustanovka/" },
+    { "code": "vent", "kind": "mount", "host": "canvas", "left": 69.9, "top": 45.7, "steps": ["room"], "title": "Диффузор вентиляции", "text": "Воздуховод приточной вентиляции выводим через полотно: решётку ставим на закладное кольцо в одной плоскости с потолком.", "priceCode": "items.conditioner", "url": "/uslugi/ustanovka/" },
+    { "code": "smokeDetector", "kind": "mount", "host": "canvas", "left": 44.1, "top": 69.6, "steps": ["room"], "title": "Датчик дыма", "text": "Пожарный извещатель крепим на площадку-закладную, провод шлейфа прокладываем над полотном. Нужен в квартирах по требованиям управляющей компании.", "priceCode": null, "url": "/uslugi/ustanovka/" },
+    { "code": "speaker", "kind": "mount", "host": "canvas", "left": 36.8, "top": 27.2, "copies": [[73.5, 27.2]], "steps": ["room"], "title": "Встроенная акустика", "text": "Потолочные динамики стоят на закладных площадках, кабель спрятан над полотном. Видна только тонкая решётка в цвет потолка.", "priceCode": null, "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "hatch", "kind": "mount", "host": "canvas", "left": 91.9, "top": 13, "steps": ["room"], "title": "Ревизионный люк", "text": "Скрытый люк в полотне — доступ к распределительной коробке или клапану вентиляции. Крышка натянута тем же полотном, люк почти не виден.", "priceCode": null, "url": "/uslugi/ustanovka/" },
+    { "code": "canvas", "kind": "material", "host": "canvas", "left": 29.4, "top": 37, "steps": ["canvas"], "title": "Полотно MSD", "text": "ПВХ-плёнка MSD: сертификаты пожарной и санитарной безопасности, без запаха, фактуры мат, сатин и глянец, гарантия производителя.", "priceCode": "canvas.matte", "url": "/vidy/matovye/" },
+    { "code": "seam", "kind": "node", "host": "canvas", "left": 55.1, "top": 56.5, "steps": ["canvas"], "title": "Полотно без шва", "text": "Плёнка MSD шириной до 5 м закрывает эту комнату целиком. Если комната шире рулона, полотна спаивают — шов тонкий и прямой.", "priceCode": "items.seamM", "url": "/vidy/matovye/" },
+    { "code": "coldStretch", "kind": "material", "host": "canvas", "left": 68, "top": 63, "steps": ["canvas"], "title": "Полотно Cold Stretch", "text": "ПВХ-плёнка холодного монтажа: натягивается без тепловой пушки. Подходит для комнат с мебелью, картинами и техникой, которую нельзя греть.", "priceCode": "canvas.coldStretch", "url": "/vidy/pvh-ili-tkanevye/" },
+    { "code": "descor", "kind": "material", "host": "canvas", "left": 46, "top": 78.3, "steps": ["canvas"], "title": "Тканевое полотно Descor", "text": "Полиэфирная ткань с пропиткой: матовая фактура, дышит, не боится холода — для дачи и неотапливаемой лоджии.", "priceCode": "canvas.descor", "url": "/vidy/tkanevye/" },
+    { "code": "clipso", "kind": "material", "host": "canvas", "left": 80.9, "top": 23.9, "steps": ["canvas"], "title": "Тканевое полотно Clipso", "text": "Премиальная ткань из Швейцарии: бесшовно до 5 м, акустические и звукопоглощающие серии.", "priceCode": "canvas.clipso", "url": "/vidy/tkanevye/" },
+    { "code": "wardrobe", "kind": "mount", "host": "slab", "left": 14.3, "top": 13, "steps": ["canvas"], "title": "Закладная под шкаф-купе", "text": "Брус по линии шкафа крепим к плите до натяжки: верхняя направляющая шкафа-купе встаёт на него, а полотно примыкает к шкафу ровно, без щели.", "priceCode": "items.wallReinforcementM", "url": "/uslugi/ustanovka/" },
+    { "code": "chandelierMount", "kind": "mount", "host": "slab", "left": 53.6, "top": 39.1, "steps": ["canvas"], "title": "Закладная под люстру", "text": "Площадка из фанеры или бруса на регулируемых подвесах: выставляем точно в уровень будущего полотна. Держит люстру до 20 кг.", "priceCode": "items.chandelierHook", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "spotMount", "kind": "mount", "host": "slab", "left": 10.7, "top": 37, "steps": ["canvas"], "title": "Площадки под светильники", "text": "Под каждый точечный светильник — универсальная площадка на подвесе. По ней потом вырезаем отверстие, и светильник стоит ровно.", "priceCode": "items.spotLight", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "curtainRailMount", "kind": "mount", "host": "slab", "left": 84.8, "top": 3.3, "steps": ["canvas"], "title": "Закладная под гардину", "text": "Брус под потолочную шину крепим к плите на всю длину гардины, по нему потом ставим шину через полотно.", "priceCode": "items.curtainRailCeilingM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "wiring", "kind": "mount", "host": "slab", "left": 32.1, "top": 54.3, "steps": ["canvas"], "title": "Проводка в гофре", "text": "Кабель к светильникам ведём по плите в негорючей гофре с креплением через 50 см — так требует ПУЭ, а доступ к соединениям остаётся через светильники.", "priceCode": "items.wiringM", "url": "/uslugi/ustanovka-svetilnikov/" },
+    { "code": "dismantling", "kind": "node", "host": "slab", "left": 67.9, "top": 76.1, "steps": ["canvas"], "title": "Демонтаж старого потолка", "text": "Старое натяжное полотно, плитку или рейку снимаем в тот же день, плиту при необходимости грунтуем от пыли.", "priceCode": "items.dismantlingM2", "url": "/uslugi/demontazh/" },
+    { "code": "baguette", "kind": "node", "host": "baguette", "left": 4, "top": 42, "steps": ["baguette"], "title": "Пластиковый багет", "text": "ПВХ-профиль крепится к стене через 8–10 см, гарпун полотна защёлкивается в нём. Подходит для ровных и неровных стен.", "priceCode": "profile.standard", "url": "/ceny/" },
+    { "code": "harpoon", "kind": "node", "host": "baguette", "left": 7, "top": 46, "steps": ["baguette"], "title": "Гарпун и натяжка полотна", "text": "По краю полотна приварен жёсткий гарпун. Полотно греем, натягиваем и заводим гарпун в багет — после остывания плёнка сама выравнивается в плоскость.", "priceCode": "install.pvc", "url": "/uslugi/ustanovka/" },
+    { "code": "insert", "kind": "node", "host": "baguette", "left": 5, "top": 52, "steps": ["baguette"], "title": "Маскировочная вставка", "text": "Гибкая вставка закрывает зазор 5–10 мм между полотном и стеной. Белая или в цвет стены.", "priceCode": "insert.white", "url": "/ceny/" },
+    { "code": "shadowProfile", "kind": "node", "host": "wallBack", "left": 58, "top": 3, "steps": ["baguette"], "title": "Теневой профиль", "text": "Вместо багета и вставки — ровный теневой зазор 8 мм между стеной и полотном. Выглядит как в дизайнерском интерьере.", "priceCode": "profile.shadow", "url": "/vidy/tenevye/" },
+    { "code": "seamlessProfile", "kind": "node", "host": "wallBack", "left": 55.5, "top": 3, "steps": ["baguette"], "title": "Бесщелевой профиль", "text": "Полотно примыкает к стене без щели и вставки, как будто потолок оштукатурен. Профиль EuroKraab и аналоги.", "priceCode": "profile.seamless", "url": "/vidy/besshchelevye/" },
+    { "code": "floatingProfile", "kind": "node", "host": "floating", "left": 3, "top": 40, "steps": ["floating"], "title": "Алюминиевый профиль парящего потолка", "text": "Жёсткий алюминиевый профиль с каналом под ленту и рассеивателем. Даёт ровный контур света без пятен.", "priceCode": "profile.floating", "url": "/vidy/paryashchie/" },
+    { "code": "ledStrip", "kind": "light", "host": "floating", "left": 10, "top": 50, "steps": ["floating"], "title": "Светодиодная лента контура", "text": "Тёплый, нейтральный или RGB-свет; диммер и управление с телефона по желанию.", "priceCode": "items.ledStripM", "url": "/vidy/paryashchie/" },
+    { "code": "drywallWall", "kind": "mount", "host": "wallLeft", "left": 53, "top": 4, "steps": ["floating"], "title": "Стена из гипсокартона", "text": "В перегородку из ГКЛ профиль крепим на анкеры-бабочки или к закладному брусу: держит так же надёжно, как бетон.", "priceCode": "wall.drywall", "url": "/ceny/" },
+    { "code": "niche", "kind": "node", "host": "niche", "left": 9, "top": 22, "steps": ["niche"], "title": "Ниша под шторы", "text": "Ниша по ширине окна между стеной и брусом, полотно примыкает к брусу. Ширина 10–15 см — под два ряда штор.", "priceCode": "items.curtainNicheM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "hiddenCornice", "kind": "node", "host": "niche", "left": 14, "top": 4, "steps": ["niche"], "title": "Скрытый карниз", "text": "Двухрядный алюминиевый карниз внутри ниши: тюль и шторы двигаются независимо.", "priceCode": "items.hiddenCorniceM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "nicheBeam", "kind": "mount", "host": "niche", "left": 35, "top": 12, "steps": ["niche"], "title": "Брус-закладная ниши", "text": "Брус по всей длине ниши крепим к плите: к нему ставим профиль полотна, и край ниши получается идеально прямым.", "priceCode": "items.wallReinforcementM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "nicheLight", "kind": "light", "host": "niche", "left": 29, "top": 20, "steps": ["niche"], "title": "Подсветка штор из ниши", "text": "Светодиодная лента на брусе светит вниз по шторам: вечером окно мягко подсвечено, а источника не видно.", "priceCode": "items.ledStripM", "url": "/uslugi/skrytyy-karniz/" },
+    { "code": "curtainMotor", "kind": "mount", "host": "niche", "left": 19, "top": 18, "steps": ["niche"], "title": "Электрокарниз", "text": "Мотор прячется в нише вместе с карнизом: шторы открываются с пульта, телефона или по расписанию. Розетку закладываем при монтаже потолка.", "priceCode": null, "url": "/uslugi/skrytyy-karniz/" }
   ]
 }

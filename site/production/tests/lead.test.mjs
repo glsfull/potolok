@@ -1,0 +1,191 @@
+// Приём заявок с форм боевого сайта (задача #9, этап 2: «форма — телефон и комментарий, без e-mail»).
+// PHP-оверлей ocStore: site/staging/ocstore/system/library/np/leadform.php (проверка полей) и
+// catalog/controller/api/np/lead.php (маршрут api/np/lead). Контроллер проверяется в поддельном
+// окружении ocStore: Controller, request/response/config/db/url/load — заглушки, запросы к базе
+// записываются, письмо не отправляется. Без php тесты пропускаются (в CI — PHP 7.4, как на хостинге).
+// Запуск: node --test site/production/tests/lead.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const OVERLAY = join(ROOT, 'site/staging/ocstore');
+const LIB = join(OVERLAY, 'system/library/np/leadform.php');
+const CONTROLLER = join(OVERLAY, 'catalog/controller/api/np/lead.php');
+const hasPhp = spawnSync('php', ['-v'], { stdio: 'ignore' }).status === 0;
+const skip = hasPhp ? false : 'php не установлен';
+
+/** Выполняет PHP-код (без <?php) и возвращает JSON, который он напечатал. */
+function php(code) {
+  const dir = mkdtempSync(join(tmpdir(), 'np-lead-'));
+  try {
+    const file = join(dir, 'run.php');
+    writeFileSync(file, `<?php\n${code}\n`);
+    const r = spawnSync('php', [file], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    return JSON.parse(r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const validate = (input, now = 1000) => php(`require ${JSON.stringify(LIB)};
+echo json_encode(NpLeadForm::validate(json_decode(${JSON.stringify(JSON.stringify(input))}, true), ${now}), JSON_UNESCAPED_UNICODE);`);
+
+const GOOD = { form_id: 'zamer', phone: '+7 (916) 123-45-67', name: 'Анна', comment: 'Кухня 12 м²', consent: '1', ts: '990' };
+
+test('php -l: файлы оверлея без синтаксических ошибок', { skip }, () => {
+  for (const f of [LIB, CONTROLLER]) {
+    const r = spawnSync('php', ['-l', f], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  }
+});
+
+test('NpLeadForm::validate: телефон обязателен, имя и комментарий по желанию, согласие обязательно', { skip }, () => {
+  const ok = validate(GOOD);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.spam, []);
+  assert.equal(ok.lead.phone, '+79161234567');
+  assert.equal(ok.lead.type, 'zamer');
+  assert.equal(ok.lead.fill_seconds, 10);
+
+  const onlyPhone = validate({ phone: '89161234567', consent: '1' });
+  assert.equal(onlyPhone.ok, true, 'хватает телефона и согласия');
+  assert.equal(onlyPhone.lead.phone, '+79161234567');
+
+  const bad = validate({ phone: '123', name: '<b>1</b>', consent: '' });
+  assert.equal(bad.ok, false);
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['consent', 'name', 'phone']);
+  assert.ok(!('email' in bad.errors) && !('email' in bad.lead), 'e-mail не спрашиваем');
+
+  for (const phone of ['+7 (111) 111-11-11', '+7 (000) 123-45-67', '+1 202 555 0100']) {
+    assert.equal(validate({ ...GOOD, phone }).errors.phone !== undefined, true, phone);
+  }
+  assert.ok(validate({ ...GOOD, comment: 'я'.repeat(1001) }).errors.comment);
+  assert.equal(validate({ ...GOOD, comment: '<script>alert(1)</script>Позвоните' }).lead.comment, 'alert(1)Позвоните', 'HTML вырезается');
+});
+
+test('NpLeadForm::validate: формы, калькулятор, метки визита, признаки спама', { skip }, () => {
+  assert.equal(validate({ ...GOOD, form_id: 'contact' }).lead.type, 'question', '«Контакты» — вопрос');
+  assert.equal(validate({ ...GOOD, form_id: 'evil' }).lead.form_id, 'zamer', 'неизвестная форма — замер');
+
+  const calc = validate({
+    ...GOOD, form_id: 'calc', calc_type: 'coldstretch', calc_profile: 'floating', calc_area: '18.5', calc_perimeter: '17.2',
+    calc_corners: '4', calc_lights: '6', calc_chandeliers: '1', calc_pipes: '1', calc_estimate: '23456', calc_evil: '1',
+  });
+  assert.deepEqual(calc.lead.calc, { area: 18.5, perimeter: 17.2, corners: 4, pipes: 1, lights: 6, chandeliers: 1, estimate: 23456, type: 'coldstretch', profile: 'floating' });
+  const calcBad = validate({ ...GOOD, form_id: 'calc', calc_type: 'coldStretch; DROP', calc_area: '9999' });
+  assert.deepEqual(calcBad.lead.calc, [], 'коды и числа вне правил не сохраняются (пустой массив PHP)');
+
+  const meta = validate({ ...GOOD, page_url: 'https://natyazhnyye-potolki.ru/', utm_source: 'yandex', other: 'x' });
+  assert.deepEqual(meta.lead.meta, { page_url: 'https://natyazhnyye-potolki.ru/', utm_source: 'yandex' });
+
+  assert.deepEqual(validate({ ...GOOD, website: 'http://spam' }).spam, ['honeypot']);
+  assert.deepEqual(validate({ ...GOOD, ts: '999' }).spam, ['fast_fill'], 'заполнено за 1 с');
+  assert.equal(validate({ ...GOOD, ts: '' }).lead.fill_seconds, null, 'без JS ts нет — не спам');
+  assert.deepEqual(validate({ ...GOOD, comment: 'http://a http://b www.c' }).spam, ['links']);
+});
+
+test('NpLeadForm::mail: письмо менеджеру — телефон, комментарий, расчёт калькулятора', { skip }, () => {
+  const r = php(`require ${JSON.stringify(LIB)};
+$v = NpLeadForm::validate(array('form_id' => 'calc', 'phone' => '9161234567', 'comment' => 'Зал', 'consent' => '1', 'calc_area' => '20', 'calc_type' => 'matte'), 1000);
+echo json_encode(NpLeadForm::mail($v['lead'], 7, 'natyazhnyye-potolki.ru'), JSON_UNESCAPED_UNICODE);`);
+  assert.equal(r.subject, 'Расчёт по калькулятору: +7 (916) 123-45-67 — natyazhnyye-potolki.ru');
+  assert.match(r.text, /^Заявка №7 с сайта natyazhnyye-potolki\.ru/);
+  assert.match(r.text, /Комментарий: Зал/);
+  assert.match(r.text, /Площадь, м²: 20/);
+  assert.match(r.text, /Полотно: matte/);
+  assert.match(r.text, /Согласие на обработку персональных данных: да, версия 2026-12-01\./);
+});
+
+// Поддельное окружение ocStore 3: ровно то, чем пользуется контроллер.
+const HARNESS = `
+define('DIR_SYSTEM', ${JSON.stringify(`${OVERLAY}/system/`)});
+define('DB_PREFIX', 'potolki_');
+class Controller { protected $registry; public function __construct($r) { $this->registry = $r; } public function __get($k) { return $this->registry[$k]; } }
+class FakeRequest { public $server; public $post; }
+class FakeResponse { public $headers = array(); public $output = ''; public $redirect = null;
+  public function addHeader($h) { $this->headers[] = $h; } public function setOutput($o) { $this->output = $o; }
+  public function redirect($url, $status = 302) { $this->redirect = array($url, $status); } }
+class FakeConfig { public $data = array('config_email' => '', 'config_url' => 'https://natyazhnyye-potolki.ru/', 'config_telephone' => '+7 (996) 977-18-43');
+  public function get($k) { return isset($this->data[$k]) ? $this->data[$k] : null; } public function set($k, $v) { $this->data[$k] = $v; } }
+class FakeResult { public $num_rows = 1; public $row = array('hits' => 1); }
+class FakeDb { public $queries = array(); public $hits = 1;
+  public function query($sql) { $this->queries[] = $sql; $r = new FakeResult(); $r->row['hits'] = $this->hits; return $r; }
+  public function escape($v) { return addslashes($v); } public function getLastId() { return 42; } }
+class FakeLog { public $lines = array(); public function write($m) { $this->lines[] = $m; } }
+class FakeUrl { public function link($route) { return 'https://natyazhnyye-potolki.ru/index.php?route=' . $route; } }
+class FakeLoad { public function controller($r) { return '[' . $r . ']'; } public function view($t, $d) { return json_encode(array('view' => $t, 'data' => $d), JSON_UNESCAPED_UNICODE); } }
+class FakeDocument { public function setTitle($t) {} public function setDescription($d) {} }
+require ${JSON.stringify(CONTROLLER)};
+function run(array $server, array $post, $hits = 1) {
+  $req = new FakeRequest(); $req->server = $server; $req->post = $post;
+  $db = new FakeDb(); $db->hits = $hits;
+  $reg = array('request' => $req, 'response' => new FakeResponse(), 'config' => new FakeConfig(), 'db' => $db, 'log' => new FakeLog(),
+    'url' => new FakeUrl(), 'load' => new FakeLoad(), 'document' => new FakeDocument());
+  $c = new ControllerApiNpLead($reg);
+  $c->index();
+  return array('headers' => $reg['response']->headers, 'output' => $reg['response']->output, 'redirect' => $reg['response']->redirect,
+    'queries' => $db->queries, 'log' => $reg['log']->lines);
+}
+`;
+
+const SERVER = { REQUEST_METHOD: 'POST', HTTP_HOST: 'natyazhnyye-potolki.ru', HTTP_ORIGIN: 'https://natyazhnyye-potolki.ru', HTTP_ACCEPT: 'application/json', REMOTE_ADDR: '203.0.113.5', HTTP_USER_AGENT: 'test' };
+const POST = { form_id: 'calc', phone: '+7 (916) 123-45-67', comment: 'Зал &quot;20&quot; м²', consent: '1', calc_area: '20', calc_type: 'matte' };
+const controller = (server, post, hits = 1) => php(`${HARNESS}
+echo json_encode(run(json_decode(${JSON.stringify(JSON.stringify(server))}, true), json_decode(${JSON.stringify(JSON.stringify(post))}, true), ${hits}), JSON_UNESCAPED_UNICODE);`);
+const body = (r) => JSON.parse(r.output);
+const statusLine = (r) => r.headers.find((h) => /^HTTP\/1\.1 \d{3}/.test(h)) || 'HTTP/1.1 200 OK';
+
+test('api/np/lead: заявка сохраняется в np_lead, ответ JSON; без e-mail магазина — событие delivery_failed', { skip }, () => {
+  const r = controller({ ...SERVER, SERVER_PROTOCOL: 'HTTP/1.1' }, POST);
+  assert.equal(statusLine(r), 'HTTP/1.1 200 OK');
+  assert.deepEqual(body(r), { ok: true, id: 42, message: 'Спасибо! Заявка принята — перезвоним в рабочее время.' });
+  assert.ok(r.headers.includes('Cache-Control: no-store'));
+  const insert = r.queries.find((q) => q.startsWith('INSERT INTO `potolki_np_lead` SET'));
+  assert.ok(insert, 'INSERT в potolki_np_lead');
+  assert.match(insert, /phone = '\+79161234567'/);
+  assert.match(insert, /comment = 'Зал \\"20\\" м²'/, 'экранирование ocStore снято, кавычки экранирует db->escape');
+  assert.match(insert, /status = 'new'/);
+  assert.match(insert, /calc_payload = '{\\"area\\":20,\\"type\\":\\"matte\\"}'/);
+  assert.doesNotMatch(insert, /203\.0\.113\.5/, 'IP не хранится — только HMAC');
+  assert.ok(r.queries.some((q) => /np_lead_event` SET lead_id = 42, `type` = 'created'/.test(q)));
+  assert.ok(r.queries.some((q) => /'delivery_failed'/.test(q)), 'письмо не ушло — событие в истории заявки');
+  assert.ok(r.queries.some((q) => /np_ratelimit/.test(q)), 'лимит заявок');
+});
+
+test('api/np/lead: метод, чужой источник, ошибки полей, ловушка, лимит; без JS — 303 на «Спасибо»', { skip }, () => {
+  const get = controller({ ...SERVER, REQUEST_METHOD: 'GET' }, {});
+  assert.equal(statusLine(get), 'HTTP/1.1 405 Method Not Allowed');
+  assert.ok(get.headers.includes('Allow: POST'));
+
+  const foreign = controller({ ...SERVER, HTTP_ORIGIN: 'https://evil.example' }, POST);
+  assert.equal(statusLine(foreign), 'HTTP/1.1 403 Forbidden');
+  const noOrigin = controller({ ...SERVER, HTTP_ORIGIN: '', HTTP_REFERER: 'https://natyazhnyye-potolki.ru/index.php?route=common/home' }, POST);
+  assert.equal(body(noOrigin).ok, true, 'без Origin — по Referer');
+
+  const invalid = controller(SERVER, { ...POST, phone: '12', consent: '' });
+  assert.equal(statusLine(invalid), 'HTTP/1.1 422 Unprocessable Entity');
+  assert.deepEqual(Object.keys(body(invalid).errors).sort(), ['consent', 'phone']);
+  assert.equal(invalid.queries.length, 0, 'ошибочная заявка не пишется в базу');
+
+  const bot = controller(SERVER, { ...POST, website: 'x' });
+  assert.equal(body(bot).ok, true, 'боту — «успех»');
+  assert.equal(bot.queries.length, 0, 'без сохранения');
+
+  const limited = controller(SERVER, POST, 4);
+  assert.equal(statusLine(limited), 'HTTP/1.1 429 Too Many Requests');
+
+  const plain = controller({ ...SERVER, HTTP_ACCEPT: 'text/html' }, POST);
+  assert.deepEqual(plain.redirect, ['https://natyazhnyye-potolki.ru/index.php?route=api/np/lead/thanks', 303]);
+  const plainBad = controller({ ...SERVER, HTTP_ACCEPT: 'text/html' }, { ...POST, phone: '' });
+  const page = JSON.parse(plainBad.output);
+  assert.equal(page.view, 'information/np_lead_result');
+  assert.equal(page.data.ok, false);
+  assert.ok(page.data.errors.length >= 1 && page.data.errors.every((e) => typeof e === 'string'));
+});

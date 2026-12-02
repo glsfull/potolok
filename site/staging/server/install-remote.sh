@@ -79,11 +79,11 @@ sed -e "s#__REWRITE_BASE__#$REWRITE_BASE#g" -e "s#__HTPASSWD__#$HOME_DIR/$HTPASS
 rm -f "$WEB_DIR/np-htaccess.tpl" "$WEB_DIR/.htaccess.txt"
 printf 'User-agent: *\nDisallow: /\n' > "$WEB_DIR/robots.txt"
 
-# 6. ЧПУ, тема по умолчанию — дочерняя naketano, сайт не индексируется.
+# 6. ЧПУ, тема по умолчанию — дочерняя potolki, сайт не индексируется.
 mysql --defaults-file="$MY_CNF" "$DB_NAME" <<SQL
 UPDATE \`${DB_PREFIX}setting\` SET value='1' WHERE \`key\`='config_seo_url';
-UPDATE \`${DB_PREFIX}setting\` SET value='naketano' WHERE \`key\`='theme_default_directory';
-UPDATE \`${DB_PREFIX}setting\` SET value='НАКЕТАНО — staging' WHERE \`key\` IN ('config_name','config_meta_title');
+UPDATE \`${DB_PREFIX}setting\` SET value='potolki' WHERE \`key\`='theme_default_directory';
+UPDATE \`${DB_PREFIX}setting\` SET value='Натяжные потолки — staging' WHERE \`key\` IN ('config_name','config_meta_title');
 SQL
 
 # 7. Доступы — только на сервере (файловый менеджер Beget: каталог сайта, файл ниже).

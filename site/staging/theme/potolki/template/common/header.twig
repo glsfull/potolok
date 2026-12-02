@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!--[if IE]><![endif]-->
+<!--[if IE 8 ]><html dir="{{ direction }}" lang="{{ lang }}" class="ie8"><![endif]-->
+<!--[if IE 9 ]><html dir="{{ direction }}" lang="{{ lang }}" class="ie9"><![endif]-->
+<!--[if (gt IE 9)|!(IE)]><!-->
+<html dir="{{ direction }}" lang="{{ lang }}">
+<!--<![endif]-->
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>{{ title }}</title>
+{% if robots %}
+<meta name="robots" content="{{ robots }}" />
+{% endif %}
+<base href="{{ base }}" />
+{% if description %}
+<meta name="description" content="{{ description }}" />
+{% endif %}
+{% if keywords %}
+<meta name="keywords" content="{{ keywords }}" />
+{% endif %}
+<meta name="theme-color" content="#111418">
+<meta property="og:title" content="{{ title }}" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{{ og_url }}" />
+{% if og_image %}
+<meta property="og:image" content="{{ og_image }}" />
+{% else %}
+<meta property="og:image" content="{{ base }}catalog/view/theme/potolki/image/og-image.png" />
+{% endif %}
+<meta property="og:site_name" content="{{ name }}" />
+<script>document.documentElement.className += ' np-js';</script>
+<script src="catalog/view/javascript/jquery/jquery-2.1.1.min.js" type="text/javascript"></script>
+<link href="catalog/view/javascript/bootstrap/css/bootstrap.min.css" rel="stylesheet" media="screen" />
+<script src="catalog/view/javascript/bootstrap/js/bootstrap.min.js" type="text/javascript"></script>
+<link href="catalog/view/javascript/font-awesome/css/font-awesome.min.css" rel="stylesheet" type="text/css" />
+{# potolki: Google Fonts убраны (скорость, 152-ФЗ — без запросов к зарубежным CDN),
+   шрифт Manrope — локально; поверх стилей default — potolki.css. #}
+<link rel="preload" href="catalog/view/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link href="catalog/view/theme/default/stylesheet/stylesheet.css" rel="stylesheet">
+<link href="catalog/view/theme/potolki/stylesheet/potolki.css" rel="stylesheet">
+{% for style in styles %}
+<link href="{{ style.href }}" type="text/css" rel="{{ style.rel }}" media="{{ style.media }}" />
+{% endfor %}
+{% for script in scripts %}
+<script src="{{ script }}" type="text/javascript"></script>
+{% endfor %}
+<script src="catalog/view/javascript/common.js" type="text/javascript"></script>
+<script type="module" src="catalog/view/theme/potolki/javascript/potolki.js"></script>
+{# Иконка сайта — из темы (как на заглушке), а не config_icon демо-магазина (корзина ocStore). #}
+<link rel="icon" href="catalog/view/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="catalog/view/theme/potolki/image/favicon-120.png" type="image/png" sizes="120x120">
+<link rel="apple-touch-icon" href="catalog/view/theme/potolki/image/apple-touch-icon.png">
+{% for link in links %}{% if link.rel != 'icon' %}
+<link href="{{ link.href }}" rel="{{ link.rel }}" />
+{% endif %}{% endfor %}
+{% for analytic in analytics %}
+{{ analytic }}
+{% endfor %}
+</head>
+<body>
+{# potolki, этап 2: шапка многостраничного сайта (задача #9, комментарий заказчика 02.12.2026).
+   Бренд — «Натяжные потолки» + домен natyazhnyye-potolki.ru; иконки Telegram и WhatsApp — оригинальные
+   (фирменные цвета, SVG-спрайт ниже, без внешних файлов); меню — страницы «Информации» (id — в
+   site/production/pages/pages.mjs, SQL — site/production/sql/potolki-pages.sql); «Вызвать замерщика»
+   открывает форму заявки (телефон + комментарий) в модальном окне, без JS — ведёт на «Контакты».
+   Корзина, кабинет, валюта и поиск демо-магазина убраны: на сайте услуг они не нужны.
+   Контакты — те же, что на заглушке (site/stub/private/settings.php); их сверяет
+   site/production/tests/potolki-frame.test.mjs. #}
+{% set info = 'index.php?route=information/information&amp;information_id=' %}
+<svg class="np-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="np-i-tg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path fill="#fff" d="M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></symbol>
+  <symbol id="np-i-wa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(4.6 4.4) scale(.62)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></symbol>
+  <symbol id="np-i-phone" viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></symbol>
+  <symbol id="np-i-pin" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="np-i-clock" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.2 3.2-1.4 1.4L11 13.2V6h2z"/></symbol>
+  <symbol id="np-i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="np-skip" href="#content">К содержимому</a>
+<header class="np-header">
+  <div class="np-topbar">
+    <div class="container np-topbar__in">
+      <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-pin"/></svg>Шоурум: Люблинская, 141 (м. Люблино)</span>
+      <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg>Пн–Пт 9:00–18:00</span>
+      <span class="np-topbar__msg">
+        <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
+        <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+      </span>
+    </div>
+  </div>
+  <div class="np-bar">
+    <div class="container np-bar__in">
+      <a class="np-logo" href="{{ home }}"><svg class="np-logo__mark" width="44" height="44" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="np-logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC76A"/><stop offset="1" stop-color="#F2A93B"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="11" fill="#1A1F26"/><path d="M8 13h24" stroke="#F6F4F0" stroke-width="2.5" stroke-linecap="round"/><path d="M11 20h18" stroke="url(#np-logo-g)" stroke-width="3.2" stroke-linecap="round"/><path d="M14 27h12" stroke="#F6F4F0" stroke-opacity=".4" stroke-width="2.5" stroke-linecap="round"/></svg><span class="np-logo__text"><b>Натяжные потолки</b><small>natyazhnyye-potolki.ru · Москва</small></span></a>
+      <button class="np-burger" type="button" aria-expanded="false" aria-controls="np-nav"><span class="np-burger__lines" aria-hidden="true"></span>Меню</button>
+      <nav class="np-nav" id="np-nav" aria-label="Главное меню">
+        <ul class="np-nav__list">
+          <li class="np-nav__item np-nav__item--drop"><a class="np-nav__link" href="{{ info }}10">Виды потолков</a>
+            <ul class="np-drop">
+              <li><a href="{{ info }}11">Матовые <small>от 319 ₽/м²</small></a></li>
+              <li><a href="{{ info }}12">Сатиновые <small>от 360 ₽/м²</small></a></li>
+              <li><a href="{{ info }}13">Глянцевые <small>от 397 ₽/м²</small></a></li>
+              <li><a href="{{ info }}14">Тканевые <small>от 502 ₽/м²</small></a></li>
+              <li><a href="{{ info }}15">Парящие</a></li>
+              <li><a href="{{ info }}16">Теневые</a></li>
+              <li><a href="{{ info }}17">Двухуровневые</a></li>
+              <li><a href="{{ info }}18">Световые линии</a></li>
+              <li><a href="{{ info }}19">Бесщелевые</a></li>
+            </ul>
+          </li>
+          <li class="np-nav__item np-nav__item--drop"><a class="np-nav__link" href="{{ info }}20">Помещения</a>
+            <ul class="np-drop">
+              <li><a href="{{ info }}21">Кухня</a></li>
+              <li><a href="{{ info }}22">Зал и гостиная</a></li>
+              <li><a href="{{ info }}23">Спальня</a></li>
+              <li><a href="{{ info }}24">Ванная</a></li>
+              <li><a href="{{ info }}25">Детская</a></li>
+              <li><a href="{{ info }}26">Коридор и прихожая</a></li>
+            </ul>
+          </li>
+          <li class="np-nav__item np-nav__item--drop"><a class="np-nav__link" href="{{ info }}7">Цены</a>
+            <ul class="np-drop">
+              <li><a href="{{ info }}7">Цены на потолки</a></li>
+              <li><a href="{{ home }}#calc">Калькулятор</a></li>
+              <li><a href="{{ info }}28">Дополнительные работы</a></li>
+              <li><a href="{{ info }}27">Освещение</a></li>
+            </ul>
+          </li>
+          <li class="np-nav__item np-nav__item--drop"><a class="np-nav__link" href="{{ info }}4">О компании</a>
+            <ul class="np-drop">
+              <li><a href="{{ info }}4">О компании</a></li>
+              <li><a href="{{ info }}9">Как мы работаем</a></li>
+              <li><a href="{{ info }}8">Гарантия и договор</a></li>
+              <li><a href="{{ info }}29">Районы и метро</a></li>
+              <li><a href="{{ info }}30">Вопросы и ответы</a></li>
+              <li><a href="index.php?route=blog/latest">Блог</a></li>
+            </ul>
+          </li>
+          <li class="np-nav__item"><a class="np-nav__link" href="{{ contact }}">Контакты</a></li>
+        </ul>
+      </nav>
+      <div class="np-bar__actions">
+        {% if telephone %}<a class="np-phone" href="tel:{{ telephone|replace({' ': '', '(': '', ')': '', '-': ''}) }}"><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-phone"/></svg>{{ telephone }}</a>{% endif %}
+        <a class="np-btn np-btn--cta np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
+      </div>
+    </div>
+  </div>
+</header>

@@ -33,10 +33,13 @@ if [ "$REMOVE" = 0 ]; then
   rm -rf "$STAGE/prototip/tests"
   # 3D-сцена «Потолок в разрезе» (раскадровка, ТЗ 2.6.11) — живой прототип рядом с серыми страницами:
   # /prototip/3d/ceiling-3d/. Пути импорта те же, что в репозитории (../calculator/calculator.mjs).
+  # Three.js — своя копия в vendor/three/ (MIT, LICENSE рядом): никаких CDN и чужих хостов (152-ФЗ);
+  # posters/ — кадры шагов для 2D-варианта (телефоны без WebGL, ?mode=2d, «меньше движения»).
   mkdir -p "$STAGE/prototip/3d/ceiling-3d" "$STAGE/prototip/3d/calculator"
-  for f in index.html style.css app.mjs scene.mjs sections.mjs scene-config.json; do
+  for f in index.html style.css app.mjs scene.mjs room3d.mjs scene-config.json; do
     cp "$ROOT/examples/ceiling-3d/$f" "$STAGE/prototip/3d/ceiling-3d/$f"
   done
+  cp -R "$ROOT/examples/ceiling-3d/vendor" "$ROOT/examples/ceiling-3d/posters" "$STAGE/prototip/3d/ceiling-3d/"
   cp "$ROOT/examples/calculator/calculator.mjs" "$STAGE/prototip/3d/calculator/calculator.mjs"
   # .mjs Beget отдаёт без Content-Type, а модульный скрипт браузер без JS-типа не запустит.
   cat > "$STAGE/prototip/.htaccess" <<'HTACCESS'

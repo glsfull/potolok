@@ -163,7 +163,16 @@
       Object.keys(ITEMS).forEach(function (k) { var q = num(k, 0); if (q) rows.push([ITEMS[k][1], q, ITEMS[k][0]]); });
       var base = rows.reduce(function (s, r) { return s + Math.round(r[1] * r[2]); }, 0);
       var high = calc.querySelector('[data-calc-field="height"]');
-      var total = Math.max(6000, Math.round(base * (high && high.checked ? 1.15 : 1)));
+      // Минимальный заказ = минимальный выезд мастера или бригады (решение заказчика 02.12.2026; было 6 000 ₽).
+      var MIN_ORDER = 15000;
+      var raw = Math.round(base * (high && high.checked ? 1.15 : 1));
+      var total = Math.max(MIN_ORDER, raw);
+      $$('[data-calc-min]').forEach(function (el) {
+        el.classList.toggle('is-applied', raw < MIN_ORDER);
+        el.textContent = raw < MIN_ORDER
+          ? 'Расчёт ' + fmt(raw) + ' меньше минимального заказа. Минимальный заказ (выезд мастера или бригады) — 15 000 ₽'
+          : 'Минимальный заказ (выезд мастера или бригады) — 15 000 ₽';
+      });
       $$('[data-calc-total]').forEach(function (el) { el.textContent = '≈ ' + fmt(total); });
       $$('[data-calc-month]').forEach(function (el) { el.textContent = fmt(Math.ceil(total / 8)); });
       var tbody = calc.querySelector('[data-calc-rows]');
@@ -171,7 +180,7 @@
         return '<tr><td>' + r[0] + '</td><td>' + (Math.round(r[1] * 10) / 10) + '</td><td>' + r[2] + '</td><td>' + fmt(Math.round(r[1] * r[2])) + '</td></tr>';
       }).join('');
       var payload = document.querySelector('input[name="calc_payload"]');
-      if (payload) payload.value = JSON.stringify({ v: 1, input: { S: S, canvas: canvas, profile: profile }, total: total });
+      if (payload) payload.value = JSON.stringify({ v: 1, input: { S: S, canvas: canvas, profile: profile }, total: total, minOrderApplied: raw < MIN_ORDER });
     };
     calc.addEventListener('input', recalc);
     calc.addEventListener('change', recalc);
@@ -182,14 +191,20 @@
   if (search) {
     var items = $$('.metro-line li');
     var result = $('#metro-result');
+    var byName = function (name) {
+      return items.filter(function (li) { return li.textContent.trim().toLowerCase() === name.toLowerCase(); });
+    };
+    // Оценка времени выезда от шоурума у м. Люблино: по прямой, 2,5 мин на км + 15 мин, шаг 5 мин.
+    var minutesTo = function (li) {
+      var geo = li.getAttribute('data-geo').split(',').map(Number);
+      var dy = (geo[0] - 55.6765) * 111, dx = (geo[1] - 37.7617) * 63;
+      return Math.max(20, Math.round((15 + 2.5 * Math.sqrt(dx * dx + dy * dy)) / 5) * 5);
+    };
     var choose = function (name) {
-      var hits = items.filter(function (li) { return li.textContent.trim().toLowerCase() === name.toLowerCase(); });
+      var hits = byName(name);
       if (!hits.length) return;
       var lines = hits.map(function (li) { return li.closest('.metro-line').getAttribute('data-line-name'); });
-      var geo = hits[0].getAttribute('data-geo').split(',').map(Number);
-      // Оценка времени выезда от шоурума у м. Люблино: по прямой, 2,5 мин на км + 15 мин, шаг 5 мин.
-      var dy = (geo[0] - 55.6765) * 111, dx = (geo[1] - 37.7617) * 63;
-      var mins = Math.max(20, Math.round((15 + 2.5 * Math.sqrt(dx * dx + dy * dy)) / 5) * 5);
+      var mins = minutesTo(hits[0]);
       result.hidden = false;
       result.querySelector('[data-st-name]').textContent = hits[0].textContent.trim();
       result.querySelector('[data-st-lines]').textContent = lines.join(', ');
@@ -209,5 +224,124 @@
     search.addEventListener('change', function () { choose(search.value.trim()); });
     var form = search.closest('form');
     if (form) form.addEventListener('submit', function (e) { e.preventDefault(); choose(search.value.trim()); });
+
+    // Наведение и фокус переключают линию и станцию (превью без цели); клик и Enter — выбор станции.
+    var preview = $('#line-preview');
+    var activate = function (sec) {
+      $$('.metro-line.is-active').forEach(function (s) { if (s !== sec) s.classList.remove('is-active'); });
+      $$('.line-nav a.is-active').forEach(function (a) { if (!sec || a.getAttribute('data-line') !== sec.id) a.classList.remove('is-active'); });
+      if (!sec) return;
+      sec.classList.add('is-active');
+      var tag = $('.line-nav a[data-line="' + sec.id + '"]');
+      if (tag) tag.classList.add('is-active');
+      if (preview) preview.setAttribute('data-line', sec.id);
+    };
+    var showLine = function (sec) {
+      activate(sec);
+      var st = $$('li', sec);
+      if (preview && st.length) {
+        preview.textContent = sec.getAttribute('data-line-name') + ': ' + st.length + ' ' + (st.length % 10 === 1 && st.length % 100 !== 11 ? 'станция' : (st.length % 10 >= 2 && st.length % 10 <= 4 && (st.length % 100 < 10 || st.length % 100 >= 20) ? 'станции' : 'станций')) +
+          ', ' + st[0].textContent.trim() + ' — ' + st[st.length - 1].textContent.trim() + '. Выезд замерщика к любой — бесплатно.';
+      }
+    };
+    var showStation = function (li) {
+      var sec = li.closest('.metro-line');
+      activate(sec);
+      $$('.metro-line li.is-preview').forEach(function (x) { if (x !== li) x.classList.remove('is-preview'); });
+      li.classList.add('is-preview');
+      if (preview) {
+        preview.textContent = 'м. ' + li.textContent.trim() + ' · ' + sec.getAttribute('data-line-name') +
+          ' · выезд от шоурума ≈ ' + minutesTo(li) + ' мин. Нажмите, чтобы подставить станцию в заявку.';
+      }
+    };
+    $$('.line-nav a[data-line]').forEach(function (a) {
+      var sec = document.getElementById(a.getAttribute('data-line'));
+      if (!sec) return;
+      a.addEventListener('mouseenter', function () { showLine(sec); });
+      a.addEventListener('focus', function () { showLine(sec); });
+    });
+    // Станции: «плавающий» tabindex — в каждую линию заходим одним Tab, по станциям — стрелками.
+    $$('.metro-line ul').forEach(function (ul) {
+      var lis = $$('li', ul);
+      lis.forEach(function (li, i) {
+        li.tabIndex = i === 0 ? 0 : -1;
+        li.addEventListener('mouseenter', function () { showStation(li); });
+        li.addEventListener('focus', function () {
+          lis.forEach(function (x) { x.tabIndex = -1; });
+          li.tabIndex = 0;
+          showStation(li);
+        });
+        li.addEventListener('click', function () {
+          search.value = li.textContent.trim();
+          choose(li.textContent.trim());
+        });
+        li.addEventListener('keydown', function (e) {
+          var k = e.key, j = -1;
+          if (k === 'Enter' || k === ' ') { e.preventDefault(); li.click(); return; }
+          if (k === 'ArrowDown' || k === 'ArrowRight') j = Math.min(lis.length - 1, i + 1);
+          else if (k === 'ArrowUp' || k === 'ArrowLeft') j = Math.max(0, i - 1);
+          else if (k === 'Home') j = 0;
+          else if (k === 'End') j = lis.length - 1;
+          if (j < 0) return;
+          e.preventDefault();
+          lis[j].focus();
+        });
+      });
+    });
+
+    // Баннер «где вы»: Geolocation API → часовой пояс → нейтральный текст. Всё считается в браузере
+    // (assets/geo.js), координаты никуда не отправляются и не сохраняются; в localStorage — только флаг отказа.
+    var banner = $('[data-geo-banner]');
+    var G = window.NPGeo;
+    if (banner && G) {
+      var gText = $('[data-geo-text]', banner), gLocate = $('[data-geo-locate]', banner), gChoose = $('[data-geo-choose]', banner);
+      var stations = items.map(function (li) {
+        var g = G.parseGeo(li.getAttribute('data-geo'));
+        return g && { name: li.textContent.trim(), lat: g[0], lng: g[1], lines: [li.closest('.metro-line').getAttribute('data-line-name')] };
+      }).filter(Boolean);
+      var tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* нет Intl */ }
+      var store = null;
+      try { store = window.localStorage; } catch (e) { /* хранилище закрыто */ }
+      var nearest = '';
+      var show = function (coords, note) {
+        var d = G.describe({ coords: coords, tz: tz, stations: stations });
+        gText.textContent = d.text + (note ? ' ' + note : '');
+        nearest = d.station && d.level !== 'far' ? d.station.name : '';
+        gChoose.hidden = !nearest;
+        if (nearest) gChoose.textContent = 'Выбрать м. ' + nearest;
+        gLocate.hidden = !!nearest;
+      };
+      var run = function (manual) {
+        // По кнопке спрашиваем даже после прошлого отказа (пользователь сам попросил), но отказ запоминаем.
+        var storage = manual ? {
+          getItem: function () { return null; },
+          setItem: function (k, v) { try { if (store) store.setItem(k, v); } catch (e) { /* закрыто */ } }
+        } : store;
+        gLocate.disabled = true;
+        gText.textContent = 'Определяем, где вы…';
+        G.locate({ navigator: navigator, storage: storage }, function (coords, status) {
+          gLocate.disabled = false;
+          if (coords) return show(coords);
+          show(null, status === 'denied' || status === 'refused-before'
+            ? 'Доступ к геолокации не дан — выберите станцию в поиске ниже.'
+            : 'Не удалось определить местоположение — выберите станцию в поиске ниже.');
+        });
+      };
+      show(null);
+      gLocate.addEventListener('click', function () { run(true); });
+      gChoose.addEventListener('click', function () {
+        if (!nearest) return;
+        search.value = nearest;
+        choose(nearest);
+        result.scrollIntoView({ block: 'center' });
+      });
+      // Без вопроса браузера — только если доступ уже разрешён раньше.
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+          if (p.state === 'granted') run(false);
+        }).catch(function () { /* нет Permissions API */ });
+      }
+    }
   }
 })();

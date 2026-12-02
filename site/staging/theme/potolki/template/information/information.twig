@@ -1,0 +1,45 @@
+{{ header }}
+{# potolki, этап 2: страница «Информации» — виды потолков, помещения, цены, гарантия, районы и др.
+   (тексты — site/production/pages/pages.mjs → sql/potolki-pages.sql). Справа — заявка на замер
+   (форма из np/lead_form.twig) и ссылки по разделам; модули макета (column_left/right) выводятся. #}
+{% set info = 'index.php?route=information/information&amp;information_id=' %}
+<main id="content" class="np-page">
+  <div class="container">
+    <ul class="breadcrumb">
+      {% for breadcrumb in breadcrumbs %}
+      <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="np-page__head"><h1>{{ heading_title }}</h1></div>
+    {{ content_top }}
+    <div class="np-page__grid">
+      <div>
+        {{ column_left }}
+        <article class="np-article">{{ description }}</article>
+        {{ column_right }}
+      </div>
+      <aside class="np-aside" aria-label="Заявка и разделы">
+        <div class="np-aside__card">
+          <h2>Бесплатный замер</h2>
+          <p>Замерщик привезёт образцы полотен и посчитает смету на месте. Цена фиксируется в договоре.</p>
+          {% include 'potolki/template/np/lead_form.twig' with {uid: 'aside', form_id: 'zamer', submit: 'Вызвать замерщика', variant: 'dark'} %}
+        </div>
+        <nav class="np-aside__links" aria-label="Разделы">
+          <h2>Разделы</h2>
+          <ul>
+            <li><a href="{{ info }}10">Виды потолков</a></li>
+            <li><a href="{{ info }}20">Помещения</a></li>
+            <li><a href="{{ info }}7">Цены</a></li>
+            <li><a href="index.php?route=common/home#calc">Калькулятор</a></li>
+            <li><a href="{{ info }}27">Освещение</a></li>
+            <li><a href="{{ info }}28">Дополнительные работы</a></li>
+            <li><a href="{{ info }}8">Гарантия и договор</a></li>
+            <li><a href="{{ info }}30">Вопросы и ответы</a></li>
+          </ul>
+        </nav>
+      </aside>
+    </div>
+    {{ content_bottom }}
+  </div>
+</main>
+{{ footer }}

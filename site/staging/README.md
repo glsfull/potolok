@@ -19,7 +19,7 @@ site/staging/
 ├── server/install-remote.sh   серверная часть install.sh (запускается через ssh … bash -s)
 ├── server/files/              .htaccess стенда, image/.htaccess, обёртка CLI-установщика
 ├── deploy.sh                  выкладка темы, прототипов и (WITH_SQL=1) таблиц np_*
-├── theme/naketano/            дочерняя тема: только то, что отличается от default/
+├── theme/potolki/             дочерняя тема: только то, что отличается от default/
 ├── sql/np-schema.sql          таблицы модулей oc_np_crm_* и oc_np_ceiling3d_* (MySQL 5.7+)
 ├── sql/np-seed.sql            справочники и демо-данные для экранов CRM
 ├── lib/routes.mjs             таблица ЧПУ (docs/stage-2/marshruty.json) и проверки
@@ -81,8 +81,8 @@ Workflow нужны три секрета репозитория (Settings → S
 Проверено после `WITH_SQL=1 site/staging/deploy.sh`, выполненного дважды подряд:
 
 - в базе 34 таблицы `stg_np_*` и 42 внешних ключа; таблиц `oc_np_*` в базе старого сайта нет;
-- справочники после второго прогона не задвоились: 3 воронки, 23 этапа, 12 причин отказа, 1 бригада, 2 региона, 11 точек 3D-сцены;
-- дочерняя тема `naketano` активна (`theme_default_directory = naketano`): в `<head>` подключён `naketano.css`, шрифт Manrope грузится локально, запросов к Google Fonts нет;
+- справочники после второго прогона не задвоились: 3 воронки, 23 этапа, 12 причин отказа, 1 бригада, 2 региона, 38 точек 3D-сцены;
+- дочерняя тема `potolki` активна (`theme_default_directory = potolki`): в `<head>` подключён `potolki.css`, шрифт Manrope грузится локально, запросов к Google Fonts нет;
 - в `prototip/` выкладывается `.htaccess` с `DirectoryIndex index.html`, потому что в корне стенда индекс — `index.php`.
 
 ## Что закрыто паролем

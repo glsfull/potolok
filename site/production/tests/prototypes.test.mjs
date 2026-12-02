@@ -16,7 +16,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const SCRIPT = join(ROOT, 'site/production/prototypes.sh');
 const PROTO = join(ROOT, 'site/prototypes');
 const SCENE = join(ROOT, 'examples/ceiling-3d');
-const SCENE_FILES = ['index.html', 'style.css', 'app.mjs', 'scene.mjs', 'sections.mjs', 'scene-config.json'];
+const SCENE_FILES = ['index.html', 'style.css', 'app.mjs', 'scene.mjs', 'room3d.mjs', 'scene-config.json'];
+const VENDOR = join(SCENE, 'vendor/three');
+const vendorFiles = () => readdirSync(VENDOR, { recursive: true }).filter((f) => /\.js$/.test(f)).map((f) => join(VENDOR, f));
+// Комментарии в JS (лицензии, ссылки на статьи) — не запросы; строки и шаблоны не трогаем.
+const stripComments = (src) => src.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|(^|[^:\\])\/\/[^\n]*/g, (m, str, pre) => str ?? pre ?? '');
 
 function makeWorld(host = 'natyazhnyye-potolki.ru') {
   const dir = mkdtempSync(join(tmpdir(), 'np-proto-'));
@@ -60,14 +64,26 @@ test('каждая страница прототипа — noindex, без вн�
 });
 
 test('3D-сцена для /prototip/3d/: noindex, импорты только свои, без внешних хостов', () => {
-  assert.match(readFileSync(join(SCENE, 'index.html'), 'utf8'), /<meta name="robots" content="noindex, nofollow">/);
-  const files = [...SCENE_FILES.map((f) => join(SCENE, f)), join(ROOT, 'examples/calculator/calculator.mjs')];
+  const html = readFileSync(join(SCENE, 'index.html'), 'utf8');
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  const files = [...SCENE_FILES.map((f) => join(SCENE, f)), join(ROOT, 'examples/calculator/calculator.mjs'), ...vendorFiles()];
+  // import map: «three» и «three/addons/» — своя копия Three.js в vendor/three/, не CDN.
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  assert.deepEqual(Object.keys(map).sort(), ['three', 'three/addons/']);
+  const resolveDep = (from, dep) => {
+    const hit = Object.keys(map).find((k) => dep === k || (k.endsWith('/') && dep.startsWith(k)));
+    return hit ? join(SCENE, map[hit] + dep.slice(hit.length)) : resolve(dirname(from), dep);
+  };
+  assert.ok(existsSync(resolveDep(join(SCENE, 'x'), 'three')), 'three.module.min.js на месте');
+  assert.match(readFileSync(join(VENDOR, 'LICENSE'), 'utf8'), /MIT License/, 'лицензия Three.js рядом с кодом');
   for (const f of files) {
-    const src = readFileSync(f, 'utf8');
+    const raw = readFileSync(f, 'utf8');
+    // В Three.js единственный адрес вне комментариев — пространство имён XHTML (не запрос).
+    const src = f.startsWith(VENDOR) ? stripComments(raw).replaceAll('http://www.w3.org/1999/xhtml', '') : raw;
     assert.doesNotMatch(src, /(src|href|action)="(https?:)?\/\/|https?:\/\/|XMLHttpRequest|sendBeacon/i, `${f}: запросы наружу`);
     // Всё, что импортирует сцена, выкладывается (prototypes.sh копирует ровно эти файлы).
-    for (const [, dep] of src.matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
-      assert.ok(files.includes(resolve(dirname(f), dep)), `${f}: импорт ${dep} не выкладывается`);
+    for (const [, dep] of src.matchAll(/(?:from |import\()\s*['"]((?:\.{1,2}\/|three)[^'"]*)['"]/g)) {
+      assert.ok(files.includes(resolveDep(f, dep)), `${f}: импорт ${dep} не выкладывается`);
     }
   }
 });
@@ -82,6 +98,13 @@ test('выкладка: /prototip/ c index.html, X-Robots-Tag, без тесто
   const dest = join(w.home, 'prototip');
   assert.deepEqual(htmlFiles(dest).sort(), [...htmlFiles(PROTO), '3d/ceiling-3d/index.html'].sort());
   for (const f of SCENE_FILES) assert.equal(readFileSync(join(dest, '3d/ceiling-3d', f), 'utf8'), readFileSync(join(SCENE, f), 'utf8'), f);
+  for (const f of [...vendorFiles().map((p) => p.slice(SCENE.length + 1)), 'vendor/three/LICENSE']) {
+    assert.ok(existsSync(join(dest, '3d/ceiling-3d', f)), `не выложен ${f}`);
+  }
+  for (const id of ['room', 'canvas', 'baguette', 'floating', 'niche']) {
+    assert.ok(existsSync(join(dest, `3d/ceiling-3d/posters/${id}.webp`)), `не выложен постер ${id}`);
+  }
+  assert.ok(!existsSync(join(dest, '3d/ceiling-3d/sections.mjs')), 'старый CSS-разрез не выкладывается');
   assert.ok(existsSync(join(dest, '3d/calculator/calculator.mjs')));
   assert.ok(!existsSync(join(dest, '3d/ceiling-3d/scene.test.mjs')), 'тесты сцены не выкладываются');
   assert.ok(!existsSync(join(dest, 'tests')), 'тесты не выкладываются');

@@ -4,7 +4,7 @@
 #   SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" site/production/sql.sh FILE.sql [FILE.sql …]
 #
 # Примеры:
-#   site/production/sql.sh site/production/sql/naketano-frame.sql                  # витрина: контакты, главная
+#   site/production/sql.sh site/production/sql/potolki-frame.sql                  # витрина: контакты, главная
 #   site/production/sql.sh site/staging/sql/np-schema.sql site/staging/sql/np-seed.sql   # таблицы np_*
 #
 # Файлы пишутся со штатным префиксом ocStore: имена таблиц только в обратных кавычках (`oc_…`).
@@ -15,7 +15,7 @@
 # очищается кэш данных ocStore (DIR_CACHE/cache.*): иначе витрина до часа показывает старые настройки
 # и языки. Пароль к MySQL сервер берёт из config.php и передаёт в
 # окружении (MYSQL_PWD), а не в argv. Запускать повторно можно, если сами файлы идемпотентны
-# (np-schema — CREATE TABLE IF NOT EXISTS, np-seed — ON DUPLICATE KEY UPDATE, naketano-frame — UPDATE/DELETE).
+# (np-schema — CREATE TABLE IF NOT EXISTS, np-seed — ON DUPLICATE KEY UPDATE, potolki-frame — UPDATE/DELETE).
 set -euo pipefail
 
 : "${SSH_CMD:?задайте SSH_CMD, например: ssh FTP_LOGIN@LOGIN.beget.tech}"
