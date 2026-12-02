@@ -30,7 +30,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 SITE_HOST="${SITE_HOST:-natyazhnyye-potolki.ru}"
 # Схема адреса в config.php: http, пока в Beget не выпущен SSL (иначе админка после входа уводит
-# на https и не открывается). Переход на https — site/production/README.md.
+# на https и не открывается). Когда SSL выпущен и в Beget включён редирект на HTTPS, адреса http://
+# ломают сайт (стили и вход в админку): ставьте SITE_SCHEME=https или после установки запустите https.sh.
 SITE_SCHEME="${SITE_SCHEME:-http}"
 # Каталог сайта относительно домашнего каталога SSH-аккаунта. У FTP-аккаунта сайта на Beget
 # домашний каталог и есть public_html, выше него писать нельзя.
