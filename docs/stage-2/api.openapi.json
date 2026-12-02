@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "API сайта «Натяжные потолки» (ocStore, модули np_*)",
-    "version": "2026-12-01",
+    "version": "2026-12-02",
     "description": "API сайта natyazhnyye-potolki.ru на ocStore 3.0.3.7 (OpenCart 3, PHP 7.4). Этап 2: спецификация для разработки модулей np_leads, np_calculator, np_autoblog_api, np_crm и др.\n\n**Реальный URL.** Пути в этой спецификации записаны как /api/np/…, но ocStore 3 вызывает контроллеры только через параметр route. Реальный адрес: `/index.php?route=api/np/…` — например, `/index.php?route=api/np/lead`, `/index.php?route=api/np/autoblog/article/512`. Параметры query добавляются через `&`. Красивых адресов /api/… на сайте нет (и они не нужны: API закрыт в robots.txt правилом `Disallow: /index.php?route=`).\n\n**Хвост маршрута.** Штатный Action ocStore 3 трактует последний сегмент route как имя метода, поэтому `route=api/np/autoblog/article/512` штатно не работает. Контроллеры api/np/* разбирают хвост сами (метод index() читает route, извлекает ID и диспетчеризует по REQUEST_METHOD). Запасной вариант, который поддерживается всегда: `route=api/np/autoblog/article&id=512`.\n\n**Метод.** ocStore не маршрутизирует по HTTP-методу: каждый контроллер проверяет REQUEST_METHOD сам и отвечает 405 с заголовком Allow.\n\n**Формат.** JSON в UTF-8, `Content-Type: application/json; charset=utf-8`, `X-Robots-Tag: noindex`, `Cache-Control: no-store` (кроме справочников калькулятора и 3D). Ошибки — `{ok:false, code, message}`; ошибки полей — `{ok:false, code:\"validation\", errors:{поле: текст}, message}`.\n\n**Метки x-scope.** `crm-v1` — объём CRM версии 1 (ТЗ 2.6.10); всё остальное в CRM — бэклог «CRM v2». `x-status: proposal|optional` — метод не описан в ТЗ напрямую или включается опционально.\n\n**Карта маршрутов страниц** — docs/stage-2/marshruty.md и marshruty.json. Формы и цели — docs/stage-2/formy-i-celi.json."
   },
   "servers": [
@@ -2105,6 +2105,11 @@
                 "maxLength": 50,
                 "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
               },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
+              },
               "consent": {
                 "type": "string",
                 "enum": [
@@ -2226,6 +2231,11 @@
                 ],
                 "description": "Способ связи: звонок / Telegram / WhatsApp / MAX."
               },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
+              },
               "consent": {
                 "type": "string",
                 "enum": [
@@ -2256,7 +2266,7 @@
             "required": [
               "form_id",
               "name",
-              "contact",
+              "phone",
               "question",
               "consent"
             ],
@@ -2273,10 +2283,10 @@
                 "maxLength": 50,
                 "description": "Буквы, пробел, дефис. На сервере — обрезка и удаление HTML."
               },
-              "contact": {
+              "phone": {
                 "type": "string",
-                "maxLength": 254,
-                "description": "Телефон или e-mail (форма «Вопрос»). Сервер определяет тип: есть «@» — валидация как e-mail, иначе как телефон."
+                "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
+                "example": "+7 (916) 123-45-67"
               },
               "question": {
                 "type": "string",
@@ -2310,7 +2320,6 @@
               "company",
               "contact_person",
               "phone",
-              "email",
               "consent"
             ],
             "properties": {
@@ -2359,6 +2368,11 @@
                 "format": "binary",
                 "description": "План или ТЗ: PDF/JPG/PNG/DWG ≤ 10 МБ. MIME проверяется по содержимому; файл хранится вне веб-корня. Только multipart/form-data."
               },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
+              },
               "consent": {
                 "type": "string",
                 "enum": [
@@ -2406,6 +2420,11 @@
                 "type": "string",
                 "description": "Любой формат ввода (8 9…, +7…, 9…). Сервер нормализует в E.164 +79XXXXXXXXX: 10 цифр после +7, код 3xx/4xx/8xx/9xx, не из одинаковых цифр.",
                 "example": "+7 (916) 123-45-67"
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
               },
               "consent": {
                 "type": "string",
@@ -2468,6 +2487,11 @@
                 "description": "Удобное время замера: today | tomorrow | дата YYYY-MM-DD (ТЗ 2.6.2: «сегодня / завтра / выбрать дату»).",
                 "pattern": "^(today|tomorrow|\\d{4}-\\d{2}-\\d{2})$",
                 "example": "tomorrow"
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "HTML удаляется. Больше 2 ссылок — спам-флаг."
               },
               "consent": {
                 "type": "string",
