@@ -1,33 +1,104 @@
-{# naketano, этап 2 («каркас»): подвал — контакты как на заглушке, страницы «Информации» из админки,
-   блог и форма «Связаться с нами». Ссылки демо-магазина (возвраты, подарочные сертификаты, партнёры,
-   кабинет) убраны. Скрипты и стили модулей (styles/scripts) — как в default. #}
-<footer class="nk-footer">
+{# potolki, этап 2: подвал многостраничного сайта (задача #9: «футер сделай красочным, много ссылок и
+   страниц»). Цветная полоса «бесплатный замер», пять колонок ссылок на страницы «Информации»
+   (id — site/production/pages/pages.mjs), контакты с оригинальными иконками мессенджеров, документы.
+   Список informations из админки не выводится: страниц стало много, подвал группирует их сам
+   (новая страница в админке появится в подвале после правки этого шаблона).
+   Здесь же — модальное окно формы заявки (кнопки .np-lead-open по всему сайту) и скрипты модулей. #}
+{% set info = 'index.php?route=information/information&amp;information_id=' %}
+<footer class="np-footer">
+  <div class="np-footer__band">
+    <div class="container np-footer__band-in">
+      <div>
+        <p class="np-footer__band-title">Бесплатный замер с образцами полотен</p>
+        <p class="np-footer__band-text">Замерщик приедет в удобное время, посчитает смету на месте — цена фиксируется в договоре.</p>
+      </div>
+      <div class="np-footer__band-btns">
+        <a class="np-btn np-btn--dark np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
+        <a class="np-btn np-btn--ghost-dark" href="tel:+79969771843">+7 (996) 977-18-43</a>
+      </div>
+    </div>
+  </div>
   <div class="container">
-    <div class="nk-footer__grid">
-      <div>
-        <p class="nk-footer__brand"><b>НАКЕТАНО</b><br>натяжные потолки в Москве и ближнем Подмосковье</p>
-        <p><a class="nk-footer__phone" href="tel:+79969771843">+7 (996) 977-18-43</a></p>
-        <p><a href="https://t.me/+79969771843" rel="noopener" target="_blank">Telegram</a> · <a href="https://wa.me/79969771843" rel="noopener" target="_blank">WhatsApp</a></p>
+    <div class="np-footer__grid">
+      <div class="np-footer__col np-footer__col--brand">
+        <a class="np-footer__logo" href="index.php?route=common/home"><b>Натяжные потолки</b><span>natyazhnyye-potolki.ru</span></a>
+        <p>Натяжные потолки в Москве и ближнем Подмосковье под ключ: собственная бригада, полотна MSD, монтаж за 1 день.</p>
+        <p><a class="np-footer__phone" href="tel:+79969771843">+7 (996) 977-18-43</a></p>
+        <p class="np-footer__msg">
+          <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
+          <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+        </p>
+        <p class="np-footer__addr">Шоурум: Москва, ул. Люблинская, д. 141 (м. Люблино)<br>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</p>
       </div>
-      <div>
-        <h2 class="nk-footer__title">Шоурум</h2>
-        <p>Москва, ул. Люблинская, д. 141 (м. Люблино)</p>
-        <p>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</p>
+      <div class="np-footer__col np-footer__col--amber">
+        <h2 class="np-footer__title">Виды потолков</h2>
+        <ul>
+          <li><a href="{{ info }}11">Матовые</a></li>
+          <li><a href="{{ info }}12">Сатиновые</a></li>
+          <li><a href="{{ info }}13">Глянцевые</a></li>
+          <li><a href="{{ info }}14">Тканевые</a></li>
+          <li><a href="{{ info }}15">Парящие</a></li>
+          <li><a href="{{ info }}16">Теневые</a></li>
+          <li><a href="{{ info }}17">Двухуровневые</a></li>
+          <li><a href="{{ info }}18">Световые линии</a></li>
+          <li><a href="{{ info }}19">Бесщелевые</a></li>
+          <li><a href="{{ info }}10">Все виды</a></li>
+        </ul>
       </div>
-      <div>
-        <h2 class="nk-footer__title">Компания</h2>
-        <ul class="list-unstyled">
-          {% for information in informations %}
-          <li><a href="{{ information.href }}">{{ information.title }}</a></li>
-          {% endfor %}
+      <div class="np-footer__col np-footer__col--teal">
+        <h2 class="np-footer__title">Помещения</h2>
+        <ul>
+          <li><a href="{{ info }}21">Кухня</a></li>
+          <li><a href="{{ info }}22">Зал и гостиная</a></li>
+          <li><a href="{{ info }}23">Спальня</a></li>
+          <li><a href="{{ info }}24">Ванная</a></li>
+          <li><a href="{{ info }}25">Детская</a></li>
+          <li><a href="{{ info }}26">Коридор и прихожая</a></li>
+          <li><a href="{{ info }}20">Все помещения</a></li>
+        </ul>
+      </div>
+      <div class="np-footer__col np-footer__col--sky">
+        <h2 class="np-footer__title">Цены и услуги</h2>
+        <ul>
+          <li><a href="{{ info }}7">Цены</a></li>
+          <li><a href="index.php?route=common/home#calc">Калькулятор</a></li>
+          <li><a href="{{ info }}27">Освещение</a></li>
+          <li><a href="{{ info }}28">Дополнительные работы</a></li>
+          <li><a href="{{ info }}9">Замер и монтаж</a></li>
+          <li><a href="/prototip/3d/ceiling-3d/">3D-примерочная (демо)</a></li>
+        </ul>
+      </div>
+      <div class="np-footer__col np-footer__col--pink">
+        <h2 class="np-footer__title">Компания</h2>
+        <ul>
+          <li><a href="{{ info }}4">О компании</a></li>
+          <li><a href="{{ info }}8">Гарантия и договор</a></li>
+          <li><a href="{{ info }}29">Районы и метро</a></li>
+          <li><a href="{{ info }}30">Вопросы и ответы</a></li>
           <li><a href="index.php?route=blog/latest">Блог</a></li>
           <li><a href="{{ contact }}">Контакты</a></li>
         </ul>
       </div>
     </div>
-    <p class="nk-footer__copy">© НАКЕТАНО, {{ "now"|date("Y") }}. Цены на сайте не являются публичной офертой: точная стоимость фиксируется в договоре после бесплатного замера.</p>
+    <div class="np-footer__bottom">
+      <ul class="np-footer__docs">
+        <li><a href="{{ info }}3">Политика конфиденциальности</a></li>
+        <li><a href="{{ info }}5">Согласие на обработку персональных данных</a></li>
+        <li><a href="{{ info }}6">Политика cookie</a></li>
+      </ul>
+      <p class="np-footer__copy">© {{ "now"|date("Y") }} Натяжные потолки — natyazhnyye-potolki.ru. Цены на сайте не являются публичной офертой: точная стоимость фиксируется в договоре после бесплатного замера.</p>
+    </div>
   </div>
 </footer>
+<dialog class="np-dialog" id="np-lead-dialog" aria-labelledby="np-lead-dialog-title">
+  <div class="np-dialog__box">
+    <button class="np-dialog__close" type="button" data-np-close aria-label="Закрыть">×</button>
+    <p class="np-dialog__eyebrow">Ответим в рабочее время</p>
+    <h2 class="np-dialog__title" id="np-lead-dialog-title">Вызвать замерщика</h2>
+    <p class="np-dialog__text">Оставьте телефон — перезвоним, ответим на вопросы и договоримся о бесплатном замере.</p>
+    {% include 'potolki/template/np/lead_form.twig' with {uid: 'dlg', form_id: 'zamer', submit: 'Жду звонка'} %}
+  </div>
+</dialog>
 {% for style in styles %}
 <link href="{{ style.href }}" type="text/css" rel="{{ style.rel }}" media="{{ style.media }}" />
 {% endfor %}

@@ -1,13 +1,16 @@
 # Выполняется на сервере Beget: site/production/theme.sh передаёт этот файл в «bash -s»,
 # предварив его строками VAR=значение. Вручную не запускать.
 #
-# Переключает тему витрины ocStore: MODE=naketano — default + дочерняя тема naketano,
+# Переключает тему витрины ocStore: MODE=potolki — default + дочерняя тема potolki,
 # MODE=unishop2 — обратно на Unishop2, MODE=status — только показывает состояние.
-# Меняет только каталог catalog/view/theme/naketano и настройки config_theme и theme_default_*.
+# Меняет только каталог catalog/view/theme/potolki, PHP-файлы из site/staging/ocstore/ (свои файлы
+# np/*: приём заявок), прежний каталог темы naketano (уходит в резерв) и настройки config_theme
+# и theme_default_*.
 set -euo pipefail
 
 : "${MODE:?}" "${SITE_HOST:?}" "${WEB_DIR:?}" "${PHP_BIN:?}"
 THEME_B64="${THEME_B64:-}"
+OCSTORE_B64="${OCSTORE_B64:-}"
 
 cd ~
 cd "$WEB_DIR"
@@ -63,7 +66,7 @@ fi
 MOD_ON=0
 printf '%s\n' "$MODS" | grep -q $'^UniShop2 template\t1$' && MOD_ON=1
 MOD_HELP="Дополнения → Модификаторы → «Юнишоп2» → %s, затем «Обновить» (или experiments/production_modification.mjs)"
-if [ "$MODE" = naketano ] && [ "$MOD_ON" = 1 ]; then
+if [ "$MODE" = potolki ] && [ "$MOD_ON" = 1 ]; then
   fail "модификация «Юнишоп2» включена — с темой default главная отдаёт 500 (модуль uni_home_banner без шаблона).
 Сначала отключите её: $(printf "$MOD_HELP" «Отключить»)"
 fi
@@ -86,29 +89,53 @@ if [ "$MODE" = unishop2 ]; then
   exit 0
 fi
 
-# MODE=naketano. 1. Файлы темы: новая версия — рядом, прошлая — в system/storage/backup-theme/.
+# MODE=potolki. 1. Файлы темы: новая версия — рядом, прошлая — в system/storage/backup-theme/.
 [ -f catalog/view/theme/default/template/common/header.twig ] || fail "нет catalog/view/theme/default — тема default ocStore удалена"
-[ -n "$THEME_B64" ] || fail "нет архива темы naketano (THEME_B64)"
-NEW="system/storage/.theme-naketano-new"
+[ -n "$THEME_B64" ] || fail "нет архива темы potolki (THEME_B64)"
+NEW="system/storage/.theme-potolki-new"
 rm -rf "$NEW"
 mkdir -p "$NEW"
 printf '%s' "$THEME_B64" | base64 -d | tar xzf - -C "$NEW"
-[ -f "$NEW/naketano/template/common/header.twig" ] || fail "архив темы naketano повреждён"
-DEST=catalog/view/theme/naketano
-if [ -d "$DEST" ] && diff -r "$DEST" "$NEW/naketano" > /dev/null; then
-  echo "файлы naketano уже актуальны"
+[ -f "$NEW/potolki/template/common/header.twig" ] || fail "архив темы potolki повреждён"
+DEST=catalog/view/theme/potolki
+if [ -d "$DEST" ] && diff -r "$DEST" "$NEW/potolki" > /dev/null; then
+  echo "файлы potolki уже актуальны"
   rm -rf "$NEW"
 else
   if [ -d "$DEST" ]; then
     ts=$(date +%Y%m%d-%H%M%S)
     mkdir -p system/storage/backup-theme
-    mv "$DEST" "system/storage/backup-theme/naketano.$ts"
-    echo "прошлая версия naketano: system/storage/backup-theme/naketano.$ts"
+    mv "$DEST" "system/storage/backup-theme/potolki.$ts"
+    echo "прошлая версия potolki: system/storage/backup-theme/potolki.$ts"
   fi
-  mv "$NEW/naketano" "$DEST"
+  mv "$NEW/potolki" "$DEST"
   rm -rf "$NEW"
-  echo "файлы naketano выложены в $DEST"
+  echo "файлы potolki выложены в $DEST"
 fi
+
+# 1б. PHP-файлы поверх ocStore (site/staging/ocstore/: только свои файлы np/*). Каждый проверяется
+#     php -l до выкладки; заменяемый файл — в system/storage/backup-ocstore/<время>/.
+[ -n "$OCSTORE_B64" ] || fail "нет архива PHP-файлов (OCSTORE_B64)"
+NEWPHP="system/storage/.ocstore-new"
+rm -rf "$NEWPHP"
+mkdir -p "$NEWPHP"
+printf '%s' "$OCSTORE_B64" | base64 -d | tar xzf - -C "$NEWPHP"
+( cd "$NEWPHP" && find . -type f ) | sed 's|^\./||' | while read -r f; do
+  case "$f" in catalog/*|system/library/np/*|admin/*) ;; *) fail "лишний файл в архиве PHP: $f" ;; esac
+  case "$f" in *.php) "$PHP_BIN" -l "$NEWPHP/$f" > /dev/null || fail "ошибка синтаксиса PHP: $f" ;; esac
+done
+ts=$(date +%Y%m%d-%H%M%S)
+( cd "$NEWPHP" && find . -type f ) | sed 's|^\./||' | while read -r f; do
+  if [ -f "$f" ] && cmp -s "$f" "$NEWPHP/$f"; then continue; fi
+  if [ -f "$f" ]; then
+    mkdir -p "system/storage/backup-ocstore/$ts/$(dirname "$f")"
+    cp -p "$f" "system/storage/backup-ocstore/$ts/$f"
+  fi
+  mkdir -p "$(dirname "$f")"
+  cp "$NEWPHP/$f" "$f"
+  echo "PHP: выложен $f"
+done
+rm -rf "$NEWPHP"
 
 # 2. Настройки темы default. После переустановки темы default (её удаляют при установке Unishop2)
 #    в базе нет ни одной настройки theme_default_*: витрина с config_theme=default ответила бы
@@ -144,8 +171,16 @@ put() {
 }
 {
   while read -r k v; do has "theme_default_$k" || put "theme_default_$k" "$v"; done <<< "$DEFAULTS"
-  put theme_default_directory naketano
+  put theme_default_directory potolki
   put theme_default_status 1
 } | sql
 set_theme default
-echo "готово: тема витрины — default, каталог naketano"
+
+# 3. Прежний каталог темы naketano (рабочее название до решения заказчика 02.12.2026) — в резерв,
+#     после переключения настроек на potolki: каталог темы теперь potolki.
+if [ -d catalog/view/theme/naketano ]; then
+  mkdir -p system/storage/backup-theme
+  mv catalog/view/theme/naketano "system/storage/backup-theme/naketano.legacy.$ts"
+  echo "прежний каталог naketano: system/storage/backup-theme/naketano.legacy.$ts"
+fi
+echo "готово: тема витрины — default, каталог potolki"

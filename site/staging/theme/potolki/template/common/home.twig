@@ -1,104 +1,300 @@
 {{ header }}
-{# naketano, этап 2 («каркас»): главная по утверждённому прототипу (site/prototypes/glavnaya.html).
-   Только проверенные данные: тексты опубликованной заглушки, цены «от» — из ТЗ 2.8 (np_calc_price,
-   ступень «от 100 м²», Q9), контакты — из настроек заглушки. Без выдуманных отзывов, акций, фото и
-   форм: заявки — по телефону, в мессенджерах и через «Контакты» (информация/контакт ocStore).
-   Калькулятор, 3D-разрез, портфолио, отзывы и форма замера — этапы 4–5 (модули np_*).
-   Модули макета «Главная» (content_top / content_bottom) выводятся, как в default. #}
-<main id="content" class="nk-home">
-  <section class="nk-hero">
-    <div class="container">
-      <p class="nk-eyebrow">Москва · собственная бригада</p>
-      <h1>Натяжные потолки в Москве</h1>
-      <p class="nk-lead">Под ключ за 1 день: монтирует наша бригада, без субподряда. Полотна MSD, бесплатный замер с образцами, цена фиксируется в договоре, гарантия на монтаж и полотно.</p>
-      <p class="nk-price">от 319 ₽/м²</p>
-      <p class="nk-note">полотно, при площади от 100 м²; монтаж и профиль — отдельно, точную смету считает замерщик</p>
-      <ul class="nk-usp"><li>Монтаж за 1 день, без пыли</li><li>Цена из сметы — в договоре</li><li>Шоурум на Люблинской, 141</li></ul>
-      <div class="nk-btns"><a class="btn btn-primary btn-lg" href="tel:+79969771843">Позвонить: +7 (996) 977-18-43</a><a class="btn btn-default btn-lg" href="index.php?route=information/contact">Вызвать замерщика</a></div>
+{# potolki, этап 2: главная — длинная лента (задача #9, комментарий заказчика 02.12.2026: «много
+   информации, калькулятор с формой, форма обратной связи»). Только проверенные данные: УТП и процесс —
+   ТЗ 2.3; цены «от» — калькулятор examples/calculator/calculator.mjs (ступень «от 100 м²», он же
+   javascript/calculator.js темы); минимальный выезд мастера или бригады — 15 000 ₽ (решение заказчика
+   02.12.2026); гарантия — «по договору», без срока (Q17). Отзывов, акций, рассрочки и фото работ нет:
+   появятся только реальные. Контакты — из настроек заглушки. Ссылки на разделы — страницы «Информации»
+   (site/production/pages/pages.mjs). Модули макета «Главная» (content_top / content_bottom) выводятся. #}
+{% set info = 'index.php?route=information/information&amp;information_id=' %}
+<main id="content" class="np-home">
+  <section class="np-hero">
+    <div class="container np-hero__grid">
+      <div class="np-hero__text">
+        <p class="np-eyebrow">Натяжные потолки · natyazhnyye-potolki.ru</p>
+        <h1>Натяжные потолки в Москве</h1>
+        <p class="np-lead">Под ключ за 1 день. Монтирует собственная бригада, без субподряда. Плёнка MSD, бесплатный замер с образцами, цена фиксируется в договоре, гарантия на монтаж и полотно.</p>
+        <p class="np-price">от 319 ₽/м²</p>
+        <p class="np-hero__note">матовое полотно MSD при площади от 100 м²; итог — после замера, в договоре</p>
+        <div class="np-btns">
+          <a class="np-btn np-btn--cta np-btn--lg np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
+          <a class="np-btn np-btn--ghost np-btn--lg" href="#calc">Рассчитать стоимость</a>
+        </div>
+        <ul class="np-ticks">
+          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Монтаж за 1 день, без пыли</li>
+          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Цена из сметы — в договоре</li>
+          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Шоурум на Люблинской, 141</li>
+        </ul>
+      </div>
+      <div class="np-hero__card">
+        <p class="np-hero__card-title">Бесплатный замер</p>
+        <p class="np-hero__card-text">Оставьте телефон — перезвоним и договоримся о времени. Замерщик привезёт образцы полотен.</p>
+        {% include 'potolki/template/np/lead_form.twig' with {uid: 'hero', form_id: 'zamer', submit: 'Вызвать замерщика', variant: 'dark'} %}
+      </div>
     </div>
   </section>
   {{ content_top }}
-  <section class="nk-sec" id="types">
+
+  <section class="np-strip" aria-label="Почему с нами спокойно">
     <div class="container">
-      <h2>Виды натяжных потолков</h2>
-      <ul class="nk-cards">
-        <li><b>Матовые</b><span>от 319 ₽/м²</span></li>
-        <li><b>Сатиновые</b><span>от 360 ₽/м²</span></li>
-        <li><b>Глянцевые</b><span>от 397 ₽/м²</span></li>
-        <li><b>Тканевые Descor</b><span>от 502 ₽/м²</span></li>
-        <li><b>Теневой профиль</b><span>900 ₽/пог. м</span></li>
-        <li><b>Парящие, профиль с LED</b><span>1 600 ₽/пог. м</span></li>
-        <li><b>Двухуровневые</b><span>от 2 100 ₽/пог. м</span></li>
-        <li><b>Световые линии</b><span>2 500 ₽/пог. м</span></li>
+      <ul class="np-facts">
+        <li class="np-lift"><b>1 день</b><span>монтаж в квартире</span></li>
+        <li class="np-lift"><b>0 ₽</b><span>замер и образцы</span></li>
+        <li class="np-lift"><b>MSD</b><span>полотна с сертификатами</span></li>
+        <li class="np-lift"><b>Договор</b><span>цена не меняется</span></li>
+        <li class="np-lift"><b>Своя бригада</b><span>без субподряда</span></li>
+        <li class="np-lift"><b>Гарантия</b><span>на монтаж и полотно</span></li>
       </ul>
-      <p class="nk-note">Цены полотна — при площади от 100 м²; на меньшей площади ступень цены выше. Профиль, светильники и монтаж — по смете замерщика.</p>
     </div>
   </section>
-  <section class="nk-sec nk-sec--gray" id="rooms">
+
+  <section class="np-sec" id="types">
     <div class="container">
-      <h2>Потолки для любой комнаты</h2>
-      <ul class="nk-chips"><li>Кухня</li><li>Зал и гостиная</li><li>Спальня</li><li>Ванная</li><li>Детская</li><li>Коридор</li></ul>
+      <div class="np-sec__head">
+        <h2>Виды натяжных потолков</h2>
+        <a class="np-more" href="{{ info }}10">Все виды →</a>
+      </div>
+      <ul class="np-cards">
+        <li><a class="np-card np-lift np-card--matte" href="{{ info }}11"><b>Матовые</b><span>от 319 ₽/м²</span><small>Классика: как ровно оштукатуренный потолок, без бликов.</small></a></li>
+        <li><a class="np-card np-lift np-card--satin" href="{{ info }}12"><b>Сатиновые</b><span>от 360 ₽/м²</span><small>Мягкий перламутровый отлив, тёплый свет в спальне и гостиной.</small></a></li>
+        <li><a class="np-card np-lift np-card--glossy" href="{{ info }}13"><b>Глянцевые</b><span>от 397 ₽/м²</span><small>Отражают свет и визуально поднимают низкий потолок.</small></a></li>
+        <li><a class="np-card np-lift np-card--fabric" href="{{ info }}14"><b>Тканевые Descor</b><span>от 502 ₽/м²</span><small>Фактура ткани, дышащее полотно, монтаж без нагрева.</small></a></li>
+        <li><a class="np-card np-lift np-card--float" href="{{ info }}15"><b>Парящие, профиль с LED</b><span>от 1 600 ₽/пог. м</span><small>Подсветка по периметру — потолок будто висит в воздухе.</small></a></li>
+        <li><a class="np-card np-lift np-card--shadow" href="{{ info }}16"><b>Теневой профиль</b><span>от 900 ₽/пог. м</span><small>Аккуратный теневой зазор вместо вставки у стены.</small></a></li>
+        <li><a class="np-card np-lift np-card--level" href="{{ info }}17"><b>Двухуровневые</b><span>от 2 100 ₽/пог. м</span><small>Зонирование и ниши, прямые и криволинейные уровни.</small></a></li>
+        <li><a class="np-card np-lift np-card--lines" href="{{ info }}18"><b>Световые линии</b><span>от 2 500 ₽/пог. м</span><small>Встроенные линии света вместо люстры и точек.</small></a></li>
+        <li><a class="np-card np-lift np-card--seamless" href="{{ info }}19"><b>Бесщелевые</b><span>от 1 300 ₽/пог. м</span><small>Без зазора и вставки у стены — чистая линия примыкания.</small></a></li>
+      </ul>
+      <p class="np-note">Цены полотна — при площади от 100 м²; на меньшей площади ступень цены выше. Профиль, светильники и монтаж — по смете замерщика.</p>
     </div>
   </section>
-  <section class="nk-sec" id="process">
+
+  <section class="np-sec np-sec--calc" id="calc">
+    <div class="container">
+      <div class="np-sec__head">
+        <h2>Калькулятор стоимости</h2>
+        <a class="np-more" href="{{ info }}7">Все цены →</a>
+      </div>
+      <p class="np-sec__lead">Предварительная оценка по прайсу. Точную смету посчитает замерщик — бесплатно, с образцами полотен.</p>
+      <div class="np-calc">
+        <form class="np-calc__form" data-np-calc novalidate>
+          <fieldset class="np-calc__group">
+            <legend>Помещение</legend>
+            <div class="np-calc__row">
+              <div class="np-field"><label for="np-calc-area">Площадь, м²</label><input class="np-input" id="np-calc-area" name="area" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="18"></div>
+              <div class="np-field"><label for="np-calc-perimeter">Периметр, м</label><input class="np-input" id="np-calc-perimeter" name="perimeter" type="number" inputmode="decimal" min="0" max="400" step="0.1" placeholder="авто" aria-describedby="np-calc-perimeter-hint"></div>
+              <div class="np-field"><label for="np-calc-corners">Углов</label><input class="np-input" id="np-calc-corners" name="corners" type="number" inputmode="numeric" min="3" max="40" step="1" value="4"></div>
+            </div>
+            <p class="np-field__hint" id="np-calc-perimeter-hint">Не знаете периметр — оставьте поле пустым: посчитаем для квадратной комнаты.</p>
+          </fieldset>
+          <fieldset class="np-calc__group">
+            <legend>Полотно и профиль</legend>
+            <div class="np-calc__row np-calc__row--2">
+              <div class="np-field"><label for="np-calc-canvas">Полотно</label>
+                <select class="np-input" id="np-calc-canvas" name="canvas">
+                  <option value="matte" selected>Матовое MSD — от 319 ₽/м²</option>
+                  <option value="satin">Сатиновое MSD — от 360 ₽/м²</option>
+                  <option value="glossy">Глянцевое MSD — от 397 ₽/м²</option>
+                  <option value="coldStretch">Cold Stretch — от 435 ₽/м²</option>
+                  <option value="descor">Тканевое Descor — от 502 ₽/м²</option>
+                  <option value="clipso">Тканевое Clipso — от 1 075 ₽/м²</option>
+                </select>
+              </div>
+              <div class="np-field"><label for="np-calc-profile">Профиль</label>
+                <select class="np-input" id="np-calc-profile" name="profile">
+                  <option value="standard" selected>Стандартный — от 244 ₽/пог. м</option>
+                  <option value="shadow">Теневой — от 900 ₽/пог. м</option>
+                  <option value="seamless">Бесщелевой — от 1 300 ₽/пог. м</option>
+                  <option value="floating">Парящий с LED — от 1 600 ₽/пог. м</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="np-calc__group">
+            <legend>Свет и обводы</legend>
+            <div class="np-calc__row">
+              <div class="np-field"><label for="np-calc-lights">Светильники</label><input class="np-input" id="np-calc-lights" name="spotLight" type="number" inputmode="numeric" min="0" max="100" step="1" value="6"></div>
+              <div class="np-field"><label for="np-calc-chandeliers">Люстры</label><input class="np-input" id="np-calc-chandeliers" name="chandelier" type="number" inputmode="numeric" min="0" max="20" step="1" value="1"></div>
+              <div class="np-field"><label for="np-calc-pipes">Обводы труб</label><input class="np-input" id="np-calc-pipes" name="pipe" type="number" inputmode="numeric" min="0" max="40" step="1" value="0"></div>
+            </div>
+          </fieldset>
+          <noscript><p class="np-note">Калькулятор работает с включённым JavaScript. Без него — оставьте заявку справа или позвоните: посчитаем по телефону.</p></noscript>
+        </form>
+        <div class="np-calc__side">
+          <div class="np-calc__result" aria-live="polite">
+            <p class="np-calc__label">Ориентировочно</p>
+            <p class="np-calc__total" data-np-calc-total>—</p>
+            <p class="np-calc__meta" data-np-calc-meta>Укажите площадь помещения</p>
+            <details class="np-calc__lines"><summary>Из чего складывается</summary><ul data-np-calc-lines></ul></details>
+            <p class="np-calc__min">Минимальный заказ — 15 000 ₽: это минимальный выезд мастера или бригады.</p>
+          </div>
+          <div class="np-calc__lead">
+            <p class="np-calc__lead-title">Зафиксировать расчёт</p>
+            {% include 'potolki/template/np/lead_form.twig' with {uid: 'calc', form_id: 'calc', submit: 'Отправить расчёт', placeholder: 'Например: удобно созвониться после 18:00'} %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="np-sec np-sec--paper" id="rooms">
+    <div class="container">
+      <div class="np-sec__head">
+        <h2>Потолки для любой комнаты</h2>
+        <a class="np-more" href="{{ info }}20">Все помещения →</a>
+      </div>
+      <ul class="np-rooms">
+        <li><a class="np-room np-lift" href="{{ info }}21"><b>Кухня</b><span>Моющиеся полотна, точечный свет над рабочей зоной, обвод вытяжки.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}22"><b>Зал и гостиная</b><span>Парящий профиль, световые линии, скрытый карниз под шторы.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}23"><b>Спальня</b><span>Сатин или матовое полотно, мягкая подсветка, ниша под шторы.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}24"><b>Ванная</b><span>ПВХ не боится влаги; профиль в кафель и обвод вентиляции.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}25"><b>Детская</b><span>Полотна MSD с сертификатами, ровный безопасный свет.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}26"><b>Коридор и прихожая</b><span>Глянец визуально расширяет узкое пространство.</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="np-sec" id="lighting">
+    <div class="container np-split">
+      <div>
+        <h2>Свет и дополнительные работы</h2>
+        <p>Свет планируем на замере: где люстра, где точки, нужна ли подсветка. Закладные под светильники, карнизы и шкафы-купе ставим до натяжки полотна — потом ничего не придётся переделывать.</p>
+        <div class="np-btns">
+          <a class="np-btn np-btn--outline" href="{{ info }}27">Освещение</a>
+          <a class="np-btn np-btn--outline" href="{{ info }}28">Все дополнительные работы</a>
+        </div>
+      </div>
+      <table class="np-table np-table--compact">
+        <caption>Цены — от, за единицу</caption>
+        <thead><tr><th scope="col">Работа</th><th scope="col">Цена</th></tr></thead>
+        <tbody>
+          <tr><td>Установка точечного светильника</td><td>от 520 ₽/шт.</td></tr>
+          <tr><td>Люстра (закладная под планку)</td><td>от 592 ₽/шт.</td></tr>
+          <tr><td>Обвод трубы</td><td>от 353 ₽/шт.</td></tr>
+          <tr><td>Скрытый карниз</td><td>от 450 ₽/пог. м</td></tr>
+          <tr><td>Гардина (потолочная шина)</td><td>от 532 ₽/пог. м</td></tr>
+          <tr><td>Светодиодная лента</td><td>от 400 ₽/пог. м</td></tr>
+          <tr><td>Демонтаж старого потолка</td><td>от 150 ₽/м²</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="np-sec np-sec--dark" id="process">
     <div class="container">
       <h2>Как мы работаем</h2>
-      <p class="nk-muted">Натягиваем потолки, а не сроки.</p>
-      <ol class="nk-steps">
-        <li><b>Заявка</b><span>оставляете телефон или звоните</span></li>
-        <li><b>Замер</b><span>бесплатно, с образцами полотен</span></li>
-        <li><b>Договор</b><span>фиксируем цену и дату</span></li>
-        <li><b>Монтаж</b><span>за 1 день, чисто</span></li>
-        <li><b>Гарантия</b><span>на монтаж и полотно — письменно</span></li>
+      <p class="np-sec__lead">Натягиваем потолки, а не сроки.</p>
+      <ol class="np-steps">
+        <li class="np-lift"><b>Заявка</b><span>оставляете телефон или звоните</span></li>
+        <li class="np-lift"><b>Замер</b><span>бесплатно, с образцами полотен</span></li>
+        <li class="np-lift"><b>Договор</b><span>фиксируем цену и дату</span></li>
+        <li class="np-lift"><b>Монтаж</b><span>за 1 день, чисто</span></li>
+        <li class="np-lift"><b>Гарантия</b><span>на монтаж и полотно — по договору</span></li>
+      </ol>
+      <p><a class="np-more np-more--light" href="{{ info }}9">Подробно о замере и монтаже →</a></p>
+    </div>
+  </section>
+
+  <section class="np-sec" id="prices">
+    <div class="container np-split">
+      <div>
+        <h2>Сколько стоит потолок</h2>
+        <p>Стоимость складывается из полотна, профиля, светильников и монтажа. Считаем на замере и фиксируем в договоре — доплат «по факту» не будет.</p>
+        <div class="np-callout"><b>Минимальный заказ — 15 000 ₽.</b> Это минимальный выезд мастера или бригады: если в смете получается меньше, вы платите 15 000 ₽.</div>
+        <p><a class="np-btn np-btn--outline" href="{{ info }}7">Подробный прайс</a></p>
+      </div>
+      <table class="np-table">
+        <caption>Полотно, ₽/м², цена «от» по площади</caption>
+        <thead><tr><th scope="col">Полотно</th><th scope="col">от 100 м²</th><th scope="col">от 15 м²</th></tr></thead>
+        <tbody>
+          <tr><td>Матовое MSD</td><td>от 319</td><td>от 438</td></tr>
+          <tr><td>Сатиновое MSD</td><td>от 360</td><td>от 468</td></tr>
+          <tr><td>Глянцевое MSD</td><td>от 397</td><td>от 516</td></tr>
+          <tr><td>Тканевое Descor</td><td>от 502</td><td>от 682</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="np-sec np-sec--3d" id="demo3d">
+    <div class="container np-split">
+      <div>
+        <p class="np-eyebrow">Демо</p>
+        <h2>3D-примерочная потолка</h2>
+        <p>Соберите потолок по шагам: комната, полотно, багет, парящий профиль, ниша. На модели отмечены закладные под люстру, гардину и шкаф-купе — то, о чём стоит подумать до монтажа.</p>
+        <p><a class="np-btn np-btn--cta" href="/prototip/3d/ceiling-3d/">Открыть 3D-примерочную</a></p>
+      </div>
+      <ol class="np-mini-steps">
+        <li>Комната</li><li>Полотно</li><li>Багет</li><li>Парящий профиль</li><li>Ниша</li>
       </ol>
     </div>
   </section>
-  <section class="nk-sec nk-sec--dark" id="facts">
+
+  <section class="np-sec np-sec--paper" id="geo">
     <div class="container">
-      <h2>Почему с нами спокойно</h2>
-      <ul class="nk-facts">
-        <li><b>1 день</b>монтаж в квартире</li>
-        <li><b>0 ₽</b>замер и образцы</li>
-        <li><b>MSD</b>полотна с сертификатами</li>
-        <li><b>Договор</b>цена не меняется</li>
+      <div class="np-sec__head">
+        <h2>Работаем по Москве и ближнему Подмосковью</h2>
+        <a class="np-more" href="{{ info }}29">Районы и метро →</a>
+      </div>
+      <p class="np-sec__lead">Шоурум — у метро Люблино. Замер бесплатный по Москве и ближнему Подмосковью.</p>
+      <ul class="np-chips">
+        <li>Люблино</li><li>Марьино</li><li>Печатники</li><li>Текстильщики</li><li>Кузьминки</li><li>Капотня</li><li>Братеево</li><li>Люберцы</li><li>Котельники</li><li>Дзержинский</li>
       </ul>
     </div>
   </section>
-  <section class="nk-sec" id="about">
-    <div class="container nk-split">
+
+  <section class="np-sec" id="about">
+    <div class="container np-split">
       <div>
         <h2>Натяжные потолки от собственной бригады</h2>
         <p>Устанавливаем натяжные потолки в квартирах, домах и офисах Москвы и ближнего Подмосковья. Монтируют наши мастера, без субподряда: за результат отвечает одна команда.</p>
         <p>Работаем на полотнах MSD — матовых, сатиновых и глянцевых, с сертификатами. Образцы привезём на замер.</p>
+        <p><a class="np-more" href="{{ info }}4">О компании →</a></p>
       </div>
-      <div>
-        <h3>Сколько стоит потолок</h3>
-        <p>Стоимость складывается из полотна, профиля, светильников и монтажа. Считаем на замере и фиксируем в договоре — доплат «по факту» не будет.</p>
+      <div class="np-callout np-callout--teal">
+        <h3>Гарантия и договор</h3>
+        <p>Цена, сроки и гарантия на монтаж и полотно прописываются в договоре. Условия — до начала работ, без мелкого шрифта.</p>
+        <p><a class="np-more" href="{{ info }}8">Как устроен договор →</a></p>
       </div>
     </div>
   </section>
-  <section class="nk-sec nk-sec--gray" id="faq">
+
+  <section class="np-sec np-sec--paper" id="faq">
     <div class="container">
-      <h2>Вопросы и ответы</h2>
-      <div class="nk-faq">
-        <details><summary>Сколько стоит замер?</summary><p>Замер бесплатный по Москве и ближнему Подмосковью. Замерщик привозит образцы полотен и считает смету на месте.</p></details>
-        <details><summary>Сколько длится монтаж?</summary><p>Квартира — 1 день.</p></details>
-        <details><summary>Может ли вырасти цена после замера?</summary><p>Нет. Цену из сметы фиксируем в договоре.</p></details>
-        <details><summary>Какая гарантия?</summary><p>Гарантия на полотно и монтаж прописывается в договоре.</p></details>
+      <div class="np-sec__head">
+        <h2>Вопросы и ответы</h2>
+        <a class="np-more" href="{{ info }}30">Все вопросы →</a>
+      </div>
+      <div class="np-faq">
+        <details class="np-lift"><summary>Сколько стоит замер?</summary><p>Замер бесплатный по Москве и ближнему Подмосковью. Замерщик привозит образцы полотен и считает смету на месте.</p></details>
+        <details class="np-lift"><summary>Сколько длится монтаж?</summary><p>Квартира — 1 день.</p></details>
+        <details class="np-lift"><summary>Может ли вырасти цена после замера?</summary><p>Нет. Цену из сметы фиксируем в договоре.</p></details>
+        <details class="np-lift"><summary>Какой минимальный заказ?</summary><p>15 000 ₽ — это минимальный выезд мастера или бригады.</p></details>
+        <details class="np-lift"><summary>Какая гарантия?</summary><p>Гарантия на полотно и монтаж прописывается в договоре.</p></details>
+        <details class="np-lift"><summary>Чьи полотна вы ставите?</summary><p>Полотна MSD с сертификатами — матовые, сатиновые, глянцевые; тканевые — Descor и Clipso.</p></details>
       </div>
     </div>
   </section>
   {{ content_bottom }}
-  <section class="nk-sec nk-sec--dark" id="contacts">
-    <div class="container nk-split">
+
+  <section class="np-sec np-sec--dark" id="contacts">
+    <div class="container np-split">
       <div>
-        <h2>Выезд на замер — бесплатно</h2>
+        <h2>Задайте вопрос или вызовите замерщика</h2>
         <p>Москва и ближнее Подмосковье. Замерщик приезжает в удобное время, привозит образцы и считает стоимость на месте.</p>
-        <div class="nk-btns"><a class="btn btn-primary btn-lg" href="tel:+79969771843">+7 (996) 977-18-43</a><a class="btn btn-default btn-lg" href="https://t.me/+79969771843" rel="noopener" target="_blank">Telegram</a><a class="btn btn-default btn-lg" href="https://wa.me/79969771843" rel="noopener" target="_blank">WhatsApp</a></div>
+        <ul class="np-contacts">
+          <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-phone"/></svg><a href="tel:+79969771843">+7 (996) 977-18-43</a></li>
+          <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-pin"/></svg>Москва, ул. Люблинская, д. 141 (м. Люблино)</li>
+          <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</li>
+        </ul>
+        <p class="np-footer__msg">
+          <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
+          <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+        </p>
       </div>
-      <div>
-        <h3>Шоурум</h3>
-        <p>Москва, ул. Люблинская, д. 141 (м. Люблино)<br>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</p>
+      <div class="np-panel">
+        <h3>Форма обратной связи</h3>
+        {% include 'potolki/template/np/lead_form.twig' with {uid: 'question', form_id: 'question', submit: 'Отправить вопрос', placeholder: 'Ваш вопрос или удобное время для звонка', variant: 'light'} %}
       </div>
     </div>
   </section>

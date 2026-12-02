@@ -6,7 +6,7 @@
 #   SSH_CMD="ssh LOGIN@LOGIN.beget.tech" WITH_SQL=1 site/staging/deploy.sh # + таблицы np_*
 #
 # Что выкладывается:
-#   site/staging/theme/naketano → $WEB_DIR/catalog/view/theme/naketano (дочерняя тема ocStore);
+#   site/staging/theme/potolki → $WEB_DIR/catalog/view/theme/potolki (дочерняя тема ocStore);
 #   site/prototypes             → $WEB_DIR/prototip/ (серые прототипы и экраны CRM);
 #   WITH_SQL=1: site/staging/sql/np-schema.sql и np-seed.sql — в базу $DB_NAME, префикс oc_
 #               в именах таблиц заменяется на $DB_PREFIX (таблицы старого сайта не трогаются);
@@ -39,7 +39,7 @@ STAGE="$(mktemp -d)"
 ARCHIVE="$(mktemp)"
 trap 'rm -rf "$STAGE" "$ARCHIVE"' EXIT
 mkdir -p "$STAGE/theme" "$STAGE/sql"
-cp -R "$HERE/theme/naketano" "$STAGE/theme/naketano"
+cp -R "$HERE/theme/potolki" "$STAGE/theme/potolki"
 # Прототипы — без тестов: на стенд идёт только то, что открывается в браузере.
 cp -R "$ROOT/site/prototypes" "$STAGE/prototip"
 rm -rf "$STAGE/prototip/tests"
@@ -72,9 +72,9 @@ if [ '$WITH_SQL' = 1 ]; then
 fi
 rm -rf .staging-prev
 mkdir -p .staging-prev
-THEME='$WEB_DIR/catalog/view/theme/naketano'
-if [ -d \"\$THEME\" ]; then mv \"\$THEME\" .staging-prev/theme-naketano; fi
-mv .staging-new/theme/naketano \"\$THEME\"
+THEME='$WEB_DIR/catalog/view/theme/potolki'
+if [ -d \"\$THEME\" ]; then mv \"\$THEME\" .staging-prev/theme-potolki; fi
+mv .staging-new/theme/potolki \"\$THEME\"
 if [ -d '$WEB_DIR/prototip' ]; then mv '$WEB_DIR/prototip' .staging-prev/prototip; fi
 mv .staging-new/prototip '$WEB_DIR/prototip'
 rm -rf .staging-new

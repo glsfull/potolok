@@ -1,0 +1,50 @@
+{# potolki: форма заявки — одна на весь сайт (шапка/модальное окно, главная, калькулятор, «Контакты»,
+   страницы «Информации»). Подключается так:
+     {% include 'potolki/template/np/lead_form.twig' with {uid: 'hero', form_id: 'zamer', submit: 'Вызвать замерщика'} %}
+   Поля — как в задаче #9 (комментарий заказчика 02.12.2026): телефон (обязательно), комментарий,
+   имя — по желанию; e-mail не спрашиваем. Приём — POST index.php?route=api/np/lead
+   (site/staging/ocstore/catalog/controller/api/np/lead.php, проверки — system/library/np/leadform.php).
+   Без JS форма отправляется обычным POST и ведёт на страницу «Спасибо»; со скриптом
+   (javascript/potolki.js) — без перезагрузки, с маской телефона и ответом в самой форме.
+   website — ловушка для ботов (скрыта от людей и скринридеров), ts — время начала заполнения. #}
+{% set uid = uid|default('f') %}
+<form class="np-form{% if variant is defined %} np-form--{{ variant }}{% endif %}" action="index.php?route=api/np/lead" method="post" data-np-lead novalidate>
+  <input type="hidden" name="form_id" value="{{ form_id|default('zamer') }}">
+  <input type="hidden" name="ts" value="">
+  <input type="hidden" name="page_url" value="">
+  {% if form_id == 'calc' %}
+  <input type="hidden" name="calc_type" value="">
+  <input type="hidden" name="calc_profile" value="">
+  <input type="hidden" name="calc_area" value="">
+  <input type="hidden" name="calc_perimeter" value="">
+  <input type="hidden" name="calc_corners" value="">
+  <input type="hidden" name="calc_lights" value="">
+  <input type="hidden" name="calc_chandeliers" value="">
+  <input type="hidden" name="calc_pipes" value="">
+  <input type="hidden" name="calc_estimate" value="">
+  {% endif %}
+  <div class="np-hp" aria-hidden="true"><label for="np-{{ uid }}-website">Сайт</label><input id="np-{{ uid }}-website" type="text" name="website" tabindex="-1" autocomplete="off"></div>
+  <div class="np-form__field">
+    <label for="np-{{ uid }}-phone">Телефон <span class="np-req" aria-hidden="true">*</span></label>
+    <input id="np-{{ uid }}-phone" class="np-input" type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" required aria-describedby="np-{{ uid }}-phone-err">
+    <p class="np-form__err" id="np-{{ uid }}-phone-err" data-err="phone"></p>
+  </div>
+  <div class="np-form__field">
+    <label for="np-{{ uid }}-name">Имя <span class="np-opt">— по желанию</span></label>
+    <input id="np-{{ uid }}-name" class="np-input" type="text" name="name" maxlength="50" autocomplete="given-name" placeholder="Как к вам обращаться" aria-describedby="np-{{ uid }}-name-err">
+    <p class="np-form__err" id="np-{{ uid }}-name-err" data-err="name"></p>
+  </div>
+  <div class="np-form__field">
+    <label for="np-{{ uid }}-comment">Комментарий</label>
+    <textarea id="np-{{ uid }}-comment" class="np-input" name="comment" rows="3" maxlength="1000" placeholder="{{ placeholder|default('Например: кухня 12 м², матовый, 6 светильников. Удобно после 18:00') }}" aria-describedby="np-{{ uid }}-comment-err"></textarea>
+    <p class="np-form__err" id="np-{{ uid }}-comment-err" data-err="comment"></p>
+  </div>
+  <div class="np-form__consent">
+    <input id="np-{{ uid }}-consent" type="checkbox" name="consent" value="1" required aria-describedby="np-{{ uid }}-consent-err">
+    <label for="np-{{ uid }}-consent">Согласен на <a href="index.php?route=information/information&amp;information_id=5" target="_blank">обработку персональных данных</a> по <a href="index.php?route=information/information&amp;information_id=3" target="_blank">политике конфиденциальности</a></label>
+    <p class="np-form__err" id="np-{{ uid }}-consent-err" data-err="consent"></p>
+  </div>
+  <button class="np-btn np-btn--cta np-btn--block" type="submit"><span>{{ submit|default('Отправить заявку') }}</span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <p class="np-form__status" role="status" aria-live="polite"></p>
+  <p class="np-form__note">Перезвоним в рабочее время: Пн–Пт 9:00–18:00. Замер — бесплатно.</p>
+</form>

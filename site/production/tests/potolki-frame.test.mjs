@@ -1,21 +1,26 @@
-// «Каркас» боевой витрины на default + naketano (задача #9, этап 2, решение заказчика 02.12.2026:
-// «действовать без покупки» Unishop2). Шапка, подвал и главная темы naketano и SQL с данными магазина
-// (site/production/sql/naketano-frame.sql) должны говорить то же, что опубликованная заглушка:
+// Боевая витрина на default + тема potolki (задача #9, этап 2, решение заказчика 02.12.2026:
+// «действовать без покупки» Unishop2; комментарий 18:51 — бренд «Натяжные потолки», многостраничный
+// сайт, длинная главная с калькулятором и формами, красочный подвал). Шапка, подвал, главная, страницы
+// «Информации», форма заявки и SQL с данными магазина
+// (site/production/sql/potolki-frame.sql) должны говорить то же, что опубликованная заглушка:
 // телефон, мессенджеры, адрес и часы — из site/stub/private/settings.php, цены «от» — из ТЗ 2.8.
 // Регрессия: до каркаса боевой домен показывал демо-магазин ocStore — логотип ocStore, телефон
 // 123456789, «Адрес», слайд-шоу и витрину ноутбуков на главной.
-// Запуск: node --test site/production/tests/naketano-frame.test.mjs
+// Запуск: node --test site/production/tests/potolki-frame.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAGES } from '../pages/pages.mjs';
+import { DEFAULT_PRICING } from '../../../examples/calculator/calculator.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const THEME = join(ROOT, 'site/staging/theme/naketano');
+const THEME = join(ROOT, 'site/staging/theme/potolki');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
-const twig = (name) => read(`site/staging/theme/naketano/template/common/${name}.twig`);
+const twig = (name) => read(`site/staging/theme/potolki/template/${name.includes('/') ? name : `common/${name}`}.twig`);
+const allTwig = () => readdirSync(join(THEME, 'template'), { recursive: true }).filter((x) => x.endsWith('.twig'));
 const noComments = (s) => s.replace(/{#[\s\S]*?#}/g, '');
 
 // Публичные настройки заглушки: только нужные ключи, разбор строк вида 'key' => 'value'.
@@ -27,16 +32,18 @@ const cfg = (k) => {
 };
 const PHONE = cfg('phone'); // +79969771843
 const PHONE_SHOWN = PHONE.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 ($1) $2-$3-$4');
-const FRAME_SQL = read('site/production/sql/naketano-frame.sql');
+const FRAME_SQL = read('site/production/sql/potolki-frame.sql');
 const settingValue = (key) => {
   const m = FRAME_SQL.match(new RegExp(`UPDATE \`oc_setting\` SET \`value\` = '([^']*)'\\s+WHERE \`store_id\` = 0 AND \`code\` = 'config' AND \`key\` = '${key}';`));
   return m && m[1];
 };
 
-test('шапка: логотип НАКЕТАНО, телефон из настроек магазина, мессенджеры заглушки, без корзины и кабинета демо-магазина', () => {
+test('шапка: логотип «Натяжные потолки», телефон из настроек магазина, мессенджеры заглушки, без корзины и кабинета демо-магазина', () => {
   const h = noComments(twig('header'));
   const body = h.slice(h.indexOf('<body>'));
-  assert.match(body, /НАКЕТАНО/);
+  assert.match(body, /Натяжные потолки/);
+  assert.match(body, /natyazhnyye-potolki\.ru/);
+  assert.match(h, /<script type="module" src="catalog\/view\/theme\/potolki\/javascript\/potolki\.js/, 'скрипт темы — модулем');
   assert.match(body, /href="tel:{{ telephone\|replace\(/, 'телефон — из config_telephone, ссылка tel: без пробелов и скобок');
   assert.ok(body.includes(`href="${cfg('telegram')}"`) && body.includes(`href="${cfg('whatsapp')}"`));
   assert.match(body, /Люблинская, 141/);
@@ -46,7 +53,7 @@ test('шапка: логотип НАКЕТАНО, телефон из наст�
     assert.ok(!body.includes(demo), `в шапке осталось ${demo}`);
   }
   // В <head> — по-прежнему всё, что нужно модулям ocStore.
-  for (const keep of ['{% for style in styles %}', '{% for script in scripts %}', '{% for analytic in analytics %}', 'naketano.css', 'common.js']) {
+  for (const keep of ['{% for style in styles %}', '{% for script in scripts %}', '{% for analytic in analytics %}', 'potolki.css', 'common.js']) {
     assert.ok(h.includes(keep), `в <head> пропало ${keep}`);
   }
   assert.match(h, /{% if link\.rel != 'icon' %}/, 'иконка демо-магазина (config_icon) не выводится');
@@ -63,48 +70,106 @@ test('подвал и главная: телефон, мессенджеры, а
     assert.doesNotMatch(t, /@[a-z0-9-]+\.[a-z]{2,}/i, `${name}: e-mail на витрине не публикуется`);
   }
   const f = noComments(twig('footer'));
-  assert.match(f, /{% for information in informations %}/, 'страницы «Информации» из админки');
+  // «Футер сделай красочным, много ссылок»: колонки страниц сайта + документы + модальное окно заявки.
+  assert.ok((f.match(/{{ info }}\d+/g) || []).length >= 25, 'в подвале ссылки на страницы сайта');
+  assert.match(f, /<dialog class="np-dialog" id="np-lead-dialog"/);
+  assert.match(f, /{% include 'potolki\/template\/np\/lead_form\.twig'/);
   for (const demo of ['{{ voucher }}', '{{ affiliate }}', '{{ return }}', '{{ manufacturer }}', '{{ powered }}']) assert.ok(!f.includes(demo), `в подвале осталось ${demo}`);
   assert.ok(f.includes('{% for script in scripts %}') && f.includes('{% for style in styles %}'));
   // Lighthouse heading-order: после H3 главной заголовки подвала — H2, а не H5 из default.
   assert.doesNotMatch(f, /<h[3-6][\s>]/, 'заголовки подвала — H2');
 });
 
-test('главная: модули макета, блоки прототипа, цены «от» из ТЗ 2.8, без выдуманных отзывов, акций и форм', () => {
+test('главная — длинная лента: калькулятор с формой, виды, помещения, цены «от», форма обратной связи', () => {
   const t = noComments(twig('home'));
   assert.ok(t.startsWith('{{ header }}') && t.trim().endsWith('{{ footer }}'));
   assert.ok(t.includes('{{ content_top }}') && t.includes('{{ content_bottom }}'), 'модули макета «Главная» выводятся');
   assert.match(t, /<h1>Натяжные потолки в Москве<\/h1>/);
   assert.equal((t.match(/<h1[\s>]/g) || []).length, 1, 'ровно один H1');
-  for (const id of ['types', 'rooms', 'process', 'facts', 'about', 'faq', 'contacts']) assert.match(t, new RegExp(`id="${id}"`), `блок #${id}`);
-  // Цены — те же, что в таблице np_calc_price ТЗ (ступень «от 100 м²») и в калькуляторе.
-  const tz = read('docs/TZ.md');
-  const tzPrice = (code) => {
-    const m = tz.match(new RegExp(`\\| \`${code.replace('.', '\\.')}\` \\|[^|]*\\| (\\d[\\d ]*)`));
-    assert.ok(m, `в ТЗ нет ${code}`);
-    return m[1].trim();
-  };
-  for (const [name, code] of [['Матовые', 'canvas.matte'], ['Сатиновые', 'canvas.satin'], ['Глянцевые', 'canvas.glossy'], ['Тканевые Descor', 'canvas.descor']]) {
-    assert.ok(t.includes(`<b>${name}</b><span>от ${tzPrice(code)} ₽/м²</span>`), `${name}: от ${tzPrice(code)} ₽/м²`);
+  for (const id of ['types', 'calc', 'rooms', 'lighting', 'process', 'prices', 'demo3d', 'geo', 'about', 'faq', 'contacts']) assert.match(t, new RegExp(`id="${id}"`), `блок #${id}`);
+  // Цены «от» — из прайса калькулятора (ступень «от 100 м²»), он же — таблица np_calc_price ТЗ.
+  const P = DEFAULT_PRICING;
+  const rub = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  for (const [name, code] of [['Матовые', 'matte'], ['Сатиновые', 'satin'], ['Глянцевые', 'glossy'], ['Тканевые Descor', 'descor']]) {
+    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(P.canvas[code].tiers[0])} ₽/м²</span>`), `${name}: от ${P.canvas[code].tiers[0]} ₽/м²`);
   }
-  for (const [name, price] of [['Теневой профиль', '900'], ['Парящие, профиль с LED', '1 600'], ['Световые линии', '2 500']]) {
-    assert.ok(t.includes(`<b>${name}</b><span>${price} ₽/пог. м</span>`), name);
-    assert.ok(tz.includes(`${price} ₽/пог. м`), `${price} ₽/пог. м есть в ТЗ`);
+  for (const [name, price] of [['Теневой профиль', P.profile.shadow.pricePerM], ['Парящие, профиль с LED', P.profile.floating.pricePerM], ['Световые линии', P.items.lightLineM.price], ['Двухуровневые', P.items.secondLevelM.price], ['Бесщелевые', P.profile.seamless.pricePerM]]) {
+    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(price)} ₽/пог. м</span>`), `${name}: от ${price} ₽/пог. м`);
   }
   assert.ok(t.includes(`от ${cfg('price_from')} ₽/м²`), 'цена первого экрана — как на заглушке');
-  assert.doesNotMatch(t, /<form\b/i, 'формы — этап 4 (модуль заявок np_lead)');
+  // Минимальный выезд мастера или бригады — 15 000 ₽ (комментарий заказчика 02.12.2026).
+  assert.equal(P.minOrder, 15000);
+  assert.match(t, /Минимальный заказ — 15 000 ₽/);
+  // Формы: первый экран, калькулятор, «Контакты»; все — одна форма заявки np/lead_form.
+  const forms = [...t.matchAll(/{% include 'potolki\/template\/np\/lead_form\.twig' with {([^}]*)} %}/g)].map((m) => m[1]);
+  assert.ok(forms.length >= 3, 'на главной не меньше трёх форм заявки');
+  assert.ok(forms.some((f) => /form_id: 'calc'/.test(f)), 'форма при калькуляторе');
+  assert.ok(forms.some((f) => /form_id: 'question'/.test(f)), 'форма обратной связи');
+  const uids = forms.map((f) => f.match(/uid: '([a-z]+)'/)[1]);
+  assert.equal(new Set(uids).size, uids.length, 'uid форм разные — id полей не повторяются');
+  // Калькулятор: «Периметр» в одной строке с «Площадью», подсказка — под строкой (замечание заказчика).
+  assert.match(t, /<form class="np-calc[^"]*"[^>]*data-np-calc/);
+  for (const f of ['area', 'perimeter', 'corners', 'canvas', 'profile', 'spotLight', 'chandelier', 'pipe']) assert.match(t, new RegExp(`name="${f}"`), `поле ${f}`);
   assert.doesNotMatch(t, /★|Отзывы|Акция|в подарок|рассрочк/i, 'отзывы, акции и рассрочка — только реальные, после согласования');
 });
 
+test('форма заявки: телефон обязателен, комментарий, без e-mail; приём — api/np/lead из оверлея ocStore', () => {
+  const f = noComments(twig('np/lead_form'));
+  assert.match(f, /action="index\.php\?route=api\/np\/lead" method="post"/);
+  assert.match(f, /type="tel" name="phone"[^>]*required/);
+  assert.match(f, /<textarea[^>]*name="comment"/);
+  assert.match(f, /name="website"/, 'ловушка для ботов');
+  assert.match(f, /name="ts"/);
+  assert.match(f, /type="checkbox" name="consent"[^>]*required/);
+  assert.doesNotMatch(f, /type="email"|name="email"/, 'e-mail не спрашиваем');
+  for (const p of ['catalog/controller/api/np/lead.php', 'system/library/np/leadform.php']) {
+    assert.ok(statSync(join(ROOT, 'site/staging/ocstore', p)).size > 0, p);
+  }
+  // Каждый include формы и шаблонов темы указывает на существующий файл.
+  for (const name of allTwig()) {
+    const t = readFileSync(join(THEME, 'template', name), 'utf8');
+    for (const [, inc] of t.matchAll(/{% include '([^']+)'/g)) {
+      assert.ok(statSync(join(ROOT, 'site/staging/theme', inc)).isFile(), `${name}: include ${inc}`);
+    }
+  }
+  // Расчёт на сайте — тот же модуль, что examples/calculator (копия в теме, без сборщика).
+  assert.equal(read('site/staging/theme/potolki/javascript/calculator.js'), read('examples/calculator/calculator.mjs'), 'javascript/calculator.js — копия examples/calculator/calculator.mjs');
+  assert.match(read('site/staging/theme/potolki/javascript/potolki.js'), /from '\.\/calculator\.js'/);
+});
+
+test('многостраничный сайт: ссылки шаблонов на страницы «Информации» ведут на страницы из pages.mjs', () => {
+  const ids = new Set(PAGES.map((p) => p.id));
+  let links = 0;
+  for (const name of allTwig()) {
+    const t = noComments(readFileSync(join(THEME, 'template', name), 'utf8'));
+    for (const [, id] of t.matchAll(/(?:{{ info }}|information_id=)(\d+)/g)) {
+      links += 1;
+      assert.ok(ids.has(Number(id)), `${name}: страницы information_id=${id} нет в pages.mjs`);
+    }
+  }
+  assert.ok(links >= 40, `ссылок на страницы: ${links}`);
+  for (const name of ['information/information', 'information/contact', 'information/np_lead_result']) {
+    const t = noComments(twig(name));
+    assert.ok(t.startsWith('{{ header }}') && t.trim().endsWith('{{ footer }}'), name);
+  }
+  assert.match(twig('information/information'), /{{ description }}/);
+});
+
+test('бренд: «Накетано» в теме, SQL и страницах не осталось', () => {
+  const files = [...allTwig().map((f) => join(THEME, 'template', f)), join(THEME, 'stylesheet/potolki.css'), join(THEME, 'javascript/potolki.js'),
+    join(ROOT, 'site/production/sql/potolki-frame.sql'), join(ROOT, 'site/production/sql/potolki-pages.sql')];
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /накетано|naketano/i, f);
+});
+
 test('шаблоны twig: блоки if/for закрыты, ссылки наружу — только мессенджеры', () => {
-  for (const f of readdirSync(join(THEME, 'template'), { recursive: true }).filter((x) => x.endsWith('.twig'))) {
+  for (const f of allTwig()) {
     const t = noComments(readFileSync(join(THEME, 'template', f), 'utf8'));
     for (const [open, close] of [['if', 'endif'], ['for', 'endfor']]) {
       const o = (t.match(new RegExp(`{%-?\\s*${open}\\s`, 'g')) || []).length;
       const c = (t.match(new RegExp(`{%-?\\s*${close}\\s*-?%}`, 'g')) || []).length;
       assert.equal(o, c, `${f}: ${open} ${o} ≠ ${close} ${c}`);
     }
-    if (!f.startsWith('common/')) continue;
+    if (f.startsWith('np/')) continue;
     for (const [, url] of t.matchAll(/href="(https?:\/\/[^"]+)"/g)) {
       assert.match(url, /^https:\/\/(t\.me|wa\.me)\//, `${f}: внешняя ссылка ${url}`);
     }
@@ -118,19 +183,19 @@ test('шаблоны twig: блоки if/for закрыты, ссылки нар
 });
 
 test('стили и картинки темы: без внешних хостов, иконки и og:image на месте', () => {
-  const css = read('site/staging/theme/naketano/stylesheet/naketano.css');
+  const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
   assert.doesNotMatch(css, /@import|url\(\s*["']?(https?:)?\/\//i);
   for (const f of ['favicon.svg', 'favicon-120.png', 'apple-touch-icon.png', 'og-image.png']) {
     assert.ok(statSync(join(THEME, 'image', f)).size > 0, f);
-    assert.ok(twig('header').includes(`catalog/view/theme/naketano/image/${f}`), `${f} подключён в шапке`);
+    assert.ok(twig('header').includes(`catalog/view/theme/potolki/image/${f}`), `${f} подключён в шапке`);
   }
 });
 
-test('naketano-frame.sql: данные магазина — как на заглушке и в ТЗ 2.4; демо-модули сняты только с главной', () => {
+test('potolki-frame.sql: данные магазина — как на заглушке и в ТЗ 2.4; демо-модули сняты только с главной', () => {
   assert.equal(settingValue('config_telephone'), PHONE_SHOWN);
   assert.equal(settingValue('config_address'), cfg('address'));
   assert.equal(settingValue('config_open'), cfg('hours'));
-  assert.match(settingValue('config_name'), /НАКЕТАНО/);
+  assert.match(settingValue('config_name'), /^Натяжные потолки/);
   // Title и description главной — строка «Главная» таблицы метатегов ТЗ 2.4.
   const row = read('docs/TZ.md').split('\n').find((l) => l.startsWith('| Главная | `Натяжные потолки в Москве от'));
   assert.ok(row && row.includes(`\`${settingValue('config_meta_title')}\``), 'title главной — из ТЗ 2.4');

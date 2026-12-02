@@ -1,0 +1,26 @@
+{{ header }}
+{# potolki, этап 2: ответ формы заявки без JavaScript (api/np/lead и api/np/lead/thanks,
+   site/staging/ocstore/catalog/controller/api/np/lead.php). ok — заявка принята; иначе — список
+   ошибок и телефон, чтобы клиент не потерялся. #}
+<main id="content" class="np-page">
+  <div class="container">
+    <div class="np-result{% if not ok %} np-result--err{% endif %}">
+      <div class="np-result__icon" aria-hidden="true">
+        {% if ok %}<svg width="34" height="34"><use href="#np-i-check"/></svg>{% else %}<b>!</b>{% endif %}
+      </div>
+      <h1>{% if ok %}Спасибо, заявка принята{% else %}Заявка не отправлена{% endif %}</h1>
+      <p>{{ message }}</p>
+      {% if errors %}
+      <ul>
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if telephone %}<p>Если удобнее — позвоните: <a href="tel:{{ telephone|replace({' ': '', '(': '', ')': '', '-': ''}) }}"><b>{{ telephone }}</b></a></p>{% endif %}
+      <div class="np-btns">
+        <a class="np-btn np-btn--cta" href="{{ home }}">На главную</a>
+        {% if not ok %}<a class="np-btn np-btn--outline" href="index.php?route=information/contact">Написать ещё раз</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</main>
+{{ footer }}

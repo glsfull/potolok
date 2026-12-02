@@ -92,12 +92,12 @@ test('без файлов, с чужим расширением или несу�
 test('каркас и np_*: копия таблиц potolki_*, `oc_ → `potolki_, файлы по порядку, пароль не в argv', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
-  const files = ['site/production/sql/naketano-frame.sql', 'site/staging/sql/np-schema.sql', 'site/staging/sql/np-seed.sql'];
+  const files = ['site/production/sql/potolki-frame.sql', 'site/staging/sql/np-schema.sql', 'site/staging/sql/np-seed.sql'];
   const r = run(w, files);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(r.stdout.includes(`копия базы: ${w.storage}/backup-db/potolki-before-sql-`), r.stdout);
   assert.match(r.stdout, /potolki-before-sql-\d{8}-\d{6}\.sql\.gz \(2 таблиц\)/);
-  assert.match(r.stdout, /SQL: 01-naketano-frame\.sql — применён\nSQL: 02-np-schema\.sql — применён\nSQL: 03-np-seed\.sql — применён\nкэш данных ocStore очищен: 2 файлов/);
+  assert.match(r.stdout, /SQL: 01-potolki-frame\.sql — применён\nSQL: 02-np-schema\.sql — применён\nSQL: 03-np-seed\.sql — применён\nкэш данных ocStore очищен: 2 файлов/);
   // Копия базы — в DIR_STORAGE вне веб-каталога, с правами только для владельца.
   assert.ok(!existsSync(join(w.home, 'system/storage/backup-db')), 'копия базы не в public_html');
   const backups = readdirSync(join(w.storage, 'backup-db')).filter((f) => f.endsWith('.sql.gz'));
@@ -126,7 +126,7 @@ test('storage закрыт для SSH-пользователя (как на бо
   const w = makeWorld();
   chmodSync(w.storage, 0o000);
   t.after(() => { chmodSync(w.storage, 0o755); rmSync(w.dir, { recursive: true, force: true }); });
-  const r = run(w, ['site/production/sql/naketano-frame.sql']);
+  const r = run(w, ['site/production/sql/potolki-frame.sql']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /копия базы: system\/storage\/backup-db\/potolki-before-sql-\d{8}-\d{6}\.sql\.gz/);
   const dir = join(w.home, 'system/storage/backup-db');
@@ -154,7 +154,7 @@ test('BACKUP=0 — без копии; ошибка в файле останав�
 test('config.php другого сайта — стоп, база не трогается', { skip }, (t) => {
   const w = makeWorld('naketano.ru');
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));
-  const r = run(w, ['site/production/sql/naketano-frame.sql']);
+  const r = run(w, ['site/production/sql/potolki-frame.sql']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /в config\.php нет адресов natyazhnyye-potolki\.ru — это другой сайт/);
   assert.equal(log(w, 'mysql'), '');

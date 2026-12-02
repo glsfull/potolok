@@ -14,7 +14,7 @@
 # Что делает (см. site/staging/server/install-remote.sh):
 #   дамп базы → копия ocStore в public_html/staging → установщик ocStore с префиксом stg_ →
 #   storage вне веб-корня, админка по нестандартному пути → Basic-auth и .htaccess →
-#   ЧПУ, дочерняя тема naketano → доступы в ~/staging-access.txt (chmod 600, только на сервере).
+#   ЧПУ, дочерняя тема potolki → доступы в ~/staging-access.txt (chmod 600, только на сервере).
 # Повторный запуск ничего не ломает: если каталог или таблицы stg_* уже есть, скрипт выходит.
 set -euo pipefail
 

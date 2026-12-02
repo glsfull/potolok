@@ -1,22 +1,24 @@
 -- =============================================================================
--- Витрина боевого сайта на default + naketano (задача #9, этап 2, «каркас»).
+-- Витрина боевого сайта на default + дочерняя тема potolki (задача #9, этап 2).
 -- Применяет site/production/sql.sh: `oc_ → префикс из config.php (на боевом — potolki_).
 --
 -- 1. Данные магазина вместо демо-значений ocStore («Ваш магазин», «Адрес», 123456789):
 --    те же, что на заглушке (site/stub/private/settings.php), title и description главной —
---    из ТЗ 2.4 (таблица метатегов, строка «Главная»). E-mail магазина (config_email — на него
---    ocStore шлёт письма формы «Контакты») не трогаем.
+--    из ТЗ 2.4 (таблица метатегов, строка «Главная»). Бренд — «Натяжные потолки» рядом
+--    с доменом natyazhnyye-potolki.ru (решение заказчика 02.12.2026: прежнее рабочее название
+--    на сайте не используется). E-mail магазина (config_email — на него ocStore шлёт письма
+--    формы «Контакты» и заявки api/np/lead) не трогаем.
 -- 2. С макета «Главная» (layout_id = 1) снимаются демо-модули слайд-шоу, «Рекомендуемые» и
---    карусель логотипов: главная naketano (template/common/home.twig) свои блоки выводит сама.
+--    карусель логотипов: главная potolki (template/common/home.twig) свои блоки выводит сама.
 --    Сами модули остаются в «Расширения → Модули» — их можно вернуть в макет из админки.
 -- Повторный запуск ничего не меняет.
 -- =============================================================================
 
 SET NAMES utf8mb4;
 
-UPDATE `oc_setting` SET `value` = 'НАКЕТАНО — натяжные потолки'
+UPDATE `oc_setting` SET `value` = 'Натяжные потолки — natyazhnyye-potolki.ru'
   WHERE `store_id` = 0 AND `code` = 'config' AND `key` = 'config_name';
-UPDATE `oc_setting` SET `value` = 'НАКЕТАНО'
+UPDATE `oc_setting` SET `value` = 'Натяжные потолки'
   WHERE `store_id` = 0 AND `code` = 'config' AND `key` = 'config_owner';
 UPDATE `oc_setting` SET `value` = 'Москва, ул. Люблинская, д. 141'
   WHERE `store_id` = 0 AND `code` = 'config' AND `key` = 'config_address';

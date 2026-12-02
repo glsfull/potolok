@@ -4,7 +4,7 @@
 
 # Весь стенд — за Basic-auth (ТЗ 2.7.1, флажок F2, критерий 5).
 AuthType Basic
-AuthName "naketano staging"
+AuthName "potolki staging"
 AuthUserFile __HTPASSWD__
 Require valid-user
 
