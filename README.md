@@ -16,7 +16,7 @@
 |---|---|---|
 | 0 и 1 (неделя 1) | [docs/stage-1/README.md](docs/stage-1/README.md) | Сайт-заглушка [site/stub/](site/stub/) с формой замера и инструкцией по выкладке на Beget, стиль «Свет на графите», анализ конкурентов, бриф по контенту и бренду, черновик воронок CRM |
 | 1 (задача #7) | [docs/stage-1/README.md](docs/stage-1/README.md), [протокол F1](docs/stage-1/protokol-F1.md) | Заглушка на хостинге заказчика (тестовый стенд naketano.ru) и инструкция для natyazhnyye-potolki.ru, ядро 1 756 фраз в 57 кластерах с точной частотностью Wordstat (замер по API в задаче #9), карта страниц на утверждение, видимость конкурентов, интервью CRM назначены, логотип. F1 ждёт доступов и решений заказчика |
-| 2 (задача #9) | [docs/stage-2/README.md](docs/stage-2/README.md), [протокол F2](docs/stage-2/protokol-F2.md) | Staging ocStore 3.0.3.7 на Beget за Basic-auth, дочерняя тема (Lighthouse 94), выбор шаблона по 2.2.2 и проверка PHP 8, прототипы 11 шаблонов сайта и 4 экранов CRM, модель данных `np_*`, API, ЧПУ-маршруты, карта форм и целей, раскадровка 3D, архитектурный документ, CI, замер Wordstat по API. F2 ждёт покупки шаблона и утверждений заказчика |
+| 2 (задача #9) | [docs/stage-2/README.md](docs/stage-2/README.md), [протокол F2](docs/stage-2/protokol-F2.md) | Staging ocStore 3.0.3.7 на Beget за Basic-auth, дочерняя тема (Lighthouse 94), выбор шаблона по 2.2.2 и проверка PHP 8, прототипы 11 шаблонов сайта и 4 экранов CRM, модель данных `np_*`, API, ЧПУ-маршруты, карта форм и целей, раскадровка 3D, архитектурный документ, CI, замер Wordstat по API, чистый ocStore на боевом домене natyazhnyye-potolki.ru под установку Unishop2 заказчиком ([site/production/](site/production/README.md)). F2 ждёт установки шаблона и утверждений заказчика |
 
 ![Стиль сайта «Свет на графите»](docs/screenshots/stage-0-styleguide.png)
 
@@ -53,6 +53,7 @@
 | [docs/stage-2/](docs/stage-2/) | Отчёт по этапу 2: выбор шаблона, архитектура, модель данных, API (OpenAPI), маршруты, карта форм и целей, раскадровка 3D, протокол F2 |
 | [site/prototypes/](site/prototypes/) | Ч/б HTML-прототипы 11 шаблонов сайта и 4 экранов CRM с тестами |
 | [site/staging/](site/staging/) | Staging ocStore на Beget: установка, деплой, дочерняя тема `naketano`, SQL модулей `np_*`, тесты схемы и маршрутов |
+| [site/production/](site/production/) | Боевой сайт natyazhnyye-potolki.ru: установка чистого ocStore 3.0.3.7 под шаблон Unishop2, что сделать заказчику, тест установки |
 | [.github/workflows/](.github/workflows/) | CI (`npm test`) и деплой staging из `main` |
 | [examples/calculator/](examples/calculator/) | Эталонная формула калькулятора стоимости (2.6.3) с тестами |
 | [examples/ceiling-3d/](examples/ceiling-3d/) | Рабочий прототип 3D-сцены «Потолок в разрезе» (2.6.11) с тестами |
@@ -73,6 +74,7 @@ npm test
 - автотесты калькулятора, узлов n8n и логики 3D-сцены (`node --test`);
 - тесты заглушки: PHP-юнит-тесты и интеграционный тест на `php -S` с поддельным Telegram;
 - тесты этапа 2: прототипы сайта и CRM (формы и цели совпадают с картой), схема БД `np_*`, маршруты и API;
+- тест установки ocStore на боевой домен: на поддельных ssh, mysql и установщике ocStore во временном каталоге;
 - `scripts/check-docs.mjs`, который проверяет:
   - все разделы 2.1–2.12 и якоря оглавления на месте;
   - каждое «Допущение» ссылается на существующий открытый вопрос;
