@@ -210,12 +210,14 @@ NODE_PATH=$(npm root -g) SHOT_TAG=potolki node experiments/production_storefront
 ```bash
 SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" site/production/sql.sh site/production/sql/potolki-frame.sql site/production/sql/potolki-pages.sql
 SSH_CMD=… site/production/sql.sh site/staging/sql/np-schema.sql site/staging/sql/np-seed.sql
+SSH_CMD=… site/production/sql.sh site/production/sql/potolki-3d-hotspots.sql   # точки 3D-сцены
 ```
 
 - Доступ к MySQL берётся из `config.php` на сервере, пароль передаётся через `MYSQL_PWD` и не попадает ни в `argv`, ни в вывод.
 - Перед применением — копия всех таблиц `potolki_*` (`BACKUP=0` — без неё). Копия кладётся в `DIR_STORAGE/backup-db`, если SSH-пользователь может туда писать. На боевом сайте не может (ACL), поэтому копия — в `public_html/system/storage/backup-db`: каталог 700, файлы 600, свой `.htaccess` «Deny from all» и `system/.htaccess`. Из веба такие файлы не скачать: проверено, nginx отвечает 405, Apache — 403.
 - Штатный префикс `` `oc_ `` в файлах заменяется на `` `potolki_ ``, файлы применяются по порядку, ошибка останавливает следующие.
 - После применения скрипт чистит кэш данных ocStore (`cache.*`), если он доступен. На боевом сайте кэш в закрытом `storage`: настройки и модули макетов кэш не держит, они видны сразу, а список языков витрина обновит сама в течение часа (`cache_expire` 3600 с).
+- `sql/potolki-3d-hotspots.sql` обновляет точки 3D-сцены в `potolki_np_ceiling3d_hotspot` до `examples/ceiling-3d/scene-config.json`. Сид `np-seed.sql` при повторе строки не меняет, а на боевом сайте лежали 11 точек старой сцены. Файл собирает `node experiments/ceiling3d_seed_sql.mjs --refresh`. Применён 03.12.2026 в 01:24 UTC (время сервера): в таблице 38 точек. Та же вставка с префиксом `stg_` применена к таблице стенда.
 - В `config.php` должен быть адрес сайта (`SITE_HOST`, по умолчанию natyazhnyye-potolki.ru), иначе — стоп: чужую базу скрипт не тронет.
 
 ### Прототипы этапа 2 на боевом домене: `prototypes.sh`
@@ -251,6 +253,7 @@ site/production/
 ├── sql.sh                     SQL из репозитория в базу сайта с копией таблиц и сменой префикса (локально, по ssh)
 ├── prototypes.sh              прототипы этапа 2 и 3D-сцена в /prototip/ (локально, по ssh)
 ├── sql/potolki-frame.sql      данные магазина и макет «Главная» темы potolki
+├── sql/potolki-3d-hotspots.sql  38 точек 3D-сцены (собирается: node experiments/ceiling3d_seed_sql.mjs --refresh)
 ├── sql/potolki-pages.sql      28 страниц «Информации» (собирается из pages/: node site/production/pages/build-sql.mjs)
 ├── pages/pages.mjs            тексты, title, description и H1 страниц «Информации»; цены «от» — из прайса калькулятора
 ├── pages/build-sql.mjs        сборка sql/potolki-pages.sql
@@ -262,6 +265,7 @@ site/production/
 ├── tests/https.test.mjs       node:test: перевод на https, регрессия «сайт без стилей, вход не проходит» (npm test)
 ├── tests/theme.test.mjs       node:test: переключение темы, регрессия «500 на главной из-за модификации» (npm test)
 ├── tests/sql.test.mjs         node:test: sql.sh — копия, префикс, порядок, пароль не в argv, закрытый storage (npm test)
+├── tests/potolki-3d-hotspots.test.mjs  node:test: точки 3D-сцены на боевом сайте совпадают со сценой (npm test)
 ├── tests/potolki-frame.test.mjs   node:test: тема potolki — бренд, меню, главная, формы, подвал, многостраничность (npm test)
 ├── tests/potolki-pages.test.mjs   node:test: страницы «Информации» и их SQL (npm test)
 ├── tests/lead.test.mjs        node:test: приём заявок api/np/lead — проверка полей, антиспам, 405/403/422/429, письмо (npm test, нужен php)
