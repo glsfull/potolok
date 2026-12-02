@@ -3,7 +3,7 @@
 # Шаблон (Unishop2) заказчик ставит сам через админку, поэтому здесь только движок,
 # штатная тема default и штатная админка /admin/.
 #
-#   SSH_CMD="ssh dmzacksc_potolki@dmzacksc.beget.tech" \
+#   SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" \
 #   SRC_DIR=/путь/к/ocStore-3.0.3.7/upload \
 #   DB_NAME=… DB_USER=… DB_PASSWORD=… \
 #   ADMIN_USER=… ADMIN_PASS=… ADMIN_EMAIL=… \
@@ -22,7 +22,7 @@
 # Повторный запуск ничего не ломает: если config.php или таблицы DB_PREFIX* уже есть, скрипт выходит.
 set -euo pipefail
 
-: "${SSH_CMD:?задайте SSH_CMD, например: ssh dmzacksc_potolki@dmzacksc.beget.tech}"
+: "${SSH_CMD:?задайте SSH_CMD, например: ssh FTP_LOGIN@LOGIN.beget.tech}"
 : "${SRC_DIR:?задайте SRC_DIR — каталог upload дистрибутива ocStore 3.0.3.7}"
 : "${DB_NAME:?}" "${DB_USER:?}" "${DB_PASSWORD:?задайте DB_PASSWORD в окружении}"
 : "${ADMIN_USER:?}" "${ADMIN_PASS:?задайте ADMIN_PASS в окружении}" "${ADMIN_EMAIL:?}"

@@ -112,9 +112,12 @@ test('install-remote.sh и install.sh: синтаксис bash', () => {
 });
 
 test('в репозитории нет паролей и почты заказчика: всё берётся из окружения', () => {
+  // Сами секреты в тест не вписываем: ищем любое присваивание пароля значением, а не переменной,
+  // и любой адрес почты.
   for (const f of [INSTALL, REMOTE, join(ROOT, 'site/production/README.md')]) {
     const s = read(f);
-    assert.doesNotMatch(s, /Oke12345|G9uQ|@ya\.ru/i, f);
+    assert.doesNotMatch(s, /(PASS(WORD)?|PWD|ADMIN_EMAIL)=(?!["']?\$|…|\s|$)/m, `${f}: значение пароля или почты вписано в файл`);
+    assert.doesNotMatch(s, /[\w.+-]+@(?!LOGIN\.)[\w-]+\.[a-z]{2,}/, `${f}: в файле адрес почты (кроме шаблона LOGIN@LOGIN.beget.tech)`);
   }
 });
 
