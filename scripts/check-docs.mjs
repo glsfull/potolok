@@ -305,7 +305,7 @@ for (const g of goalIdSet) check(usedGoals.has(g), `${FORMS_JSON}: цель ${g}
 // ---------- Локальные ссылки в Markdown ----------
 const mdIn = (dir) => (existsSync(resolve(root, dir)) ? readdirSync(resolve(root, dir)).filter((f) => f.endsWith('.md')).map((f) => `${dir}/${f}`) : []);
 const stageDocs = [...mdIn('docs/stage-1'), ...mdIn('docs/stage-2')];
-for (const file of ['README.md', 'docs/TZ.md', 'site/stub/README.md', 'site/staging/README.md', ...stageDocs]) {
+for (const file of ['README.md', 'docs/TZ.md', 'site/stub/README.md', 'site/staging/README.md', 'site/production/README.md', ...stageDocs]) {
   const text = read(file);
   for (const [, href] of text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
     if (/^[a-z]+:/i.test(href)) continue;
