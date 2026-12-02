@@ -157,6 +157,18 @@ test('theme.sh и theme-remote.sh: синтаксис bash, паролей в ф
   }
 });
 
+// Критерий 6 ТЗ 2.2.2: без зарубежных CDN. Шаблоны default ocStore грузят Google Fonts (шапка) и AddThis
+// (карточка товара и статья блога) — на боевом сайте 02.12.2026 AddThis нашла проверка в браузере.
+test('тема naketano: шаблоны не подключают скрипты, стили и шрифты со сторонних хостов (AddThis, Google Fonts)', () => {
+  const twigs = filesOf(join(NAKETANO, 'template')).filter((f) => f.endsWith('.twig'));
+  assert.ok(twigs.includes('product/product.twig') && twigs.includes('blog/article.twig'), 'AddThis убран из карточки и статьи');
+  for (const f of twigs) {
+    const html = read(join(NAKETANO, 'template', f)).replace(/{#[\s\S]*?#}/g, '');
+    assert.doesNotMatch(html, /<(script|link|img|iframe)\b[^>]*\b(src|href)="(https?:)?\/\//i, f);
+    assert.doesNotMatch(html, /addthis|googleapis|gstatic/i, f);
+  }
+});
+
 test('MODE=status (по умолчанию): показывает тему и модификации, ничего не меняет, ключ лицензии не выводит', { skip }, (t) => {
   const w = makeWorld();
   t.after(() => rmSync(w.dir, { recursive: true, force: true }));

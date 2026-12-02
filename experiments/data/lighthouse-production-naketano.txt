@@ -1,0 +1,13 @@
+# Lighthouse 12.8.2, мобильный профиль по умолчанию, Chrome headless, 3 прогона, 02.12.2026 вечер.
+# https://natyazhnyye-potolki.ru/ — боевой ocStore 3.0.3.7, тема default + дочерняя naketano (вариант «без покупки
+# Unishop2», docs/stage-2/shablon-bez-pokupki.md), модификация «Юнишоп2» выключена, демо-товары ocStore.
+# SEO снижен из-за robots.txt «Disallow: /» до запуска (is-crawlable = 0). Accessibility 73 — замечания шаблонов
+# default ocStore: кнопки-иконки без подписи (валюта, поиск, меню, «в корзину»), ссылка-иконка «Контакты»,
+# мелкие ссылки подвала, ссылка ocstore.com в подвале выделена только цветом. Внешних запросов нет.
+# Сравнение: Unishop2 на том же сайте — experiments/data/lighthouse-production-unishop2.txt (медиана 75).
+# Повторить: npx lighthouse@12.8.2 https://natyazhnyye-potolki.ru/ --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless=new" --output=json
+прогон | Performance | Accessibility | Best Practices | SEO | LCP | TBT | CLS | вес
+1 | 90 | 73 | 96 | 66 | 3.2 с | 19 мс | 0 | 538 КиБ
+2 | 94 | 73 | 96 | 66 | 2.8 с | 116 мс | 0 | 538 КиБ
+3 | 98 | 73 | 96 | 66 | 2.0 с | 22 мс | 0 | 538 КиБ
+медиана | 94 | 73 | 96 | 66 | 2.8 с | 22 мс | 0 | 538 КиБ
