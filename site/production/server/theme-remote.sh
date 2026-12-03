@@ -113,6 +113,18 @@ else
   echo "файлы potolki выложены в $DEST"
 fi
 
+# 1а. /favicon.ico в корне сайта — та же иконка, что в <head> темы (favicon.svg): её без <link> берут
+#     браузеры, закладки и Яндекс. Прошлый файл (если был другим) — в system/storage/backup-theme/.
+ICO="$DEST/image/favicon.ico"
+if [ -f "$ICO" ] && ! cmp -s "$ICO" favicon.ico; then
+  if [ -f favicon.ico ]; then
+    mkdir -p system/storage/backup-theme
+    cp favicon.ico "system/storage/backup-theme/favicon.ico.$(date +%Y%m%d-%H%M%S)"
+  fi
+  cp "$ICO" favicon.ico
+  echo "favicon.ico в корне сайта обновлён"
+fi
+
 # 1б. PHP-файлы поверх ocStore (site/staging/ocstore/: только свои файлы np/*). Каждый проверяется
 #     php -l до выкладки; заменяемый файл — в system/storage/backup-ocstore/<время>/.
 [ -n "$OCSTORE_B64" ] || fail "нет архива PHP-файлов (OCSTORE_B64)"

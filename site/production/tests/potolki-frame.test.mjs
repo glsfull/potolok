@@ -91,10 +91,10 @@ test('главная — длинная лента: калькулятор с ф
   const P = DEFAULT_PRICING;
   const rub = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   for (const [name, code] of [['Матовые', 'matte'], ['Сатиновые', 'satin'], ['Глянцевые', 'glossy'], ['Тканевые Descor', 'descor']]) {
-    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(P.canvas[code].tiers[0])} ₽/м²</span>`), `${name}: от ${P.canvas[code].tiers[0]} ₽/м²`);
+    assert.ok(t.includes(`<b>${name}</b> <span>от ${rub(P.canvas[code].tiers[0])} ₽/м²</span>`), `${name}: от ${P.canvas[code].tiers[0]} ₽/м²`);
   }
   for (const [name, price] of [['Теневой профиль', P.profile.shadow.pricePerM], ['Парящие, профиль с LED', P.profile.floating.pricePerM], ['Световые линии', P.items.lightLineM.price], ['Двухуровневые', P.items.secondLevelM.price], ['Бесщелевые', P.profile.seamless.pricePerM]]) {
-    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(price)} ₽/пог. м</span>`), `${name}: от ${price} ₽/пог. м`);
+    assert.ok(t.includes(`<b>${name}</b> <span>от ${rub(price)} ₽/пог. м</span>`), `${name}: от ${price} ₽/пог. м`);
   }
   assert.ok(t.includes(`от ${cfg('price_from')} ₽/м²`), 'цена первого экрана — как на заглушке');
   // Минимальный выезд мастера или бригады — 15 000 ₽ (комментарий заказчика 02.12.2026).
@@ -307,6 +307,64 @@ test('логотип и шапка: знак со световой линией,
   assert.match(css, /\.container\[class\*="np-"\]::before, \.container\[class\*="np-"\]::after \{ content: none; display: none; \}/);
   // 1200–1299 px: телефон в шапке выталкивал кнопку за край.
   assert.match(css, /@media \(max-width: 1299px\) \{\s*\.np-phone \{ display: none; \}/);
+});
+
+test('десктоп как на заглушке (замечание заказчика 03.12.2026): меню в одну строку, яркая световая линия, блоки не наезжают на неё', () => {
+  const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
+  const rule = (sel) => {
+    const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`));
+    assert.ok(m, `нет правила ${sel}`);
+    return m[1];
+  };
+  // 1. Меню — одной строкой: пункты не переносятся, на 992–1199 px шапка ужата и не вылезает за край
+  //    (было: переполнение 62 px на 992 и 8 px на 1100, experiments/nav_one_line.mjs).
+  assert.match(rule('.np-nav__link'), /white-space: nowrap/);
+  const mid = css.match(/@media \(min-width: 992px\) and \(max-width: 1199px\) \{([\s\S]*?)\n\}/);
+  assert.ok(mid, 'отдельные размеры шапки для 992–1199 px');
+  assert.match(mid[1], /\.np-nav__link \{[^}]*padding: 8px 7px;[^}]*font-size: 14px/);
+  assert.match(mid[1], /\.np-bar__actions \.np-btn \{/);
+  // Световая линия под шапкой и под первым экраном — как .hero__light заглушки: 3 px, тёплый центр
+  // #FFE7BD и двойное свечение; под шапкой — конус света.
+  const stub = read('site/stub/public_html/assets/css/site.css');
+  assert.match(stub, /#FFE7BD/, 'цвет центра линии — из заглушки');
+  for (const sel of ['.np-header::after', '.np-hero::after']) {
+    const r = rule(sel);
+    assert.match(r, /height: 3px/, `${sel}: 3 px`);
+    assert.match(r, /linear-gradient\(90deg, transparent 0%, var\(--led\) 20%, #FFE7BD 50%, var\(--led\) 80%, transparent 100%\)/, `${sel}: градиент заглушки`);
+    assert.match(r, /box-shadow: 0 0 18px 2px rgba\(255, 199, 106, \.75\)/, `${sel}: яркое свечение`);
+  }
+  assert.match(rule('.np-header::before'), /radial-gradient\(60% 100% at 50% 0%/);
+  // 3. Карточки «12 лет / 3 года / 15 000 ₽» — под линией, а не поверх неё (было margin-top: -28px).
+  const strip = rule('.np-strip');
+  const mt = Number(strip.match(/margin-top: (-?\d+)px/)?.[1]);
+  assert.ok(mt >= 0, `.np-strip margin-top ${mt} px — карточки не наезжают на линию`);
+  // 4–10. Колонки «текст + фото/форма» выровнены по верху; фото замера — на высоту колонки.
+  assert.match(rule('.np-split'), /align-items: start/);
+  assert.match(css, /@media \(min-width: 992px\) \{\s*\.np-sec--zamer \.np-split \{ align-items: stretch; \}/);
+  // 11. Подвал: «Натяжные потолки natyazhnyye-potolki.ru» — с пробелом (при копировании и для читалок).
+  assert.match(twig('footer'), /<b>Натяжные потолки<\/b> <span>natyazhnyye-potolki\.ru<\/span>/);
+  for (const name of ['header', 'footer', 'home']) {
+    assert.doesNotMatch(twig(name), /<\/b><(span|small)|<\/span><small/, `${name}: слова в соседних тегах не слипаются`);
+  }
+});
+
+test('фавикон (замечание 14): одна иконка на всех страницах — тема, прототипы, CRM, 3D, /favicon.ico', () => {
+  const icons = ['favicon.svg', 'favicon-120.png', 'apple-touch-icon.png', 'favicon.ico'];
+  for (const f of icons) statSync(join(THEME, 'image', f));
+  assert.ok(readFileSync(join(THEME, 'image/favicon.ico')).equals(readFileSync(join(ROOT, 'site/stub/public_html/favicon.ico'))), 'favicon.ico — как на заглушке');
+  assert.equal(read('site/stub/public_html/favicon.svg'), read('site/staging/theme/potolki/image/favicon.svg'), 'favicon.svg — как на заглушке');
+  assert.match(read('site/production/server/theme-remote.sh'), /cp "\$ICO" favicon\.ico/, '/favicon.ico в корне ставит theme.sh');
+  const pages = [
+    ...readdirSync(join(ROOT, 'site/prototypes'), { recursive: true }).filter((f) => f.endsWith('.html') && !f.startsWith('tests')).map((f) => `site/prototypes/${f}`),
+    'examples/ceiling-3d/index.html',
+  ];
+  assert.ok(pages.length >= 18, `страниц: ${pages.length}`);
+  for (const p of pages) {
+    const h = read(p);
+    assert.match(h, /<link rel="icon" href="\/catalog\/view\/theme\/potolki\/image\/favicon\.svg" type="image\/svg\+xml">/, `${p}: favicon.svg темы`);
+    assert.match(h, /<link rel="icon" href="\/catalog\/view\/theme\/potolki\/image\/favicon-120\.png" type="image\/png" sizes="120x120">/, `${p}: png 120`);
+    assert.match(h, /<link rel="apple-touch-icon" href="\/catalog\/view\/theme\/potolki\/image\/apple-touch-icon\.png">/, `${p}: apple-touch-icon`);
+  }
 });
 
 test('potolki-frame.sql: данные магазина — как на заглушке и в ТЗ 2.4; демо-модули сняты только с главной', () => {

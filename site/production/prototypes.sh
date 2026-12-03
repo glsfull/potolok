@@ -50,8 +50,16 @@ Options -Indexes
 AddType text/javascript .mjs
 <IfModule mod_headers.c>
 Header set X-Robots-Tag "noindex, nofollow"
+<FilesMatch "\.html$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
 </IfModule>
 HTACCESS
+  # Версии статики: «?v=ХЕШ» в ссылках страниц и в импортах модулей (site/production/stamp-assets.mjs).
+  # .css/.mjs nginx Beget кэширует на неделю; без версии 3D-страница брала новый app.mjs со старым
+  # style.css — подписи точек без стилей, «всё накладывается». Страницы .html — «no-cache».
+  command -v node >/dev/null || { echo "нужен node (версии статики: stamp-assets.mjs)" >&2; exit 1; }
+  node "$HERE/stamp-assets.mjs" "$STAGE/prototip"
 fi
 PROTO_B64=""
 [ "$REMOVE" = 1 ] || PROTO_B64="$(tar czf - -C "$STAGE" prototip | base64 | tr -d '\n')"

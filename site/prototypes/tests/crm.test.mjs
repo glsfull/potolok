@@ -135,7 +135,11 @@ for (const f of PAGES) {
   for (const [f, s] of Object.entries(html)) {
     for (const { value } of attrValues(s, ['href', 'src'])) {
       if (!value || /^(#|tel:|mailto:|javascript:|data:)/i.test(value)) continue;
-      const target = resolve(CRM, value.split('#')[0].split('?')[0]);
+      // /catalog/view/theme/potolki/… — файлы темы на сайте (фавикон главной), в репозитории — site/staging/theme/potolki.
+      const clean = value.split('#')[0].split('?')[0];
+      const target = clean.startsWith('/catalog/view/theme/potolki/')
+        ? resolve(ROOT, 'site/staging/theme/potolki', clean.slice('/catalog/view/theme/potolki/'.length))
+        : resolve(CRM, clean);
       if (!target.startsWith(CRM + sep)) parentLinks.push({ f, value, target });
     }
   }

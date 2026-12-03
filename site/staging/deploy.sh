@@ -46,6 +46,10 @@ rm -rf "$STAGE/prototip/tests"
 # В корне стенда DirectoryIndex — index.php; для /prototip/ и /prototip/crm/ нужен index.html.
 # Basic-auth наследуется из .htaccess стенда.
 printf 'DirectoryIndex index.html\nOptions -Indexes\n' > "$STAGE/prototip/.htaccess"
+# Версии статики («?v=ХЕШ»), как на боевом: theme.sh и prototypes.sh (site/production/stamp-assets.mjs).
+command -v node >/dev/null || { echo "нужен node (версии статики: stamp-assets.mjs)" >&2; exit 1; }
+node "$ROOT/site/production/stamp-assets.mjs" "$STAGE/theme/potolki"
+node "$ROOT/site/production/stamp-assets.mjs" "$STAGE/prototip"
 if [ "$WITH_SQL" = 1 ]; then
   for f in np-schema.sql np-seed.sql; do
     # Только имена таблиц в обратных кавычках: `oc_np_…` → `stg_np_…`.
