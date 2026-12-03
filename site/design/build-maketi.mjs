@@ -93,6 +93,8 @@ function placePhotos(html, page) {
         url = photoUrl(id);
       }
       const style2 = style ? style.slice(0, -1) + `;--img:url(${url})"` : ` style="--img:url(${url})"`;
+      // ТЗ 2.6.12, принцип 1: фото первого экрана — на весь экран, заголовок и CTA поверх (а не карточка 4:3 сбоку)
+      if (/ph-hero/.test(cls)) { label = label.replace('Фото/видео 4:3', 'Фото/видео на весь первый экран'); text = text.replace('Фото/видео 4:3', 'Фото/видео на весь первый экран'); }
       return `<div class="ph ${cls ? cls + ' ' : ''}has-img${poster ? ' is-poster' : ''}"${style2} role="img" aria-label="${label}"><span>${text}</span></div>`;
     });
 }
@@ -217,6 +219,10 @@ export function buildPage(page) {
   if (page === 'glavnaya') {
     html = html.replace(/(<section class="sec sec-gray" id="rooms">)/, `${tryonSection()}$1`);
   }
+  // Первый экран тёмный: главная кнопка в нём — янтарная CTA (B1). В прототипе это серая .btn,
+  // на графите она сливается с фоном («Рассчитать стоимость», «Позвонить», «Получить КП»)
+  html = html.replace(/<section class="hero"[\s\S]*?<\/section>/, (sec) =>
+    sec.replace(/(<div class="btn-row">\s*<(?:a|button)) class="btn"/, '$1 class="btn btn-accent"'));
   // первая секция с H1 без героя — «шапка страницы»
   if (!/<section class="hero"/.test(html)) {
     html = html.replace(/<section class="sec( [^"]*)?"( id="[^"]*")?>(\s*<div class="container">\s*(?:<nav[\s\S]*?<\/nav>\s*)?<h1)/,

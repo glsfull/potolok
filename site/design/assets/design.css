@@ -242,8 +242,21 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 /* M9: слой фото для параллакса — тот же файл, что фон рамки (повторной загрузки нет); сдвиг ≤ 10 % задаёт design.js */
 .hero .ph-hero.has-img::before {
   content: ""; position: absolute; left: 0; right: 0; top: -10%; bottom: -10%; pointer-events: none;
-  background: var(--img) center / cover; transform: translate3d(0, var(--par, 0px), 0); will-change: transform;
+  background: var(--hero-shade, none), var(--img) center / cover; transform: translate3d(0, var(--par, 0px), 0); will-change: transform;
 }
+/* ТЗ 2.6.12, принцип 1: «первый экран — полноэкранное фото или видео; заголовок и CTA поверх».
+   Фото уходит под весь первый экран, текст лежит на затемнении --hero-shade: контраст текста ≥ 4,5:1
+   даже над белым пикселем фото (расчёт — site/design/tests/design.test.mjs). Без фото (метро) — графитовый фон. */
+.hero .hero-grid > .ph-hero.has-img {
+  position: absolute; inset: 0 0 auto; height: 300px; z-index: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none;
+  background-position: center top;
+  /* мобайл: фото — полоса над заголовком, к H1 уходит в графит (слой параллакса выше рамки на 10 %, поэтому к 80 % — уже сплошной графит) */
+  --hero-shade: linear-gradient(180deg, rgba(17, 20, 24, .15) 0, rgba(17, 20, 24, .3) 38%, rgba(17, 20, 24, .86) 62%, #111418 80%);
+}
+.hero:has(.hero-grid > .ph-hero.has-img) { padding-top: 168px; }
+.hero .hero-grid > .ph-hero.has-img::before { background-position: center top; }
+.hero .hero-grid > :not(.ph-hero) { position: relative; z-index: 1; }
+.hero .hero-grid > .ph-hero::after { top: 14px; }
 .price-badge {
   display: inline-flex; align-items: baseline; gap: 6px; border: 0; border-radius: 12px; padding: 10px 16px;
   background: var(--cta); color: var(--graphite-900); font-size: clamp(22px, 1vw + 18px, 30px); font-weight: 800; letter-spacing: -.02em;
@@ -490,6 +503,9 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 .fab-btn:hover { transform: translateY(-2px); }
 .fab-panel { border: 0; border-radius: 16px; box-shadow: var(--lift); padding: 10px; animation: np-fade-up var(--dur-fast) var(--ease-out) both; }
 .fab-panel a, .fab-panel button { background: var(--paper); border-radius: 10px; font-weight: 600; padding: 10px 12px; }
+/* < 768: «Написать» уже есть в нижней панели (ТЗ 2.6.12, принцип 6) — вторая плавающая кнопка не дублирует её
+   и не закрывает текст; панель мессенджеров (.fab-panel) остаётся и открывается из нижней панели */
+@media (max-width: 767px) { body:has(> .bottom-bar) > .fab .fab-btn { display: none; } }
 .bottom-bar { background: rgba(17, 20, 24, .96); border-top: 0; box-shadow: 0 -1px 0 var(--graphite-700); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .bottom-bar a, .bottom-bar button { color: var(--paper); border-right-color: var(--graphite-700); font-weight: 700; }
 .bottom-bar > :first-child { color: var(--led); }
@@ -542,6 +558,8 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 @media (min-width: 768px) {
   .sec { padding: 72px 0; }
   .hero { padding: 56px 0 72px; }
+  .hero:has(.hero-grid > .ph-hero.has-img) { padding-top: 56px; }
+  .hero .hero-grid > .ph-hero.has-img { inset: 0; height: auto; --hero-shade: linear-gradient(90deg, rgba(17, 20, 24, .94) 0, rgba(17, 20, 24, .9) 52%, rgba(17, 20, 24, .4) 74%, rgba(17, 20, 24, .12) 100%); }
   .tryon { grid-template-columns: 3fr 2fr; align-items: start; }
   .container { padding: 0 32px; }
 }
@@ -550,6 +568,8 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
   .sec { padding: 96px 0; }
   .hero { padding: 72px 0 96px; }
   .hero-grid { gap: 56px; }
+  .hero:has(.hero-grid > .ph-hero.has-img) { padding-top: 72px; }
+  .hero .hero-grid > .ph-hero.has-img { --hero-shade: linear-gradient(90deg, rgba(17, 20, 24, .94) 0, rgba(17, 20, 24, .9) 44%, rgba(17, 20, 24, .35) 66%, rgba(17, 20, 24, .08) 100%); }
   .main-nav { background: transparent; border-top: 1px solid rgba(255, 255, 255, .06); }
   .main-nav ul { gap: 28px; }
   .main-nav a { padding: 12px 0 14px; color: #D4D8DE; }
