@@ -181,8 +181,9 @@ function addJokes(html, page) {
     html = html.replace('<h1>Натяжные потолки в Москве</h1>', `<h1>Натяжные потолки в Москве</h1>\n        ${joke(1, 'p', 'hero-joke joke')}`);
   }
   if (page === 'glavnaya' || page === 'vid-potolka' || page === 'pomeshchenie') {
-    // 4 — преимущества
-    html = html.replace(/(<section class="sec sec-gray" id="advantages">\s*<div class="container">(?:\s*<span class="proto-note">[^<]*<\/span>)?\s*<h2>[^<]*<\/h2>)/, `$1\n    ${joke(4, 'p', 'muted joke')}`);
+    // 4 — блок преимуществ (ТЗ 2.1.3), в конце блока: на главной он сразу под первым экраном с шуткой 1,
+    // и подпись под заголовком попадала на один экран с ней (Q20; experiments/check_jokes_per_screen.mjs)
+    html = html.replace(/(<section class="sec sec-gray" id="advantages">[\s\S]*?)(\n  <\/div>\n<\/section>)/, `$1\n    ${joke(4, 'p', 'muted joke adv-joke')}$2`);
   }
   if (page === 'glavnaya') {
     // 7 — у блока гарантий (не в тексте гарантии), 8 — у отзывов
