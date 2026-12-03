@@ -6,7 +6,7 @@
     "page": "glavnaya.html",
     "width": 960,
     "height": 600,
-    "kb": 219
+    "kb": 269
   },
   {
     "id": "m3-m4-m12-navedenie",
@@ -15,7 +15,7 @@
     "page": "glavnaya.html",
     "width": 960,
     "height": 600,
-    "kb": 627
+    "kb": 559
   },
   {
     "id": "m5-kalkulyator",
@@ -24,7 +24,7 @@
     "page": "kalkulyator.html",
     "width": 960,
     "height": 600,
-    "kb": 201
+    "kb": 205
   },
   {
     "id": "m6-m11-faktura-3d",
@@ -33,16 +33,16 @@
     "page": "vid-potolka.html",
     "width": 960,
     "height": 600,
-    "kb": 319
+    "kb": 335
   },
   {
     "id": "m8-m13-dialog-faq",
     "title": "M8 · M13 — диалог и FAQ",
-    "note": "ответ FAQ проявляется, «+» поворачивается в «×»; диалог «Перезвоните мне» въезжает за 320 мс",
+    "note": "ответ FAQ проявляется, «+» поворачивается в «×»; диалог «Вызвать замерщика» въезжает за 320 мс",
     "page": "usluga.html",
     "width": 960,
     "height": 600,
-    "kb": 244
+    "kb": 282
   },
   {
     "id": "mobile-360",
@@ -51,6 +51,6 @@
     "page": "glavnaya.html",
     "width": 360,
     "height": 740,
-    "kb": 177
+    "kb": 170
   }
 ]

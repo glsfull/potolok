@@ -126,13 +126,14 @@ const SCENARIOS = [
   },
   {
     id: 'm8-m13-dialog-faq', posterAt: 6.5, title: 'M8 · M13 — диалог и FAQ',
-    note: 'ответ FAQ проявляется, «+» поворачивается в «×»; диалог «Перезвоните мне» въезжает за 320 мс', page: 'usluga.html', viewport: DESKTOP,
+    note: 'ответ FAQ проявляется, «+» поворачивается в «×»; диалог «Вызвать замерщика» въезжает за 320 мс', page: 'usluga.html', viewport: DESKTOP,
     async run(page) {
       await scrollTo(page, '.faq', 120);
       await pause(page, 700);
       const sum = page.locator('.faq summary');
       for (let i = 0; i < Math.min(3, await sum.count()); i++) { await sum.nth(i).click(); await pause(page, 750); }
-      await page.locator('[data-open="dlg-callback"]').first().click();
+      // «Заказать звонок» с 74bc892 живёт в панели «Написать»; диалог открываем видимой кнопкой шапки
+      await page.locator('[data-open="dlg-zamer"]:visible').first().click();
       await pause(page, 1400);
       await page.keyboard.press('Escape');
       await pause(page, 600);
