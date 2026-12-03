@@ -251,6 +251,21 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-demo-shot__label { position: absolute; left: 16px; bottom: 16px; padding: 8px 16px; border-radius: 999px; background: rgba(17, 20, 24, .82); font-weight: 700; font-size: 15px; }
 @keyframes np-pulse { from { box-shadow: 0 0 0 0 rgba(242, 169, 59, .65); } to { box-shadow: 0 0 0 18px rgba(242, 169, 59, 0); } }
 .np-sec--3d .np-mini-steps { margin: 0 0 20px; }
+/* Фото того же размера, что соседний блок (замечание заказчика 03.12.2026, 09:56: «Свет и дополнительные
+   работы», «3D-примерочная потолка» — «изображение должно быть равному размеру как и блок»). Колонки
+   тянутся на высоту строки сетки, а фото лежит в своей колонке абсолютно и обрезается по object-fit: cover —
+   высоту строки задаёт соседний блок (таблица цен, текст со списком шагов), а не пропорции фото.
+   На телефоне и планшете (одна колонка) — обычное фото со своими пропорциями. */
+@media (min-width: 992px) {
+  .np-split.np-split--pair { align-items: stretch; }
+  .np-split--pair > .np-photo--fill, .np-split--pair > .np-demo-shot { position: relative; min-height: 320px; }
+  .np-split--pair > .np-photo--fill img, .np-split--pair > .np-demo-shot img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+  .np-split--pair > .np-photo--fill img { border-radius: var(--radius); }
+  .np-split--pair > .np-table { align-self: start; }
+  .np-split--pair > div > :last-child { margin-bottom: 0; }
+}
+.np-photo--fill img { aspect-ratio: 16 / 9; }
+.np-sec--lighting .np-btns { margin-bottom: 0; }
 
 /* Карточки «1 день / 0 ₽ / …» — под световой линией первого экрана, а не поверх неё (п. 3 замечаний 03.12.2026). */
 .np-strip { padding: 0; margin-top: 28px; position: relative; z-index: 2; }
