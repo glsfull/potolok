@@ -256,3 +256,20 @@ test('3D-стиль: точки в цветах бренда, без корал�
     assert.doesNotMatch(read(f), /#e2574c/i, `${f}: коралловый цвет старых точек`);
   }
 });
+
+test('шрифт: Manrope в 3 начертаниях брендбука — 400, 700, 800 (ТЗ 2.6.12 принцип 2: «2–3 начертания»)', () => {
+  const ALLOWED = new Set(['400', '700', '800']);
+  const files = ['site/design/assets/design.css', 'site/design/assets/sistema.css', 'site/prototypes/assets/proto.css', 'site/staging/theme/potolki/stylesheet/potolki.css'];
+  for (const f of files) {
+    // диапазон вариативного шрифта в @font-face (200 800) — не начертание, которое используется
+    const css = read(f).replace(/@font-face\s*\{[^}]*\}/g, '');
+    const used = [
+      ...[...css.matchAll(/font-weight\s*:\s*(\d{3})/g)].map((m) => m[1]),
+      ...[...css.matchAll(/font\s*:\s*(\d{3})\s/g)].map((m) => m[1]),
+    ];
+    for (const w of used) assert.ok(ALLOWED.has(w), `${f}: font-weight ${w} вне брендбука (400, 700, 800)`);
+  }
+  for (const [p, html] of Object.entries(M)) {
+    for (const m of html.matchAll(/font-weight\s*:\s*(\d{3})/g)) assert.ok(ALLOWED.has(m[1]), `maketi/${p}.html: font-weight ${m[1]}`);
+  }
+});

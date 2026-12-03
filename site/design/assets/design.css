@@ -123,7 +123,7 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 
 /* Служебные пометки прототипа в макетах скрыты (полные пометки — в site/prototypes) */
 .proto-note, .proto-hint, .header-note { display: none !important; }
-.proto-banner, .mk-banner { background: var(--graphite-950); color: var(--muted-dark); font: 500 12px/1.4 var(--font); padding: 7px 16px; text-align: center; letter-spacing: .02em; }
+.proto-banner, .mk-banner { background: var(--graphite-950); color: var(--muted-dark); font: 400 12px/1.4 var(--font); padding: 7px 16px; text-align: center; letter-spacing: .02em; }
 .proto-banner a, .mk-banner a { color: var(--led); }
 .mk-banner b { color: var(--paper); }
 
@@ -178,7 +178,7 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 @media (min-width: 1200px) { .header-calc { display: inline-flex; } }
 .burger { background: transparent; color: var(--paper); border: 1px solid #4A535F; border-radius: 10px; min-height: 44px; padding: 8px 14px; font-weight: 700; }
 .main-nav { background: var(--graphite-900); border-top: 1px solid var(--graphite-700); }
-.main-nav a { color: var(--paper); font-weight: 600; position: relative; }
+.main-nav a { color: var(--paper); font-weight: 700; position: relative; }
 .main-nav a[aria-current="page"] { text-decoration: none; color: var(--led); }
 .msg-link { border-color: #4A535F; color: var(--paper); background: transparent; transition-property: transform, opacity; transition-duration: var(--dur-fast); }
 .msg-link:hover, .msg-link:focus-visible { box-shadow: none; }
@@ -239,7 +239,7 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 .hero h1 { font-size: clamp(34px, 3.4vw + 22px, 64px); line-height: 1.05; letter-spacing: -.03em; margin-bottom: 16px; }
 .hero h1 em { font-style: normal; color: var(--led); }
 .hero .lead { color: #D4D8DE; }
-.hero .hero-joke { margin: -4px 0 16px; color: var(--led); font-weight: 600; }
+.hero .hero-joke { margin: -4px 0 16px; color: var(--led); font-weight: 700; }
 .hero .btn-ghost { color: var(--paper); border-color: rgba(246, 244, 240, .7); }
 .hero .ph-hero { border-radius: var(--radius-lg); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); }
 .hero .ph-hero.has-img { aspect-ratio: 4 / 3; }
@@ -342,21 +342,21 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 .field label, .field legend { font-size: 14px; font-weight: 700; color: var(--ink); }
 .field input[type="text"], .field input[type="tel"], .field input[type="email"], .field input[type="number"],
 .field input[type="search"], .field input[type="date"], .field select, .field textarea, .field input[type="file"] {
-  min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--field-border); border-radius: 10px; background: var(--white); color: var(--ink); font: 500 16px var(--font);
+  min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--field-border); border-radius: 10px; background: var(--white); color: var(--ink); font: 400 16px var(--font);
 }
 .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--ink); }
 .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: 3px solid rgba(242, 169, 59, .55); outline-offset: 0; border-color: var(--link); }
 .field input[aria-invalid="true"], .field.is-error input, .field.is-error select, .field.is-error textarea { border-color: var(--err); background: #FFF7F6; }
 .field.is-ok input { border-color: var(--ok); }
 .field-hint { font-size: 13px; color: var(--muted); }
-.field-error { font-size: 13px; font-weight: 600; color: var(--err); }
+.field-error { font-size: 13px; font-weight: 700; color: var(--err); }
 .field-error:not(:empty)::before { content: "! "; font-weight: 800; }
 .req { color: var(--err); }
 .radio-row label { font-size: 15px; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--cta); width: 18px; height: 18px; }
 .consent { font-size: 13px; color: var(--muted); }
 .consent a { color: var(--link); }
-.form-status { font-size: 14px; font-weight: 600; }
+.form-status { font-size: 14px; font-weight: 700; }
 .form-status:not(:empty) { padding: 10px 14px; border-radius: 10px; background: #F0F7F3; color: var(--ok); animation: np-fade-up var(--dur-fast) var(--ease-out) both; }
 .form-status.is-error:not(:empty) { background: #FFF1EF; color: var(--err); }
 .form-inline-note { color: var(--muted); }
@@ -374,7 +374,7 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 /* ---------- Калькулятор: счётчик цены (M5) ---------- */
 .calc-tabs button, .chip {
   min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--field-border); border-radius: 999px; background: var(--white);
-  font: 600 14px var(--font); color: var(--ink); transition: transform var(--dur-fast) var(--ease-out);
+  font: 700 14px var(--font); color: var(--ink); transition: transform var(--dur-fast) var(--ease-out);
 }
 .calc-tabs button:hover, .chip:hover { transform: translateY(-1px); }
 .calc-tabs button[aria-selected="true"], .chip[aria-pressed="true"] { background: var(--graphite-900); border-color: var(--graphite-900); color: var(--led); }
@@ -389,7 +389,7 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 }
 .calc-result .small, .calc-result .muted { color: var(--muted-dark); }
 .calc-result b { color: var(--paper); }
-.calc-result i { color: var(--led); font-style: normal; font-weight: 600; }
+.calc-result i { color: var(--led); font-style: normal; font-weight: 700; }
 .calc-total { font-size: clamp(32px, 1.2vw + 26px, 44px); letter-spacing: -.02em; color: var(--led); font-variant-numeric: tabular-nums; display: inline-block; }
 .calc-total.is-counting { animation: np-pulse var(--dur-slow) var(--ease-out); }
 .calc-min { border-left-color: var(--cta); background: rgba(255, 199, 106, .12); color: var(--paper); border-radius: 0 8px 8px 0; }
@@ -515,7 +515,7 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 .fab-btn { background: var(--graphite-900); color: var(--paper); border: 2px solid var(--led); border-radius: 999px; box-shadow: 0 10px 30px -8px rgba(17, 20, 24, .6); min-height: 52px; padding: 12px 20px; transition: transform var(--dur-fast) var(--ease-out); }
 .fab-btn:hover { transform: translateY(-2px); }
 .fab-panel { border: 0; border-radius: 16px; box-shadow: var(--lift); padding: 10px; animation: np-fade-up var(--dur-fast) var(--ease-out) both; }
-.fab-panel a, .fab-panel button { background: var(--paper); border-radius: 10px; font-weight: 600; padding: 10px 12px; }
+.fab-panel a, .fab-panel button { background: var(--paper); border-radius: 10px; font-weight: 700; padding: 10px 12px; }
 /* < 768: «Написать» уже есть в нижней панели (ТЗ 2.6.12, принцип 6) — вторая плавающая кнопка не дублирует её
    и не закрывает текст; панель мессенджеров (.fab-panel) остаётся и открывается из нижней панели */
 @media (max-width: 767px) { body:has(> .bottom-bar) > .fab .fab-btn { display: none; } }
