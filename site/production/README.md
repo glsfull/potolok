@@ -55,19 +55,25 @@
    - яркая световая линия под шапкой и под первым экраном — как на заглушке: 3 px, градиент `#FFE7BD`, свечение;
    - карточки преимуществ — под линией, а не на ней;
    - колонки секций выровнены по верху, фото «Бесплатного замера» тянется на высоту блока;
-   - пробел в логотипе подвала: «Натяжные потолки natyazhnyye-potolki.ru».
-4. **Фавикон главной** — на всех прототипах, экранах CRM и 3D-странице. `theme.sh` кладёт `favicon.ico` темы в корень сайта, прежний сохраняется в `system/storage/backup-theme/`.
+   - пробел в логотипе подвала: «Натяжные потолки Natyazhnyye-potolki.ru».
+4. **Логотип — как на заглушке** (п. 15: «логотип на заглушке был красивее … сделай его таким же везде»). В шапке и подвале темы, на прототипах и в CRM знак — фигуры из `site/stub/private/templates/logo-mark.php`: графитовый квадрат, белая, янтарная и приглушённая линии, без градиента и ореола. Подпись — «Натяжные потолки» 16 px / 800 и «Natyazhnyye-potolki.ru» 12 px `#A9B0BB`. Тест `potolki-frame.test.mjs` сравнивает знак темы со знаком заглушки.
+5. **Фавикон главной** — на всех прототипах, экранах CRM и 3D-странице. `theme.sh` кладёт `favicon.ico` темы в корень сайта, прежний сохраняется в `system/storage/backup-theme/`.
 
 Проверено на боевом сайте после выкладки 03.12.2026:
 - в HTML — `potolki.css?v=…`, `style.css?v=…`, `app.mjs?v=…`;
 - `/favicon.ico` — 200;
 - меню в одну строку на ширинах 992–2560 (`experiments/nav_one_line.mjs`);
-- 3D-шаг 2 на 1920 и 2576 px — фото в рамке, как в `stage-2-3d-photo-desktop.png`.
+- 3D-шаг 2 на 1920 и 2576 px — фото в рамке, как в `stage-2-3d-photo-desktop.png`;
+- логотип в шапке и подвале — 205×40 px, как на заглушке (`experiments/shot_logo_live.mjs`, `experiments/shot_logo.mjs`).
 
 | До: старые стили из кэша | После |
 |---|---|
 | ![до](../../docs/screenshots/issue-9-desktop-before-stale-css.png) | ![после](../../docs/screenshots/issue-9-desktop-after-home.png) |
 | ![3D до](../../docs/screenshots/issue-9-3d-before-stale-css.png) | ![3D после](../../docs/screenshots/issue-9-3d-after-2576.png) |
+
+| Логотип до | Заглушка | После: шапка, подвал, прототип |
+|---|---|---|
+| ![до](../../docs/screenshots/issue-9-logo-before.png) | ![заглушка](../../docs/screenshots/issue-9-logo-stub.png) | ![шапка](../../docs/screenshots/issue-9-logo-after-header.png) ![подвал](../../docs/screenshots/issue-9-logo-after-footer.png) ![прототип](../../docs/screenshots/issue-9-logo-after-prototype.png) |
 
 ## Состояние на 02.12.2026, ночь: default + naketano, каркас этапа 2
 
