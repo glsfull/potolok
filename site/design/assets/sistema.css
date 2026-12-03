@@ -157,3 +157,12 @@ body.ds { background: var(--paper); }
 .ds-demo .calc-tabs { display: flex; } /* на сайте вкладки шагов — только на мобильном; в ките показываем всегда */
 .ds-states > div > .btn { white-space: nowrap; }
 @media (min-width: 900px) { .ds-states { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
+.ds-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ds-scroll > .ds-table { min-width: 520px; }
+.mo-table td.num { white-space: normal; min-width: 120px; }
+.mo-table { min-width: 1040px; }
+.ds-videos { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.ds-videos figure { margin: 0; }
+.ds-videos figcaption { margin-top: 8px; font-size: 14px; }
+.ds-videos figcaption b { display: block; }
+.ds-videos .mo-video[width="360"] { width: auto; max-width: 100%; max-height: 520px; margin: 0 auto; }

@@ -37,6 +37,7 @@
     var shown = num(el.textContent);
     var written = el.textContent;
     var raf = 0;
+    var live = el.closest('[aria-live]'); // пока число бежит, диктор молчит: итог прочитается один раз
     var mo = new MutationObserver(function () {
       if (el.textContent === written) return;
       var target = num(el.textContent);
@@ -47,13 +48,15 @@
       el.classList.remove('is-counting');
       void el.offsetWidth;
       el.classList.add('is-counting');
+      if (live) live.setAttribute('aria-busy', 'true');
       var step = function (t) {
         var k = Math.min(1, (t - t0) / MAX_MS);
         var e = 1 - Math.pow(1 - k, 3);
         shown = from + (target - from) * e;
         written = fmt(k < 1 ? shown : target);
         el.textContent = written;
-        if (k < 1) raf = requestAnimationFrame(step); else shown = target;
+        if (k < 1) raf = requestAnimationFrame(step);
+        else { shown = target; if (live) live.removeAttribute('aria-busy'); }
       };
       written = fmt(from);
       el.textContent = written;
@@ -138,8 +141,9 @@
     update();
   });
 
-  // M9. Параллакс фото первого экрана: сдвиг ≤ 10 % высоты, только transform.
-  var par = $$('.parallax');
+  // M9. Параллакс фото первого экрана: слой фото (::before) сдвигается внутри рамки на ≤ 10 % её высоты,
+  // только transform (через --par). Рамка обрезает слой, края не видны: слой выше рамки на 10 % сверху и снизу.
+  var par = $$('.parallax, .hero .ph-hero.has-img');
   if (par.length && !reduced()) {
     var ticking = false;
     var run = function () {
@@ -150,8 +154,9 @@
         if (r.bottom < 0 || r.top > vh) return;
         var p = (r.top + r.height / 2 - vh / 2) / vh; // −1…1
         var max = r.height * 0.1;
-        var y = Math.max(-max, Math.min(max, -p * max));
-        el.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+        var y = Math.max(-max, Math.min(max, -p * max)).toFixed(1) + 'px';
+        if (el.classList.contains('parallax')) el.style.transform = 'translate3d(0,' + y + ',0)';
+        else el.style.setProperty('--par', y);
       });
     };
     window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(run); } }, { passive: true });

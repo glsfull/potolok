@@ -239,6 +239,11 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
   box-shadow: 0 0 14px 2px rgba(255, 199, 106, .85), 0 0 60px 8px rgba(255, 199, 106, .35);
   transform-origin: 0 50%; animation: np-line-in var(--dur-slow) var(--ease-light) 150ms both;
 }
+/* M9: слой фото для параллакса — тот же файл, что фон рамки (повторной загрузки нет); сдвиг ≤ 10 % задаёт design.js */
+.hero .ph-hero.has-img::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -10%; bottom: -10%; pointer-events: none;
+  background: var(--img) center / cover; transform: translate3d(0, var(--par, 0px), 0); will-change: transform;
+}
 .price-badge {
   display: inline-flex; align-items: baseline; gap: 6px; border: 0; border-radius: 12px; padding: 10px 16px;
   background: var(--cta); color: var(--graphite-900); font-size: clamp(22px, 1vw + 18px, 30px); font-weight: 800; letter-spacing: -.02em;
@@ -561,6 +566,6 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .hotspot::after { display: none; }
   .js-reveal .reveal { opacity: 1; transform: none; }
-  .parallax { transform: none !important; }
+  .parallax, .hero .ph-hero.has-img::before { transform: none !important; }
   :is(.card, .review, .steps li, .tpl-list a, .metro-line, .canvas-opt, .fact, .scene3d-steps li, .callout, .adv, .price-card, .guarantee, .light-opt, .metro-result, .msd-item, .btn, .station-chips a, .fab-btn):is(:hover, :focus-visible, :has(:focus-visible), .is-active) { transform: none; }
 }

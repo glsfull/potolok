@@ -20,10 +20,14 @@ for (const w of widths.split(',').map(Number)) {
   for (const p of PAGES) {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${p}@${w}: ${e.message}`));
-    page.on('requestfailed', (r) => errors.push(`${p}@${w}: не загрузилось ${r.url()}`));
+    page.on('requestfailed', (r) => { if (!(r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED')) errors.push(`${p}@${w}: не загрузилось ${r.url()}`); }); // видео: Chromium сам обрывает первый запрос и докачивает диапазонами
     page.on('response', (r) => { if (r.status() >= 400) errors.push(`${p}@${w}: ${r.status()} ${r.url()}`); });
     await page.goto(`${base}${p}.html`, { waitUntil: 'networkidle', timeout: 60000 });
     await page.evaluate(() => document.fonts.ready);
+    // видео (motion.html): дождаться, пока декодирован кадр превью, иначе на снимке чёрные рамки
+    await page.evaluate(() => Promise.all([...document.querySelectorAll('video')].map((v) => v.readyState >= 2 ? 0 : new Promise((ok) => {
+      v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', ok, { once: true }); v.preload = 'auto'; v.load(); setTimeout(ok, 8000);
+    }))));
     await page.waitForTimeout(300);
     const name = `${out}/stage-3-${p.replace(/^maketi\//, '').replace(/\//g, '-')}-${w}.png`;
     await page.screenshot({ path: name, fullPage: true });

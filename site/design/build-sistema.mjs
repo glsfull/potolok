@@ -1,6 +1,6 @@
 // Генерируемые куски страниц дизайн-системы этапа 3 (F3, задача #19) из site/design/tokens.json:
 // общая шапка-навигация всех страниц, таблицы цветов, контрастов и шрифтовой шкалы, набор иконок
-// (он же пишется спрайтом assets/ikonki.svg для темы).
+// (он же пишется спрайтом assets/ikonki.svg для темы), список видео-превью motion из video/video.json.
 // Куски стоят между метками <!-- gen:имя --> … <!-- /gen:имя -->, остальной текст страниц пишется руками.
 //   node site/design/build-sistema.mjs          # перегенерировать
 //   node site/design/build-sistema.mjs --check  # проверить, что страницы не отстали от tokens.json (npm test)
@@ -127,7 +127,19 @@ export function spriteSvg() {
     Object.entries(ICONS).map(([n, [t, body]]) => `<symbol id="i-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><title>${t}</title>${body}</symbol>`).join('\n')}\n</svg>\n`;
 }
 
-export const GEN = { colors: colorsHtml, contrast: contrastHtml, type: typeHtml, nav: navHtml, icons: iconsHtml };
+// Видео-превью motion-спецификации: список из video/video.json (его пишет experiments/record_motion.mjs)
+export function videosHtml() {
+  const p = join(HERE, 'video/video.json');
+  const list = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : [];
+  return `<div class="ds-videos">
+${list.map((v) => `  <figure id="v-${v.id}">
+    <video class="mo-video" src="video/${v.id}.webm" poster="video/${v.id}.webp" width="${v.width}" height="${v.height}" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>${v.title}</b>${v.note}. Макет: <a href="maketi/${v.page}">${v.page}</a>, ${v.width}×${v.height}, ${v.kb} КБ.</figcaption>
+  </figure>`).join('\n')}
+</div>`;
+}
+
+export const GEN = { colors: colorsHtml, contrast: contrastHtml, type: typeHtml, nav: navHtml, icons: iconsHtml, videos: videosHtml };
 
 export function fill(html, file) {
   return html.replace(/(<!-- gen:([a-z]+) -->)[\s\S]*?(<!-- \/gen:\2 -->)/g, (m, open, name, close) => {
