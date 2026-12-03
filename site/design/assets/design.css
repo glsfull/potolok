@@ -499,6 +499,25 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 .parallax { will-change: transform; }
 
 /* ---------- Ключевые кадры: только transform и opacity ---------- */
+/* ---------- Состояния-страницы: 404 и «Спасибо» (ТЗ 2.7.1), шутка 6 ---------- */
+.state-hero { padding-top: 64px; text-align: left; }
+.state-hero .container { position: relative; }
+.state-hero .container > * { max-width: 760px; }
+.state-ceiling { position: absolute; inset: 0 0 auto; height: 4px; pointer-events: none; }
+.state-line {
+  position: absolute; left: 8%; right: 8%; top: 0; height: 3px; border-radius: 3px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, var(--led) 12%, #FFE3B0 50%, var(--led) 88%, transparent);
+  box-shadow: 0 0 14px 2px rgba(255, 199, 106, .85), 0 0 60px 8px rgba(255, 199, 106, .35);
+  animation: np-line-in var(--dur-slow) var(--ease-light) 150ms both;
+}
+.state-code { margin: 0 0 4px; font-size: clamp(72px, 9vw + 40px, 168px); line-height: .9; font-weight: 800; letter-spacing: -.05em; color: transparent; -webkit-text-stroke: 2px var(--led); }
+.state-check { display: inline-grid; place-items: center; width: 64px; height: 64px; margin: 0 0 20px; border-radius: 50%; background: var(--led); color: var(--graphite-900); font-size: 32px; font-weight: 800; box-shadow: 0 0 40px rgba(255, 199, 106, .45); }
+.state-links { list-style: none; padding: 0; margin: 0 0 20px; }
+.state-links .card { height: 100%; gap: 6px; padding: 18px; color: var(--ink); text-decoration: none; }
+.state-links .card .small { text-decoration: none; }
+.steps li > b + .small { display: block; margin-top: 4px; }
+.state-links .card b { font-size: 17px; }
+
 @keyframes np-line-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 @keyframes np-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes np-dialog-in { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }

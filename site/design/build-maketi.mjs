@@ -226,6 +226,81 @@ export function buildPage(page) {
   return html;
 }
 
+// Состояния-страницы (ТЗ 2.7.1: «404, „спасибо“»): шапка, подвал, нижняя панель и диалоги — с главной,
+// содержимое <main> — своё. Шутка 6 — только здесь (ТЗ 2.1.3: «Спасибо за заявку», 404).
+const LIGHT = '<div class="state-ceiling" aria-hidden="true"><span class="state-line"></span></div>';
+export const STATE_PAGES = {
+  404: {
+    title: 'Страница не найдена — 404',
+    banner: 'Состояние · <b>404 «Страница не найдена»</b> · ответ сервера 404, noindex',
+    main: `<section class="hero state-hero" id="hero">
+  ${LIGHT}
+  <div class="container">
+    <p class="state-code" aria-hidden="true">404</p>
+    <h1>Такой страницы нет</h1>
+    ${joke(6, 'p', 'hero-joke joke')}
+    <p class="lead">Ссылка устарела или в адресе опечатка. Цены, расчёт и замер — на месте, по ссылкам ниже.</p>
+    <div class="btn-row"><a class="btn btn-accent" href="kalkulyator.html" data-goal="click_calc">Рассчитать стоимость</a><a class="btn btn-ghost" href="#" data-open="dlg-callback" data-goal="click_zamer">Вызвать замерщика</a></div>
+  </div>
+</section>
+<section class="sec">
+  <div class="container">
+    <h2>Куда перейти</h2>
+    <ul class="state-links grid grid-4">
+      <li><a class="card" href="vid-potolka.html"><b>Виды потолков</b><span class="small muted">17 видов, цены от 319 ₽/м²</span></a></li>
+      <li><a class="card" href="kalkulyator.html"><b>Калькулятор</b><span class="small muted">Цена за 1 минуту</span></a></li>
+      <li><a class="card" href="portfolio.html"><b>Наши работы</b><span class="small muted">Фото, площадь, цена</span></a></li>
+      <li><a class="card" href="kontakty.html"><b>Контакты</b><span class="small muted">Шоурум у м. Люблино</span></a></li>
+    </ul>
+    <p class="small muted">Если вы попали сюда по ссылке с нашего сайта — напишите, поправим: <a href="tel:+79969771843" data-goal="click_phone">+7 (996) 977-18-43</a>.</p>
+  </div>
+</section>`
+  },
+  spasibo: {
+    title: 'Спасибо, заявка принята',
+    banner: 'Состояние · <b>«Спасибо за заявку»</b> · открывается после ответа 200 от формы, noindex',
+    main: `<section class="hero state-hero" id="hero">
+  ${LIGHT}
+  <div class="container">
+    <p class="state-check" aria-hidden="true">✓</p>
+    <h1>Спасибо, заявка принята</h1>
+    ${joke(6, 'p', 'hero-joke joke')}
+    <p class="lead">Перезвоним в течение 15 минут в рабочее время (Пн–Пт 9:00–18:00). Если заявка пришла вечером или в выходные — утром следующего рабочего дня.</p>
+    <p class="small muted">Номер заявки: <b>№ 000123</b> — назовите его, если позвоните сами.</p>
+  </div>
+</section>
+<section class="sec">
+  <div class="container">
+    <h2>Что будет дальше</h2>
+    <ol class="steps">
+      <li><b>Звонок</b><span class="small">Уточним площадь, адрес и удобное время замера.</span></li>
+      <li><b>Замер с образцами</b><span class="small">Замерщик привезёт полотна MSD и посчитает смету на месте.</span></li>
+      <li><b>Договор</b><span class="small">Цена из сметы записывается в договор и не меняется при монтаже.</span></li>
+    </ol>
+    <h2 style="margin-top:40px">Пока ждёте звонка</h2>
+    <ul class="state-links grid grid-3">
+      <li><a class="card" href="portfolio.html"><b>Посмотрите наши работы</b><span class="small muted">Фото до и после, цена каждого проекта</span></a></li>
+      <li><a class="card" href="statya.html"><b>Матовый или глянцевый?</b><span class="small muted">Короткая статья, 5 минут</span></a></li>
+      <li><a class="card" href="kalkulyator.html"><b>Посчитайте другие комнаты</b><span class="small muted">Калькулятор сохранит расчёт</span></a></li>
+    </ul>
+    <p>Срочно? Позвоните: <a href="tel:+79969771843" data-goal="click_phone"><b>+7 (996) 977-18-43</b></a> или напишите в мессенджер.</p>
+  </div>
+</section>`
+  }
+};
+
+export function buildState(kind) {
+  const s = STATE_PAGES[kind];
+  let html = buildPage('glavnaya');
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${s.title}</title>`);
+  html = html.replace(/<meta name="description"[^>]*>\n/, '');
+  html = html.replace(/<!-- Макет этапа 3 \(F3\)[^\n]*-->/, `<!-- Макет этапа 3 (F3), собран site/design/build-maketi.mjs: шапка и подвал — с главной, содержимое — STATE_PAGES.${kind}. -->`);
+  html = html.replace(/<div class="mk-banner">[\s\S]*?<\/div>/, `<div class="mk-banner">Макет · этап 3 · «Свет на графите» · ${s.banner} · <a href="index.html">все макеты</a></div>`);
+  html = html.replace(/<main id="main">[\s\S]*<\/main>/, `<main id="main">\n${s.main}\n</main>`);
+  html = html.replace(/ aria-current="page"/g, '');
+  return html;
+}
+
 export function buildIndex() {
   const proto = readFileSync(join(PROTO, 'index.html'), 'utf8');
   const items = [...proto.matchAll(/<li><a href="([a-z-]+)\.html"><b>([^<]*)<\/b><code>([^<]*)<\/code>/g)]
@@ -255,6 +330,12 @@ export function buildIndex() {
   <ol class="tpl-list">
 ${items}
   </ol>
+  <h2>Состояния</h2>
+  <ul class="tpl-list">
+    <li><a href="404.html"><b>Страница не найдена (404)</b><code>любой неверный адрес</code></a></li>
+    <li><a href="spasibo.html"><b>Спасибо за заявку</b><code>после отправки формы</code></a></li>
+    <li><a href="../sostoyaniya.html"><b>Ошибки форм, загрузка, пустые фильтры, калькулятор</b><code>sostoyaniya.html</code></a></li>
+  </ul>
 </main>
 </body>
 </html>
@@ -264,6 +345,7 @@ ${items}
 export function buildAll() {
   const out = { 'index.html': buildIndex() };
   for (const p of PAGES) out[`${p}.html`] = buildPage(p);
+  for (const k of Object.keys(STATE_PAGES)) out[`${k}.html`] = buildState(k);
   return out;
 }
 
