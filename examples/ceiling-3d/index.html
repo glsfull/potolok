@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Как устроен натяжной потолок: 3D-разрез — прототип np_ceiling3d</title>
-  <meta name="description" content="Прототип 3D-сцены «Потолок в разрезе» (ТЗ 2.6.11): полотно MSD, пластиковый багет, парящий профиль, ниша под шторы, светильники по клику.">
+  <title>Как устроен натяжной потолок: фото и 3D-разрез — прототип np_ceiling3d</title>
+  <meta name="description" content="Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11): фото комнаты и 3D-схема — полотно MSD, пластиковый багет, парящий профиль, ниша под шторы, светильники по клику.">
   <link rel="stylesheet" href="style.css">
   <!-- Three.js лежит рядом (vendor/three, MIT) — никаких CDN и запросов к чужим серверам. -->
   <script type="importmap">
@@ -16,7 +16,7 @@
   <header class="hero">
     <p class="hero__kicker">Натяжные потолки · Москва</p>
     <h1>Как устроен натяжной потолок</h1>
-    <p class="hero__lead">Прокрутите вниз: покажем потолок в разрезе — от плёнки MSD до ниши под шторы. Нажмите на любой светильник или узел, чтобы узнать, что это и сколько стоит.</p>
+    <p class="hero__lead">Прокрутите вниз: покажем, как устроен натяжной потолок — от плёнки MSD до ниши под шторы. Нажмите на любой светильник или узел на фото, чтобы узнать, что это и сколько стоит; узлы в разрезе — на 3D-схеме.</p>
     <p class="hero__hint" aria-hidden="true">↓ Прокрутите</p>
   </header>
 
@@ -51,8 +51,9 @@
   </div>
 
   <footer class="after">
-    <p>Прототип сценария модуля <code>np_ceiling3d</code> (ТЗ, раздел 2.6.11). Отрисовка — Three.js (лежит в <code>vendor/</code>, без CDN): комната, свет, тени и разрезы узлов строятся кодом по <code>scene-config.json</code>; точки — из того же файла (в продакшене — из админки).
-      Режимы: <a href="?mode=2d">2D-вариант</a> · <a href="?">3D</a>. Цели Метрики пишутся в <code>window.__ceiling3dEvents</code>.</p>
+    <p>Прототип сценария модуля <code>np_ceiling3d</code> (ТЗ, раздел 2.6.11). По умолчанию — фото-режим: реальные фото комнаты (лежат в <code>photos/</code>), точки и тексты шагов — из <code>scene-config.json</code> (в продакшене — из админки). 3D-схема — Three.js (лежит в <code>vendor/</code>, без CDN): комната, свет, тени и разрезы узлов строятся кодом по тому же файлу.
+      Режимы: <a href="?">фото</a> · <a href="?mode=3d">3D-схема</a> · <a href="?mode=2d">2D-вариант</a>. Цели Метрики пишутся в <code>window.__ceiling3dEvents</code>.</p>
+    <p>Фото интерьеров — иллюстрации из открытых фотобанков, не наши объекты: <a href="/catalog/view/theme/potolki/image/photo/credits.html">авторы и лицензии</a>.</p>
   </footer>
 
   <script type="module" src="app.mjs"></script>

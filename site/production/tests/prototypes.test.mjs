@@ -104,6 +104,13 @@ test('выкладка: /prototip/ c index.html, X-Robots-Tag, без тесто
   for (const id of ['room', 'canvas', 'baguette', 'floating', 'niche']) {
     assert.ok(existsSync(join(dest, `3d/ceiling-3d/posters/${id}.webp`)), `не выложен постер ${id}`);
   }
+  // фото-режим: каждое фото шага и фактуры из scene-config.json — на сервере, байт в байт
+  const cfg = JSON.parse(readFileSync(join(SCENE, 'scene-config.json'), 'utf8'));
+  const photos = cfg.steps.flatMap((st) => (st.photo ? [st.photo.src, ...Object.values(st.photo.textures || {})] : []));
+  assert.ok(photos.length >= 6, 'у шагов есть фото');
+  for (const src of new Set(photos)) {
+    assert.ok(readFileSync(join(dest, '3d/ceiling-3d', src)).equals(readFileSync(join(SCENE, src))), `не выложено фото ${src}`);
+  }
   assert.ok(!existsSync(join(dest, '3d/ceiling-3d/sections.mjs')), 'старый CSS-разрез не выкладывается');
   assert.ok(existsSync(join(dest, '3d/calculator/calculator.mjs')));
   assert.ok(!existsSync(join(dest, '3d/ceiling-3d/scene.test.mjs')), 'тесты сцены не выкладываются');

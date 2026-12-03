@@ -1,9 +1,14 @@
-// Слой отображения прототипа np_ceiling3d: 3D-комната на Three.js (room3d.mjs, подгружается только в 3D-режиме)
-// + 2D-вариант на постерах. Логика — в scene.mjs, цены — из калькулятора (те же коды, что в oc_np_calc_price).
-// Точки привязаны к 3D-координатам: в каждом кадре проецируются на экран той же формулой, что у камеры Three.js.
+// Слой отображения прототипа np_ceiling3d. Три режима:
+// • фото (по умолчанию, если у шагов есть photo): реальные фото комнаты, точки — на фото, при прокрутке шаги
+//   сменяются плавным переходом между фото; без WebGL, поэтому прокрутка не тормозит;
+// • 3D-схема (?mode=3d): комната на Three.js (room3d.mjs подгружается только здесь) — потолок в разрезе;
+//   точки привязаны к 3D-координатам и в каждом кадре проецируются формулой камеры Three.js;
+// • 2D (?mode=2d, а без фото — когда нет WebGL / reduced motion / мало памяти): постеры той же 3D-сцены.
+// Логика — в scene.mjs, цены — из калькулятора (те же коды, что в oc_np_calc_price).
 import {
   validateConfig, scrollProgress, stepIndex, cameraAt, stepCamera, cameraPose, projectPoint, hotspotPoints,
-  hotspotsForStep, priceLabel, fallbackReason, createTracker, KIND_LABELS, POSTER_ASPECT,
+  hotspotsForStep, priceLabel, fallbackReason, createTracker, sectionOfStep, photoFrame, photoPoint, photoHotspots,
+  KIND_LABELS, POSTER_ASPECT,
 } from './scene.mjs';
 import { DEFAULT_PRICING } from '../calculator/calculator.mjs';
 
@@ -40,8 +45,11 @@ const hasWebgl = () => {
     return false;
   }
 };
-const reason = params.get('mode') === '3d' || posterStep ? null : fallbackReason({
-  forced2d: params.get('mode') === '2d',
+const mode = params.get('mode');
+// Фото-режим — по умолчанию, когда у шагов есть фото (validateConfig требует фото у всех шагов или ни у одного).
+const photoMode = !posterStep && !mode && cfg.steps.every((s) => s.photo);
+const reason = mode === '3d' || posterStep || photoMode ? null : fallbackReason({
+  forced2d: mode === '2d',
   supports3d: hasWebgl(),
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   deviceMemory: navigator.deviceMemory,
@@ -52,9 +60,9 @@ let texture = 'matte';
 let room = null;
 
 // ---------- Точки ----------
-/** Кнопки точки — по одной на каждое положение (основное + копии). */
-function hotspotButtons(h) {
-  return [[h.left, h.top], ...(h.copies || [])].map((_, i) => {
+/** Кнопки точки — по одной на каждое положение (по умолчанию — основное + копии в 3D; в фото-режиме — места на фото). */
+function hotspotButtons(h, positions = [[h.left, h.top], ...(h.copies || [])]) {
+  return positions.map((_, i) => {
     const b = el('button', `hs hs--${h.kind}`, { type: 'button', 'aria-label': h.title, 'data-code': h.code, 'data-i': String(i) });
     const label = el('span', 'hs__label', { 'aria-hidden': 'true' });
     label.textContent = h.title;
@@ -71,7 +79,7 @@ function placeButton(b, pt) {
   if (!on) return;
   b.style.left = `${pt.left}%`;
   b.style.top = `${pt.top}%`;
-  b.style.zIndex = String(1000 - Math.round(pt.depth * 100));
+  b.style.zIndex = String(1000 - Math.round((pt.depth || 0) * 100));
   b.classList.toggle('is-left', pt.left > 70); // подпись не уходит за правый край
 }
 
@@ -107,7 +115,7 @@ const stepNodes = cfg.steps.map((s, i) => {
       ${last ? '<div class="step__cta"><a class="btn" href="/kalkulyator/">Рассчитать мой потолок</a><a class="btn btn--ghost" href="#zamer">Вызвать замерщика</a></div>' : ''}
     </div><div class="step__flat"></div>`;
   art.querySelector('h2').textContent = s.title;
-  art.querySelector('.step__card > p:not(.step__no)').textContent = s.text;
+  art.querySelector('.step__card > p:not(.step__no)').textContent = photoMode && s.photo.text ? s.photo.text : s.text;
   stepsBox.append(art);
   return art;
 });
@@ -123,9 +131,162 @@ function setTexture(t) {
   for (const b of $('textures').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.texture === t));
   $('texturePrice').textContent = `${cfg.film}, ${priceLabel(DEFAULT_PRICING, `canvas.${t}`)}`;
   room?.setTexture(t);
+  onTexture(t);
 }
+let onTexture = () => {};
 $('textures').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTexture(b.dataset.texture); });
 setTexture('matte');
+
+// ---------- Прокрутка по шагам (фото и 3D): по экрану на шаг ----------
+/** Высота секции — по экрану на шаг; карточка шага k по центру экрана в середине его отрезка ((k + 0,5) / n). */
+function scrollLayout(section) {
+  const n = cfg.steps.length;
+  section.style.height = `${n * 100}vh`;
+  stepsBox.style.paddingTop = '50vh';
+  for (const node of stepNodes) node.style.height = `${((n - 1) * 100) / n}vh`;
+}
+/** Ссылка вида #step-<id> (например, из фото-режима в 3D-схему узла) — прокрутить к середине отрезка шага. */
+function scrollToHashStep(section) {
+  const k = cfg.steps.findIndex((s) => location.hash === `#step-${s.id}`);
+  if (k < 0) return;
+  const run = section.offsetHeight - innerHeight;
+  scrollTo({ top: section.offsetTop + (run * (k + 0.5)) / cfg.steps.length, behavior: 'instant' });
+}
+/** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — в каждом кадре. */
+function watchScroll(section, { onStep, onProgress = () => {} }) {
+  const n = cfg.steps.length;
+  let current = -1;
+  const update = () => {
+    const rect = section.getBoundingClientRect();
+    const p = scrollProgress(rect.top, rect.height, innerHeight);
+    onProgress(p);
+    const i = stepIndex(p, n);
+    if (i === current) return;
+    current = i;
+    document.documentElement.dataset.step = cfg.steps[i].id; // для автотестов и скриншотов
+    stepNodes.forEach((node, k) => node.classList.toggle('is-active', k === i));
+    dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
+    $('textures').classList.toggle('is-visible', cfg.steps[i].id === 'canvas');
+    onStep(i);
+    tracker.step(i, n);
+  };
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; update(); });
+  };
+  let visible = false;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) onScroll(); }).observe(section);
+  addEventListener('scroll', () => { if (visible) onScroll(); }, { passive: true });
+  return { update, onScroll, current: () => current };
+}
+
+// ---------- Фото-режим: реальные фото комнаты, точки на фото ----------
+// Фото шага лежит в рамке (на компьютере — справа от карточки, на телефоне — над ней) по «cover» × zoom с точкой
+// focus в центре (photoFrame). Точки, которые на этом экране не попали в кадр, и точки без места на фото — списком
+// «Ещё на этом шаге» в карточке. При прокрутке меняются только классы — ни WebGL, ни пересчёта в каждом кадре.
+function startPhoto() {
+  document.documentElement.classList.add('is-photo');
+  document.documentElement.dataset.mode = 'photo';
+  const section = $('ceiling3d');
+  const stage = section.querySelector('.c3d__stage');
+  const box = el('div', 'c3d__photo', { id: 'photo' });
+  stage.prepend(box);
+  box.append($('textures'));
+  scrollLayout(section);
+
+  const photoUrl = (src) => new URL(`./${src}`, import.meta.url).href;
+  const layers = cfg.steps.map((s, i) => {
+    const layer = el('div', 'ph', { 'data-step': s.id, role: 'group', 'aria-label': `${s.title}: точки на фото` });
+    const img = el('img', 'ph__img', {
+      src: photoUrl(s.photo.src), alt: s.photo.alt, width: String(s.photo.width), height: String(s.photo.height),
+      loading: i < 2 ? 'eager' : 'lazy', decoding: 'async',
+    });
+    const { placed, rest } = photoHotspots(cfg, s);
+    const spots = placed.map(({ h, spots: pos }) => ({ h, pos, buttons: hotspotButtons(h, pos) }));
+    layer.append(img, ...spots.flatMap((x) => x.buttons));
+    box.append(layer);
+
+    // Карточка шага: список точек вне кадра и — для узлов в разрезе — ссылка на 3D-схему.
+    const card = stepNodes[i].querySelector('.step__card');
+    const more = el('details', 'step__more');
+    more.innerHTML = '<summary></summary><ul class="step__chips"></ul>';
+    card.querySelector('.step__card > p:not(.step__no)').after(more);
+    if (sectionOfStep(s)) {
+      const a = el('a', 'step__scheme', { href: `?mode=3d#step-${s.id}` });
+      a.innerHTML = `<img src="${posterUrl(s.id)}" width="96" height="60" alt="" loading="lazy" decoding="async"><span>Узел в разрезе — <b>3D-схема</b></span>`;
+      more.after(a);
+    }
+    return { s, layer, img, spots, rest, more };
+  });
+
+  // Пример фактуры на шаге «Полотно»: фото комнаты с матовым, сатиновым или глянцевым потолком.
+  const texStep = cfg.steps.findIndex((s) => s.photo.textures);
+  if (texStep >= 0) {
+    const fig = el('figure', 'c3d__swatch');
+    fig.innerHTML = '<img alt="" decoding="async"><figcaption></figcaption>';
+    layers[texStep].layer.append(fig);
+    const names = { matte: 'матовый', satin: 'сатиновый', glossy: 'глянцевый' };
+    onTexture = (t) => {
+      const img = fig.querySelector('img');
+      img.src = photoUrl(cfg.steps[texStep].photo.textures[t]);
+      img.alt = `Пример: ${names[t]} натяжной потолок в комнате`;
+      fig.querySelector('figcaption').textContent = `Пример: ${names[t]} потолок`;
+    };
+    onTexture(texture);
+  }
+
+  // Рамка фото и точки — только при изменении размера окна (и один раз при старте).
+  const layout = () => {
+    const mobile = innerWidth <= 760;
+    if (mobile) {
+      // Фото — над карточкой шага: высота по самой высокой карточке, но не меньше 38 % экрана.
+      const cards = stepNodes.map((node) => node.querySelector('.step__card').offsetHeight);
+      const free = innerHeight - Math.max(...cards) - innerHeight * 0.05 - 12;
+      box.style.height = `${Math.round(clamp(free, innerHeight * 0.38, innerHeight * 0.6))}px`;
+    } else box.style.height = '';
+    const r = box.getBoundingClientRect();
+    const size = { w: r.width, h: r.height };
+    for (const L of layers) {
+      const f = photoFrame(size, L.s.photo);
+      Object.assign(L.img.style, { left: `${f.left}px`, top: `${f.top}px`, width: `${f.width}px`, height: `${f.height}px` });
+      const off = [];
+      for (const { h, pos, buttons } of L.spots) {
+        const pts = pos.map((pt) => photoPoint(size, f, pt));
+        buttons.forEach((b, k) => placeButton(b, pts[k]));
+        if (!pts.some((pt) => pt.visible)) off.push(h);
+      }
+      const list = [...off, ...L.rest];
+      L.more.hidden = !list.length;
+      L.more.querySelector('summary').textContent = `Ещё на этом шаге (${list.length})`;
+      L.more.querySelector('ul').replaceChildren(...list.map((h) => {
+        const li = el('li');
+        const b = el('button', `chip chip--${h.kind}`, { type: 'button', 'data-code': h.code });
+        b.textContent = h.title;
+        b.addEventListener('click', () => openCard(h, b));
+        li.append(b);
+        return li;
+      }));
+    }
+  };
+
+  const scroll = watchScroll(section, {
+    onStep: (i) => layers.forEach((L, k) => {
+      L.layer.classList.toggle('is-active', k === i);
+      L.layer.inert = k !== i; // точки неактивных фото не ловят Tab
+    }),
+  });
+  let resizeQueued = false;
+  addEventListener('resize', () => {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; layout(); scroll.onScroll(); });
+  });
+  layout();
+  scrollToHashStep(section);
+  scroll.update();
+}
 
 // ---------- 2D-вариант: постер шага (снят с той же 3D-сцены) и те же точки поверх ----------
 function start2d(why) {
@@ -161,15 +322,11 @@ async function start3d() {
   const section = $('ceiling3d');
   const viewport = $('viewport');
   const layer = $('hotspots');
-  const n = cfg.steps.length;
   const poster = $('poster');
   poster.src = posterUrl(cfg.steps[0].id);
   poster.hidden = false;
 
-  // Высота секции: по экрану на шаг; карточка шага k по центру экрана в середине его отрезка ((k + 0,5) / n).
-  section.style.height = `${n * 100}vh`;
-  stepsBox.style.paddingTop = '50vh';
-  for (const node of stepNodes) node.style.height = `${((n - 1) * 100) / n}vh`;
+  scrollLayout(section);
 
   const buttons = new Map(); // code → { h, list }
   for (const h of cfg.hotspots) {
@@ -177,7 +334,6 @@ async function start3d() {
     layer.append(...list);
     buttons.set(h.code, { h, list });
   }
-  let current = -1;
   let active = new Set();
   const onFrame = (view) => {
     for (const { h, list } of buttons.values()) {
@@ -218,35 +374,20 @@ async function start3d() {
     }
   };
 
-  const update = (immediate = false) => {
-    const rect = section.getBoundingClientRect();
-    const p = scrollProgress(rect.top, rect.height, innerHeight);
-    room.setTarget(cameraAt(cfg.steps, p), immediate);
-    const i = stepIndex(p, n);
-    if (i === current) return;
-    current = i;
-    const s = cfg.steps[i];
-    document.documentElement.dataset.step = s.id; // для автотестов и скриншотов
-    active = new Set(hotspotsForStep(cfg, s.id).map((h) => h.code));
-    stepNodes.forEach((node, k) => node.classList.toggle('is-active', k === i));
-    dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
-    $('textures').classList.toggle('is-visible', s.id === 'canvas');
-    if (room.view) onFrame(room.view);
-    tracker.step(i, n);
-  };
-  let queued = false;
-  const onScroll = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; update(); });
-  };
   // Рендер только когда секция на экране и камера движется: в покое requestAnimationFrame не крутится.
-  let visible = false;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) onScroll(); }).observe(section);
-  addEventListener('scroll', () => { if (visible) onScroll(); }, { passive: true });
-  addEventListener('resize', () => { room.resize(); layout(); onScroll(); });
+  let immediate = true;
+  const scroll = watchScroll(section, {
+    onProgress: (p) => { room.setTarget(cameraAt(cfg.steps, p), immediate); },
+    onStep: (i) => {
+      active = new Set(hotspotsForStep(cfg, cfg.steps[i].id).map((h) => h.code));
+      if (room.view) onFrame(room.view);
+    },
+  });
+  addEventListener('resize', () => { room.resize(); layout(); scroll.onScroll(); });
   layout();
-  update(true);
+  scrollToHashStep(section);
+  scroll.update();
+  immediate = false;
   viewport.classList.add('is-ready');
   poster.hidden = true;
 }
@@ -262,6 +403,7 @@ async function makePoster(step) {
 }
 
 if (posterStep) await makePoster(posterStep);
+else if (photoMode) startPhoto();
 else if (reason) start2d(reason);
 else await start3d();
 document.documentElement.dataset.ready = 'true';
