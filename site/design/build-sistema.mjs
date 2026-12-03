@@ -52,7 +52,7 @@ export function contrastHtml() {
     const r = ratio(fg, bg);
     const ok = r >= min;
     const aaa = min === 4.5 && r >= 7 ? ' · AAA' : '';
-    return `    <tr><td><span class="ds-pair" style="color:${TOKENS.colors[fg].value};background:${TOKENS.colors[bg].value}">Аа 17</span></td><td><code>${fg}</code> на <code>${bg}</code></td><td>${use}</td><td class="num" data-ratio="${r.toFixed(2)}"><b>${fmt(r)}</b> : 1</td><td>${min === 3 ? '≥ 3 (не текст)' : '≥ 4,5'}</td><td>${ok ? `✅ AA${aaa}` : '❌'}</td></tr>`;
+    return `    <tr><td><span class="ds-pair" data-contrast-min="${min}" style="color:${TOKENS.colors[fg].value};background:${TOKENS.colors[bg].value}">Аа 17</span></td><td><code>${fg}</code> на <code>${bg}</code></td><td>${use}</td><td class="num" data-ratio="${r.toFixed(2)}"><b>${fmt(r)}</b> : 1</td><td>${min === 3 ? '≥ 3 (не текст)' : '≥ 4,5'}</td><td>${ok ? `✅ AA${aaa}` : '❌'}</td></tr>`;
   });
   return `<div class="table-wrap"><table class="ds-table">
   <thead><tr><th>Образец</th><th>Пара</th><th>Где</th><th>Контраст</th><th>Норма</th><th>Итог</th></tr></thead>
