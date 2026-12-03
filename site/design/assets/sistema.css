@@ -168,3 +168,8 @@ body.ds { background: var(--paper); }
 .ds-videos .mo-video[width="360"] { width: auto; max-width: 100%; max-height: 520px; margin: 0 auto; }
 .mood-tile figcaption .btn { display: inline-flex; min-height: 0; margin-top: 4px; padding: 3px 10px; font-size: 12px; }
 @media (max-width: 599px) { .mood-grid { grid-template-columns: minmax(0, 1fr); } .mood-tile { aspect-ratio: 16 / 10; } }
+
+/* Концепт главной: карта страницы листается внутри рамки */
+.ds-karta { max-height: 760px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ds-karta img { width: 100%; height: auto; }
+details.ds-note > summary { cursor: pointer; }
