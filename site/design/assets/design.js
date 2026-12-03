@@ -23,8 +23,9 @@
     $$(REVEAL).forEach(function (el, i) {
       if (el.closest('.hero, dialog, .calc-result')) return;
       el.classList.add('reveal');
-      // ступенька 40 мс внутри сетки, не больше 3 шагов — итог ≤ 400 мс
-      var idx = Array.prototype.indexOf.call(el.parentNode.children, el) % 4;
+      // ступенька 40 мс внутри сетки, не больше 2 шагов: 320 + 80 = 400 мс (было % 4 — 320 + 120 = 440 мс > 400,
+      // нашла experiments/check_motion_props.mjs)
+      var idx = Array.prototype.indexOf.call(el.parentNode.children, el) % 3;
       el.style.transitionDelay = (idx * 40) + 'ms';
       io.observe(el);
     });
