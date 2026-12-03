@@ -171,6 +171,14 @@ export function tryonSection() {
 
 const joke = (n, tag = 'p', cls = 'joke') => `<${tag} class="${cls}" data-joke="${n}">${JOKES[n]}.</${tag}>`;
 
+// ТЗ 2.6.12, принцип 5 «Доверие»: «видео монтажа за 1 день в таймлапсе» и «отзывы с фото». В прототипе этапа 2
+// их не было: таймлапс — в «Как мы работаем» на главной (кадр-заглушка до съёмки бригадой, Q22),
+// в формате карточки отзыва — фото потолка из проекта.
+const TIMELAPSE = `<figure class="timelapse">
+      <div class="ph ph-169 has-img is-video" style="--img:url(${PATHS.photo}install-720.webp)" role="img" aria-label="Таймлапс монтажа за 1 день — кадр-заглушка до съёмки на объекте"><span>таймлапс монтажа</span><i class="tl-play" aria-hidden="true"></i><i class="tl-time" aria-hidden="true">9:00 → 17:00 · 0:40</i></div>
+      <figcaption><b>Монтаж за 1 день — таймлапс на 40 секунд.</b> Восемь часов работы бригады: укрыли мебель, поставили профиль, натянули полотно, вставили светильники, убрали за собой.<span class="small muted">В макете — кадр-заглушка. Видео снимает бригада на реальном объекте (вопрос 22): без звука, с постером и подписями шагов, загружается только по нажатию.</span></figcaption>
+    </figure>`;
+
 function addJokes(html, page) {
   // Уже есть в прототипах: 2, 3, 5 — помечаем.
   html = html.replace(/<p class="muted">Натягиваем потолки, а не сроки\.<\/p>/g, `<p class="muted joke" data-joke="2">${JOKES[2]}.</p>`);
@@ -249,7 +257,9 @@ export function buildPage(page) {
   }
   if (page === 'glavnaya') {
     html = html.replace(/(<section class="sec sec-gray" id="rooms">)/, `${tryonSection()}$1`);
+    html = html.replace(/(<section class="sec " id="process">[\s\S]*?<\/ol>)/, `$1\n    ${TIMELAPSE}`);
   }
+  html = html.replace('Формат карточки: имя, помещение и площадь,', 'Формат карточки: фото потолка из проекта, имя, помещение и площадь,');
   // Первый экран тёмный: главная кнопка в нём — янтарная CTA (B1). В прототипе это серая .btn,
   // на графите она сливается с фоном («Рассчитать стоимость», «Позвонить», «Получить КП»)
   html = html.replace(/<section class="hero"[\s\S]*?<\/section>/, (sec) =>

@@ -221,6 +221,15 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 .ph:not(.has-img) span { background: transparent; }
 .ph.ph-logo:not(.has-img) { font-weight: 800; color: var(--muted); letter-spacing: .02em; }
 .card .ph, .canvas-opt .ph { border-radius: 10px; overflow: hidden; }
+/* Таймлапс монтажа (ТЗ 2.6.12, принцип 5): кадр с кнопкой ▶, видео грузится по нажатию */
+.timelapse { margin: 28px 0 0; display: grid; gap: 14px; }
+.timelapse .ph { border-radius: 16px; box-shadow: var(--lift); }
+.timelapse figcaption b { display: block; margin-bottom: 4px; }
+.timelapse figcaption .small { display: block; margin-top: 8px; }
+.tl-play { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: var(--cta); box-shadow: 0 0 0 10px rgba(242, 169, 59, .28), 0 12px 30px -8px rgba(17, 20, 24, .6); }
+.tl-play::after { content: ""; position: absolute; left: 29px; top: 22px; border-left: 22px solid var(--graphite-900); border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+.tl-time { position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(17, 20, 24, .82); color: var(--paper); font: 700 13px/1.4 var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) { .timelapse { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 32px; } }
 
 /* ---------- Первый экран: потолок — герой, свет — подпись ---------- */
 .hero {
