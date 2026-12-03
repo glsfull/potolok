@@ -1,0 +1,69 @@
+{
+  "$comment": "Стиль 3D-сцены «Потолок в разрезе» (ТЗ 2.6.11, 2.7.1, F3 п. 4): материалы MSD, свет, палитра, точки. Значения взяты из прототипа examples/ceiling-3d (room3d.mjs, style.css) — их совпадение проверяет site/design/tests/design.test.mjs. Страница для согласования — site/design/3d-stil.html.",
+  "version": "1.0 (03.12.2026)",
+  "mode": {
+    "default": "photo",
+    "why": "Комментарий заказчика 02.12.2026: «немного тормозит при прокручивании, нужно реалистичное фото комнаты». По умолчанию — фото шагов с точками; 3D — «схема узла» по ссылке и на шагах 3–5.",
+    "fallback": "2d"
+  },
+  "renderer": {
+    "toneMapping": "ACESFilmicToneMapping",
+    "toneMappingExposure": 0.9,
+    "environment": "RoomEnvironment",
+    "environmentIntensity": 0.3,
+    "bloom": { "strength": 0.35, "radius": 0.4, "threshold": 2.0 },
+    "maxPixelRatio": 1.75
+  },
+  "film": {
+    "brand": "MSD",
+    "color": "#f5f5f2",
+    "finishes": {
+      "matte": { "label": "Матовый", "roughness": 0.92, "clearcoat": 0, "look": "Как побелённый потолок: без бликов, свет рассеивается ровно" },
+      "satin": { "label": "Сатиновый", "roughness": 0.42, "clearcoat": 0.15, "clearcoatRoughness": 0.35, "look": "Мягкий перламутровый блеск, светильники дают размытый блик" },
+      "glossy": { "label": "Глянцевый", "roughness": 0.08, "clearcoat": 1, "clearcoatRoughness": 0.03, "look": "Зеркальное отражение комнаты (Reflector), визуально выше потолок" }
+    }
+  },
+  "materials": [
+    { "id": "pvc", "label": "Пластиковый багет и вставка", "color": "#f7f7f4", "roughness": 0.35, "metalness": 0 },
+    { "id": "harpoon", "label": "Гарпун полотна", "color": "#5c6166", "roughness": 0.6, "metalness": 0 },
+    { "id": "alu", "label": "Алюминиевый профиль парящего потолка", "color": "#c3c7cc", "roughness": 0.32, "metalness": 0.85 },
+    { "id": "wall", "label": "Стены (штукатурка)", "color": "#ece7df", "roughness": 0.92, "metalness": 0 },
+    { "id": "concrete", "label": "Плита перекрытия", "color": "#ffffff", "roughness": 0.95, "metalness": 0 },
+    { "id": "timber", "label": "Брус-закладная", "color": "#f1dcc0", "roughness": 0.8, "metalness": 0 },
+    { "id": "black", "label": "Светильники, трек", "color": "#1d1e20", "roughness": 0.45, "metalness": 0.3 },
+    { "id": "brass", "label": "Акценты люстры", "color": "#c8a46a", "roughness": 0.28, "metalness": 1 }
+  ],
+  "lights": [
+    { "id": "hemisphere", "type": "HemisphereLight", "color": "#f3ece2", "ground": "#5f5144", "intensity": 0.4, "role": "Заполняющий свет комнаты" },
+    { "id": "key", "type": "SpotLight", "color": "#ffe2bf", "intensity": 9, "role": "Общий тёплый свет с мягкими тенями", "kelvin": "≈ 3500 K" },
+    { "id": "dusk", "type": "DirectionalLight", "color": "#9db3dc", "intensity": 0.9, "role": "Сумерки из окна — холодный контраст к тёплому свету" },
+    { "id": "spot", "type": "SpotLight", "color": "#ffd6a3", "role": "Точечные светильники GX53", "kelvin": "≈ 3000 K" },
+    { "id": "lineLed", "type": "glow", "color": "#fff1dc", "role": "Световая линия", "kelvin": "≈ 4000 K" },
+    { "id": "led", "type": "glow", "color": "#ffcf96", "role": "LED-лента парящего потолка и ниши", "kelvin": "≈ 2700 K" },
+    { "id": "warm", "type": "glow", "color": "#ffd9a8", "role": "Люстра, подвесы", "kelvin": "≈ 2700–3000 K" }
+  ],
+  "palette": {
+    "stage": { "value": "#111418", "token": "graphite-900", "role": "Фон секции сцены на сайте (тёмная секция)" },
+    "cut": { "value": "#d8d4cd", "role": "Фон за стенами в разрезе — светлый, как у макета в разрезе" },
+    "led": { "value": "#FFC76A", "token": "led", "role": "Свечение и пульс точек — тот же янтарь, что у световых линий сайта" }
+  },
+  "hotspots": {
+    "light": { "label": "Свет", "fill": "#F2A93B", "mark": "точка", "markColor": "#111418" },
+    "node": { "label": "Узел", "fill": "#F2A93B", "mark": "+", "markColor": "#111418" },
+    "mount": { "label": "Закладная", "fill": "#F6F4F0", "mark": "+", "markColor": "#161A20" },
+    "material": { "label": "Материал", "fill": "#111418", "mark": "точка", "markColor": "#FFC76A" },
+    "size": "Точка 26 px, зона нажатия 44 px, обводка 2 px — белая, у закладной графитовая (на белом потолке иначе не видна); пульс — тем же цветом, 2,2 с, выключен при «уменьшить движение»",
+    "focus": "#8A4F00"
+  },
+  "production": {
+    "format": "GLB, Draco, текстуры KTX2 (запасной — WebP)",
+    "triangles": 60000,
+    "glbMB": 1.5,
+    "texturesMB": 1,
+    "codeKBgzip": 250,
+    "lighting": "запечённое освещение (baked lightmaps), без динамических теней",
+    "fps": { "iPhone 12": 50, "Samsung Galaxy A52": 50, "Redmi 9": 30 },
+    "dprMax": 2,
+    "source": "3D-художник моделирует по фото реальных узлов бригады и образцам плёнки MSD; исходники Blender передаются заказчику"
+  }
+}

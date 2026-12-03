@@ -139,7 +139,50 @@ ${list.map((v) => `  <figure id="v-${v.id}">
 </div>`;
 }
 
-export const GEN = { colors: colorsHtml, contrast: contrastHtml, type: typeHtml, nav: navHtml, icons: iconsHtml, videos: videosHtml };
+// Стиль 3D-сцены: таблицы страницы 3d-stil.html из 3d-stil.json (его значения сверяет с прототипом design.test.mjs)
+export const STYLE3D = JSON.parse(readFileSync(join(HERE, '3d-stil.json'), 'utf8'));
+const num = (x) => String(x).replace('.', ',');
+const chip = (hex, text = '') => `<span class="ds-chip ds-chip-sm${luminance(hex) < 0.18 ? ' is-dark' : ''}" style="background:${hex}">${text}</span>`;
+
+export function finishesHtml() {
+  const F = STYLE3D.film.finishes;
+  return `<div class="ds-grid ds-grid-3">
+${Object.entries(F).map(([id, f]) => `  <figure class="ds-tile" style="margin:0">
+    <img src="../../examples/ceiling-3d/photos/${id}.webp" alt="${f.label} натяжной потолок — пример в комнате" loading="lazy" width="400" height="300" style="width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px">
+    <figcaption><b>${f.label}</b> · <code>roughness ${num(f.roughness)}</code>, <code>clearcoat ${num(f.clearcoat)}</code><br><span class="small muted">${f.look}</span></figcaption>
+  </figure>`).join('\n')}
+</div>`;
+}
+
+export function materialsHtml() {
+  return `<div class="ds-scroll"><table class="ds-table">
+  <thead><tr><th>Цвет</th><th>Материал</th><th>Цвет (hex)</th><th class="num">Шероховатость</th><th class="num">Металл</th></tr></thead>
+  <tbody>
+    <tr><td>${chip(STYLE3D.film.color)}</td><td><b>Полотно ${STYLE3D.film.brand}</b> — фактура по выбору выше</td><td><code>${STYLE3D.film.color}</code></td><td class="num">${Object.values(STYLE3D.film.finishes).map((f) => num(f.roughness)).join(' / ')}</td><td class="num">0</td></tr>
+${STYLE3D.materials.map((m) => `    <tr><td>${chip(m.color)}</td><td>${m.label}</td><td><code>${m.color}</code></td><td class="num">${num(m.roughness)}</td><td class="num">${num(m.metalness)}</td></tr>`).join('\n')}
+  </tbody>
+</table></div>`;
+}
+
+export function lightsHtml() {
+  return `<div class="ds-scroll"><table class="ds-table">
+  <thead><tr><th>Цвет</th><th>Источник</th><th>Роль</th><th>Цвет (hex)</th><th>Температура</th></tr></thead>
+  <tbody>
+${STYLE3D.lights.map((l) => `    <tr><td>${chip(l.color)}</td><td><code>${l.type}</code>${l.intensity != null ? ` · ${num(l.intensity)}` : ''}</td><td>${l.role}</td><td><code>${l.color}</code></td><td>${l.kelvin || (l.id === 'dusk' ? 'холодный' : '—')}</td></tr>`).join('\n')}
+  </tbody>
+</table></div>`;
+}
+
+export function hotspotsHtml() {
+  const H = STYLE3D.hotspots;
+  const kinds = Object.entries(H).filter(([, v]) => typeof v === 'object');
+  return `<ul class="ds-hs-list">
+${kinds.map(([id, k]) => `  <li><span class="ds-hs ds-hs--${id}" style="--fill:${k.fill};--mark:${k.markColor}" aria-hidden="true">${k.mark === '+' ? '+' : '<i></i>'}</span><b>${k.label}</b><code>${k.fill}</code><span class="small muted">знак «${k.mark}» цвета <code>${k.markColor}</code></span></li>`).join('\n')}
+</ul>
+<p class="small muted">${H.size}; фокус с клавиатуры — обводка <code>${H.focus}</code> 3 px.</p>`;
+}
+
+export const GEN = { finishes: finishesHtml, materials: materialsHtml, lights: lightsHtml, hotspots: hotspotsHtml, colors: colorsHtml, contrast: contrastHtml, type: typeHtml, nav: navHtml, icons: iconsHtml, videos: videosHtml };
 
 export function fill(html, file) {
   return html.replace(/(<!-- gen:([a-z]+) -->)[\s\S]*?(<!-- \/gen:\2 -->)/g, (m, open, name, close) => {

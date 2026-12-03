@@ -173,3 +173,15 @@ body.ds { background: var(--paper); }
 .ds-karta { max-height: 760px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .ds-karta img { width: 100%; height: auto; }
 details.ds-note > summary { cursor: pointer; }
+
+/* 3D-стиль: мелкие образцы цвета и точки сцены в цветах бренда */
+.ds-grid-3 { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.ds-chip-sm { width: 40px; height: 28px; margin: 0; padding: 0; }
+.ds-hs-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.ds-hs-list li { display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; align-items: center; background: var(--graphite-900); color: var(--paper); border-radius: 14px; padding: 12px; }
+.ds-hs-list li > :not(.ds-hs) { grid-column: 2; }
+.ds-hs-list .small.muted { color: var(--muted-dark); }
+.ds-hs-list code { color: var(--led); }
+.ds-hs { grid-row: span 3; position: relative; display: grid; place-items: center; width: 26px; height: 26px; margin: 9px; border-radius: 50%; border: 2px solid #fff; background: var(--fill); color: var(--mark); font: 700 16px/1 var(--font, sans-serif); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.ds-hs--mount { border-color: var(--ink); }
+.ds-hs i { width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
