@@ -186,3 +186,15 @@ details.ds-note > summary { cursor: pointer; }
 .ds-hs { grid-row: span 3; position: relative; display: grid; place-items: center; width: 26px; height: 26px; margin: 9px; border-radius: 50%; border: 2px solid #fff; background: var(--fill); color: var(--mark); font: 700 16px/1 var(--font, sans-serif); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
 .ds-hs--mount { border-color: var(--ink); }
 .ds-hs i { width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
+
+/* Входная страница этапа 3: карточки материалов */
+.ds-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.ds-cards a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--white); color: var(--ink); text-decoration: none; transition: transform var(--dur-base) var(--ease-out); }
+.ds-cards a:hover { transform: translateY(-2px); box-shadow: var(--lift); }
+.ds-cards a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.ds-cards b { font-size: 18px; }
+.ds-cards b::after { content: " →"; color: var(--link); }
+.ds-cards span { font-size: 14px; color: var(--muted); }
+.ds-cards small { margin-top: auto; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--link); }
+.ds-code { margin: 0; padding: 16px; border-radius: 12px; background: var(--graphite-900); color: var(--paper); font-size: 13px; line-height: 1.6; overflow-x: auto; }
+.ds-code code { background: none; color: inherit; padding: 0; }
