@@ -59,7 +59,10 @@ test('каждая страница прототипа — noindex, без вн�
   assert.match(js, /\$\$\('form\[data-form\]'\)\.forEach\(function \(form\) \{[\s\S]*?form\.addEventListener\('submit', function \(e\) \{\s*e\.preventDefault\(\);/,
     'proto.js отменяет отправку каждой формы заявки');
   for (const f of readdirSync(PROTO, { recursive: true }).filter((x) => /\.(js|css)$/.test(x))) {
-    assert.doesNotMatch(readFileSync(join(PROTO, f), 'utf8'), /\bfetch\(|XMLHttpRequest|sendBeacon|https?:\/\//, `${f}: запросы наружу`);
+    // Знак логотипа в proto.css и crm.css — SVG в data: URI; xmlns="http://www.w3.org/2000/svg" — имя
+    // пространства имён, а не запрос (как XHTML в Three.js ниже). Других адресов быть не должно.
+    const src = readFileSync(join(PROTO, f), 'utf8').replaceAll("xmlns='http://www.w3.org/2000/svg'", '');
+    assert.doesNotMatch(src, /\bfetch\(|XMLHttpRequest|sendBeacon|https?:\/\//, `${f}: запросы наружу`);
   }
 });
 

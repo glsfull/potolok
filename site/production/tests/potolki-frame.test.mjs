@@ -42,7 +42,7 @@ test('шапка: логотип «Натяжные потолки», телеф
   const h = noComments(twig('header'));
   const body = h.slice(h.indexOf('<body>'));
   assert.match(body, /Натяжные потолки/);
-  assert.match(body, /natyazhnyye-potolki\.ru/);
+  assert.match(body, /Natyazhnyye-potolki\.ru/);
   assert.match(h, /<script type="module" src="catalog\/view\/theme\/potolki\/javascript\/potolki\.js/, 'скрипт темы — модулем');
   assert.match(body, /href="tel:{{ telephone\|replace\(/, 'телефон — из config_telephone, ссылка tel: без пробелов и скобок');
   assert.ok(body.includes(`href="${cfg('telegram')}"`) && body.includes(`href="${cfg('whatsapp')}"`));
@@ -291,16 +291,29 @@ test('фото: обложки страниц «Информации» — по 
   assert.match(t, /<img src="{{ ph }}{{ cover }}-wide\.webp" width="1200" height="450" alt="{{ alts\[cover\] }}" fetchpriority="high"/);
 });
 
-test('логотип и шапка: знак со световой линией, сетка без ячеек clearfix (регрессия замечания 02.12.2026)', () => {
+test('логотип и шапка: знак как на заглушке со световой линией, сетка без ячеек clearfix (замечания 02.12 и 03.12.2026)', () => {
   const h = twig('header');
   const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
-  // Градиент по линии нулевой высоты в objectBoundingBox не рисуется — только userSpaceOnUse.
+  // 03.12.2026, п. 15: «логотип на заглушке был красивее … сделай его таким же везде». Знак — те же фигуры,
+  // что в site/stub/private/templates/logo-mark.php (средняя янтарная линия — световая), сплошные цвета:
+  // градиент по линии нулевой высоты в objectBoundingBox не рисуется (так линия пропала 02.12.2026).
   const symbol = h.slice(h.indexOf('<symbol id="np-logo"'), h.indexOf('</symbol>', h.indexOf('<symbol id="np-logo"')));
-  assert.match(symbol, /<linearGradient id="np-logo-led"[^>]*gradientUnits="userSpaceOnUse"/);
-  assert.match(symbol, /stroke="url\(#np-logo-led\)"/);
-  assert.match(symbol, /filter="url\(#np-logo-glow\)"/);
-  assert.match(h, /<a class="np-logo"[^>]*>.*<use href="#np-logo"\/>/);
-  assert.match(twig('footer'), /<a class="np-footer__logo"[^>]*>.*<use href="#np-logo"\/>/);
+  const shapes = (svg) => (svg.match(/<(rect|path) [^>]*\/>/g) || []).map((x) => x.replace(/ class="[^"]*"/, ''));
+  const stubMark = read('site/stub/private/templates/logo-mark.php');
+  assert.equal(shapes(symbol).length, 4);
+  assert.deepEqual(shapes(symbol), shapes(stubMark), 'знак темы = знак заглушки');
+  assert.match(symbol, /<path d="M11 20h18" stroke="#FFC76A"/, 'световая линия в знаке');
+  assert.doesNotMatch(symbol, /url\(#|<filter|Gradient/, 'без градиентов и фильтров');
+  assert.match(h, /<a class="np-logo"[^>]*><svg class="np-logo__mark" width="40" height="40"[^>]*><use href="#np-logo"\/><\/svg><span class="np-logo__text"><b>Натяжные потолки<\/b> <small>Natyazhnyye-potolki\.ru<\/small>/);
+  assert.match(twig('footer'), /<a class="np-footer__logo"[^>]*><svg class="np-logo__mark" width="40" height="40"[^>]*><use href="#np-logo"\/><\/svg><span class="np-footer__logo-text"><b>Натяжные потолки<\/b> <span>Natyazhnyye-potolki\.ru<\/span>/);
+  // Начертание — как .logo__name / .logo__domain заглушки: 16 px / 800 и 12 px #A9B0BB, знак без ореола.
+  const rule = (sel) => (css.match(new RegExp(`^${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`, 'm')) || [])[1] || '';
+  for (const sel of ['.np-logo__text b', '.np-footer__logo b']) assert.match(rule(sel), /font-size: 16px; font-weight: 800/, sel);
+  for (const sel of ['.np-logo__text small', '.np-footer__logo-text > span']) assert.match(rule(sel), /font-size: 12px; color: #A9B0BB/, sel);
+  assert.equal(rule('.np-logo__mark').trim(), 'flex: none;', 'знак без тени и поворота');
+  const stubCss = read('site/stub/public_html/assets/css/site.css');
+  assert.match(stubCss, /\.logo__domain \{ font-size: \.75rem; color: var\(--muted-dark\); \}/);
+  assert.match(stubCss, /--muted-dark: #A9B0BB;/);
   assert.match(css, /\.np-header::after \{[^}]*var\(--led\)/, 'световая линия под шапкой');
   // Bootstrap 3: .container::before/::after (clearfix) становились ячейками grid/flex — текст первого
   // экрана уезжал во вторую колонку, форма — на следующую строку.
@@ -341,8 +354,8 @@ test('десктоп как на заглушке (замечание заказ
   // 4–10. Колонки «текст + фото/форма» выровнены по верху; фото замера — на высоту колонки.
   assert.match(rule('.np-split'), /align-items: start/);
   assert.match(css, /@media \(min-width: 992px\) \{\s*\.np-sec--zamer \.np-split \{ align-items: stretch; \}/);
-  // 11. Подвал: «Натяжные потолки natyazhnyye-potolki.ru» — с пробелом (при копировании и для читалок).
-  assert.match(twig('footer'), /<b>Натяжные потолки<\/b> <span>natyazhnyye-potolki\.ru<\/span>/);
+  // 11. Подвал: «Натяжные потолки Natyazhnyye-potolki.ru» — с пробелом (при копировании и для читалок).
+  assert.match(twig('footer'), /<b>Натяжные потолки<\/b> <span>Natyazhnyye-potolki\.ru<\/span>/);
   for (const name of ['header', 'footer', 'home']) {
     assert.doesNotMatch(twig(name), /<\/b><(span|small)|<\/span><small/, `${name}: слова в соседних тегах не слипаются`);
   }

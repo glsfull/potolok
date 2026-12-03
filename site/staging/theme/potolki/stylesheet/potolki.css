@@ -120,15 +120,14 @@ img { max-width: 100%; height: auto; }
 .np-topbar__msg { display: flex; gap: 8px; margin-left: auto; }
 .np-topbar .np-msg { min-height: 32px; font-size: 13px; padding: 4px 12px 4px 5px; }
 .np-bar__in { display: flex; align-items: center; gap: 20px; min-height: 72px; }
-.np-logo { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; flex: none; }
-.np-logo:hover, .np-logo:focus { color: #fff; text-decoration: none; }
-.np-logo__mark { flex: none; border-radius: 11px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 6px 18px rgba(242, 169, 59, .3); transition: transform .2s ease, box-shadow .2s ease; }
-.np-logo:hover .np-logo__mark, .np-footer__logo:hover .np-logo__mark { transform: rotate(-4deg) scale(1.05); box-shadow: 0 0 0 1px rgba(255, 199, 106, .45), 0 8px 26px rgba(242, 169, 59, .5); }
-.np-logo__glow { opacity: .85; transition: opacity .2s ease; }
-.np-logo:hover .np-logo__glow { opacity: 1; }
+.np-logo { display: inline-flex; align-items: center; gap: 12px; color: #F6F4F0; text-decoration: none; flex: none; }
+.np-logo:hover, .np-logo:focus { color: #F6F4F0; text-decoration: none; }
+/* Логотип — как на заглушке (site/stub/public_html/assets/css/site.css: .logo, .logo__name, .logo__domain):
+   плоский знак 40 px без ореола, название 16 px / 800, домен 12 px серым. Замечание заказчика 03.12.2026, п. 15. */
+.np-logo__mark { flex: none; }
 .np-logo__text { display: flex; flex-direction: column; line-height: 1.15; }
-.np-logo__text b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
-.np-logo__text small { font-size: 12px; color: #AEB4BE; }
+.np-logo__text b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.np-logo__text small { font-size: 12px; color: #A9B0BB; }
 .np-burger { display: none; margin-left: auto; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .3); border-radius: 10px; font: 700 15px var(--font); cursor: pointer; }
 .np-burger__lines, .np-burger__lines::before, .np-burger__lines::after { display: block; width: 18px; height: 2px; background: currentColor; border-radius: 2px; position: relative; transition: transform .2s ease; }
 .np-burger__lines::before, .np-burger__lines::after { content: ""; position: absolute; left: 0; }
@@ -436,11 +435,11 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-footer__col--sky { --accent: var(--sky); }
 .np-footer__col--pink { --accent: var(--pink); }
 .np-footer__col[class*="--"] ul a:hover, .np-footer__col[class*="--"] ul a:focus { color: var(--accent); }
-.np-footer__logo { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 12px; color: #fff; text-decoration: none; }
-.np-footer__logo:hover, .np-footer__logo:focus { color: #fff; text-decoration: none; }
-.np-footer__logo-text { display: flex; flex-direction: column; line-height: 1.2; }
-.np-footer__logo b { font-size: 22px; font-weight: 800; color: #fff; }
-.np-footer__logo-text > span { font-size: 13px; color: var(--cta); }
+.np-footer__logo { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 12px; color: #F6F4F0; text-decoration: none; }
+.np-footer__logo:hover, .np-footer__logo:focus { color: #F6F4F0; text-decoration: none; }
+.np-footer__logo-text { display: flex; flex-direction: column; line-height: 1.15; }
+.np-footer__logo b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: #F6F4F0; }
+.np-footer__logo-text > span { font-size: 12px; color: #A9B0BB; }
 .np-footer__phone { font-size: 22px; font-weight: 800; color: #fff !important; }
 .np-footer__phone:hover, .np-footer__phone:focus { color: var(--cta-hover) !important; }
 .np-footer__msg { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }

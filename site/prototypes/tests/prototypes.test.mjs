@@ -76,7 +76,7 @@ for (const page of C.pages) {
 
   test(`${file}: шапка, подвал, плавающая кнопка, баннер прототипа`, () => {
     assert.match(clean, /class="proto-banner"[^>]*>Прототип · шаблон \d+ из 11/);
-    assert.match(clean, /<a class="logo" href="glavnaya\.html">[\s\S]*?<b>Натяжные потолки<\/b><small>natyazhnyye-potolki\.ru · Москва<\/small>/);
+    assert.match(clean, /<a class="logo" href="glavnaya\.html">[\s\S]*?<b>Натяжные потолки<\/b><small>Natyazhnyye-potolki\.ru<\/small>/, 'подпись логотипа — как на заглушке');
     for (const t of ['Виды потолков', 'Помещения', 'Услуги', 'Цены', 'Портфолио', 'Акции', 'Блог', 'Для бизнеса', 'Контакты']) assert.ok(clean.includes(`>${t}</a>`), `меню: ${t}`);
     assert.match(clean, /class="burger"/);
     assert.match(clean, /data-open="dlg-callback"[^>]*>Заказать звонок/);

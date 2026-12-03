@@ -91,7 +91,8 @@ code { font: 12px var(--mono); background: var(--c-150); padding: 0 3px; border-
   gap: 8px;
   padding: 10px 12px;
 }
-.brand { font-weight: 700; letter-spacing: 0; font-size: 15px; line-height: 1.25; color: var(--c-white); text-decoration: none; }
+/* Знак слева — как на заглушке и на сайте (замечание заказчика 03.12.2026, п. 15). */
+.brand { display: block; min-height: 40px; padding-left: 52px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect x='1' y='1' width='38' height='38' rx='10' fill='%231A1F26' stroke='%232A313B' stroke-width='2'/><path d='M8 13h24' stroke='%23F6F4F0' stroke-width='2.5' stroke-linecap='round'/><path d='M11 20h18' stroke='%23FFC76A' stroke-width='3' stroke-linecap='round'/><path d='M14 27h12' stroke='%23F6F4F0' stroke-opacity='.35' stroke-width='2.5' stroke-linecap='round'/></svg>") left center / 40px 40px no-repeat; font-weight: 700; letter-spacing: 0; font-size: 15px; line-height: 1.25; color: var(--c-white); text-decoration: none; }
 .brand small { display: block; font-weight: 400; letter-spacing: 0; font-size: 11px; color: var(--c-300); }
 .sidebar-toggle {
   font: inherit;
