@@ -174,6 +174,8 @@ th { background: var(--paper-2); font-weight: 700; color: var(--ink); }
 .header-meta { color: var(--muted-dark) !important; font-size: 13px; line-height: 1.45; }
 .header-phone { color: var(--paper); font-size: 16px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .header-cb { background: var(--cta); border-color: var(--cta); color: var(--graphite-900); }
+.header-calc { display: none; background: transparent; border-color: #5A6270; color: var(--paper); }
+@media (min-width: 1200px) { .header-calc { display: inline-flex; } }
 .burger { background: transparent; color: var(--paper); border: 1px solid #4A535F; border-radius: 10px; min-height: 44px; padding: 8px 14px; font-weight: 700; }
 .main-nav { background: var(--graphite-900); border-top: 1px solid var(--graphite-700); }
 .main-nav a { color: var(--paper); font-weight: 600; position: relative; }
@@ -506,7 +508,7 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 /* < 768: «Написать» уже есть в нижней панели (ТЗ 2.6.12, принцип 6) — вторая плавающая кнопка не дублирует её
    и не закрывает текст; панель мессенджеров (.fab-panel) остаётся и открывается из нижней панели */
 @media (max-width: 767px) { body:has(> .bottom-bar) > .fab .fab-btn { display: none; } }
-.bottom-bar { background: rgba(17, 20, 24, .96); border-top: 0; box-shadow: 0 -1px 0 var(--graphite-700); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.bottom-bar { grid-template-columns: repeat(4, 1fr); background: rgba(17, 20, 24, .96); border-top: 0; box-shadow: 0 -1px 0 var(--graphite-700); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .bottom-bar a, .bottom-bar button { color: var(--paper); border-right-color: var(--graphite-700); font-weight: 700; }
 .bottom-bar > :first-child { color: var(--led); }
 

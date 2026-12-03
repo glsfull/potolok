@@ -195,6 +195,36 @@ function addJokes(html, page) {
   return html;
 }
 
+// ТЗ 2.6.12, принцип 6, и проверка V8: «CTA „Рассчитать“ и „Вызвать замерщика“ видны на каждом экране;
+// на мобайле — нижняя панель с телефоном и мессенджерами». В прототипе этапа 2 в липкой шапке была только
+// «Заказать звонок», а в нижней панели не было замерщика. В макете:
+//   ≥ 1200 — в липкой шапке «Рассчитать» и «Вызвать замерщика» (янтарная);
+//   < 1200 — нижняя панель «Позвонить · Написать · Рассчитать · Замерщик»;
+//   «Заказать звонок» — в панели «Написать» (FAB), в меню и в подвале.
+// Замерщик открывает окно dlg-zamer (без JS — ссылка на форму замера на странице или в «Контактах»).
+function zamerDialog(html) {
+  const cb = /<dialog class="dialog" id="dlg-callback"[\s\S]*?<\/dialog>/.exec(html);
+  if (!cb) return '';
+  return cb[0]
+    .replaceAll('dlg-callback', 'dlg-zamer').replaceAll('f-callback-', 'f-dlgzamer-')
+    .replace('data-form="callback"', 'data-form="zamer"').replace('data-goal="lead_callback"', 'data-goal="lead_zamer"')
+    .replace(/(<h2 id="dlg-zamer-title">)[^<]*/, '$1Вызвать замерщика бесплатно')
+    .replace(/(<p class="muted small">)[^<]*/, '$1Замерщик приедет с образцами полотен и посчитает смету на месте. Перезвоним за 15 минут и договоримся о дне.')
+    .replace(/placeholder="Например, удобное время звонка"/, 'placeholder="Адрес или район, удобный день"')
+    .replace(/(<button class="btn btn-block" type="submit">)[^<]*/, '$1Вызвать замерщика бесплатно');
+}
+export function ctaEverywhere(html, zamerHref) {
+  html = html.replace(/<button class="btn btn-sm header-cb" type="button" data-open="dlg-callback">Заказать звонок<\/button>/,
+    `<a class="btn btn-sm header-calc" href="kalkulyator.html" data-goal="click_calc">Рассчитать</a>` +
+    `<a class="btn btn-sm header-cb" href="${zamerHref}" data-open="dlg-zamer" data-goal="click_zamer">Вызвать замерщика</a>`);
+  html = html.replace(/(<nav class="bottom-bar"[^>]*>[\s\S]*?)(\n<\/nav>)/,
+    `$1\n  <a href="${zamerHref}" data-open="dlg-zamer" data-goal="click_zamer">Замерщик</a>$2`);
+  html = html.replace(/(<div class="fab-panel"[^>]*>[\s\S]*?)(\n  <\/div>)/,
+    `$1\n    <button type="button" data-open="dlg-callback">Заказать звонок</button>$2`);
+  if (!html.includes('id="dlg-zamer"')) html = html.replace(/(<dialog class="dialog" id="dlg-callback"[\s\S]*?<\/dialog>)/, (m) => `${m}\n${zamerDialog(html)}`);
+  return html;
+}
+
 export function buildPage(page) {
   let html = readFileSync(join(PROTO, `${page}.html`), 'utf8');
   const banner = /<div class="proto-banner">Прототип · шаблон (\d+) из 11 · «([^»]+)» · URL на сайте <b>([^<]*)<\/b>/.exec(html);
@@ -230,6 +260,7 @@ export function buildPage(page) {
       (m, c = '', id = '', rest) => `<section class="sec${c} page-head"${id}>${rest}`);
   }
   html = addJokes(html, page);
+  html = ctaEverywhere(html, html.includes('id="zamer"') ? '#zamer' : html.includes('id="metro-zamer"') ? '#metro-zamer' : 'kontakty.html#zamer');
   return html;
 }
 
@@ -247,7 +278,7 @@ export const STATE_PAGES = {
     <h1>Такой страницы нет</h1>
     ${joke(6, 'p', 'hero-joke joke')}
     <p class="lead">Ссылка устарела или в адресе опечатка. Цены, расчёт и замер — на месте, по ссылкам ниже.</p>
-    <div class="btn-row"><a class="btn btn-accent" href="kalkulyator.html" data-goal="click_calc">Рассчитать стоимость</a><a class="btn btn-ghost" href="#" data-open="dlg-callback" data-goal="click_zamer">Вызвать замерщика</a></div>
+    <div class="btn-row"><a class="btn btn-accent" href="kalkulyator.html" data-goal="click_calc">Рассчитать стоимость</a><a class="btn btn-ghost" href="kontakty.html#zamer" data-open="dlg-zamer" data-goal="click_zamer">Вызвать замерщика</a></div>
   </div>
 </section>
 <section class="sec">
@@ -305,6 +336,7 @@ export function buildState(kind) {
   html = html.replace(/<div class="mk-banner">[\s\S]*?<\/div>/, `<div class="mk-banner">Макет · этап 3 · «Свет на графите» · ${s.banner} · <a href="index.html">все макеты</a></div>`);
   html = html.replace(/<main id="main">[\s\S]*<\/main>/, `<main id="main">\n${s.main}\n</main>`);
   html = html.replace(/ aria-current="page"/g, '');
+  html = html.replaceAll('href="#zamer" data-open="dlg-zamer"', 'href="kontakty.html#zamer" data-open="dlg-zamer"');
   return html;
 }
 
