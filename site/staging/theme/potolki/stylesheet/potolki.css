@@ -34,6 +34,7 @@
   --tg: #2AABEE;
   --wa: #25D366;
   --amber: #F2A93B;
+  --led: #FFC76A;
   --teal: #3CC6B5;
   --sky: #5AA9FF;
   --pink: #FF7AA2;
@@ -57,6 +58,12 @@ a:hover, a:focus { color: var(--ink); }
 :focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; }
 img { max-width: 100%; height: auto; }
 .np-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* Bootstrap 3 даёт .container:before/:after { content: " "; display: table } (clearfix для float).
+   На .container, который сам — сетка или flex (np-hero__grid, np-split, np-bar__in, np-topbar__in,
+   np-footer__band-in), эти псевдоэлементы становятся ячейками: в сетке они занимают первую колонку,
+   и текст героя уезжает вправо, а форма — на новую строку (замечание заказчика 02.12.2026 к главной).
+   У таких контейнеров float нет — clearfix не нужен. */
+.container[class*="np-"]::before, .container[class*="np-"]::after { content: none; display: none; }
 .np-skip { position: absolute; left: -9999px; top: 8px; z-index: 1000; background: var(--cta); color: var(--graphite-900); padding: 10px 16px; border-radius: 10px; font-weight: 700; }
 .np-skip:focus { left: 8px; }
 .np-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
@@ -100,6 +107,9 @@ img { max-width: 100%; height: auto; }
 
 /* ---------- шапка ---------- */
 .np-header { position: sticky; top: 0; z-index: 50; background: var(--graphite-900); color: #fff; box-shadow: 0 2px 16px rgba(0, 0, 0, .25); }
+/* световая линия под шапкой (как .hero__light заглушки): янтарная полоса и мягкое свечение вниз */
+.np-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; pointer-events: none; background: linear-gradient(90deg, transparent 0%, var(--led) 18%, #FFE7BD 50%, var(--led) 82%, transparent 100%); background-size: 200% 100%; box-shadow: 0 0 14px 2px rgba(255, 199, 106, .55), 0 0 60px 8px rgba(255, 199, 106, .2); animation: np-led 9s ease-in-out infinite alternate; }
+@keyframes np-led { from { background-position: 0 0; } to { background-position: 100% 0; } }
 .np-topbar { background: var(--graphite-800); font-size: 14px; color: #C9CED6; }
 .np-topbar__in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; flex-wrap: wrap; }
 .np-topbar__in { justify-content: flex-start; gap: 22px; }
@@ -110,8 +120,10 @@ img { max-width: 100%; height: auto; }
 .np-bar__in { display: flex; align-items: center; gap: 20px; min-height: 72px; }
 .np-logo { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; flex: none; }
 .np-logo:hover, .np-logo:focus { color: #fff; text-decoration: none; }
-.np-logo__mark { flex: none; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 4px 14px rgba(242, 169, 59, .25); transition: transform .2s ease; }
-.np-logo:hover .np-logo__mark { transform: rotate(-4deg) scale(1.04); }
+.np-logo__mark { flex: none; border-radius: 11px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 6px 18px rgba(242, 169, 59, .3); transition: transform .2s ease, box-shadow .2s ease; }
+.np-logo:hover .np-logo__mark, .np-footer__logo:hover .np-logo__mark { transform: rotate(-4deg) scale(1.05); box-shadow: 0 0 0 1px rgba(255, 199, 106, .45), 0 8px 26px rgba(242, 169, 59, .5); }
+.np-logo__glow { opacity: .85; transition: opacity .2s ease; }
+.np-logo:hover .np-logo__glow { opacity: 1; }
 .np-logo__text { display: flex; flex-direction: column; line-height: 1.15; }
 .np-logo__text b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .np-logo__text small { font-size: 12px; color: #AEB4BE; }
@@ -126,7 +138,7 @@ img { max-width: 100%; height: auto; }
 .np-nav { flex: 1; }
 .np-nav__list { display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .np-nav__item { position: relative; }
-.np-nav__link { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 10px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+.np-nav__link { display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px; white-space: nowrap; border-radius: 10px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
 .np-nav__link:hover, .np-nav__link:focus, .np-nav__item:hover > .np-nav__link { background: rgba(255, 255, 255, .08); color: var(--cta-hover); text-decoration: none; }
 .np-nav__item--drop > .np-nav__link::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; }
 .np-drop { position: absolute; left: 0; top: 100%; min-width: 280px; margin: 0; padding: 10px; list-style: none; background: #fff; color: var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-up); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .18s ease, transform .18s ease, visibility .18s; z-index: 60; }
@@ -385,9 +397,11 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-footer__col--sky { --accent: var(--sky); }
 .np-footer__col--pink { --accent: var(--pink); }
 .np-footer__col[class*="--"] ul a:hover, .np-footer__col[class*="--"] ul a:focus { color: var(--accent); }
-.np-footer__logo { display: inline-flex; flex-direction: column; margin-bottom: 12px; color: #fff; text-decoration: none; }
+.np-footer__logo { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 12px; color: #fff; text-decoration: none; }
+.np-footer__logo:hover, .np-footer__logo:focus { color: #fff; text-decoration: none; }
+.np-footer__logo-text { display: flex; flex-direction: column; line-height: 1.2; }
 .np-footer__logo b { font-size: 22px; font-weight: 800; color: #fff; }
-.np-footer__logo span { font-size: 13px; color: var(--cta); }
+.np-footer__logo-text > span { font-size: 13px; color: var(--cta); }
 .np-footer__phone { font-size: 22px; font-weight: 800; color: #fff !important; }
 .np-footer__phone:hover, .np-footer__phone:focus { color: var(--cta-hover) !important; }
 .np-footer__msg { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
