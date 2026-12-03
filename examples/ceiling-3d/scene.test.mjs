@@ -4,7 +4,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import {
   validateConfig, scrollProgress, stepIndex, stepCamera, cameraAt, cameraPose, fitFov, projectPoint,
   hostPoint, hotspotPoints, sectionFrame, sectionOfStep, hotspotsForStep, priceFor, priceLabel,
-  fallbackReason, createTracker, GOALS, KINDS, KIND_LABELS, SECTIONS, POSTER_ASPECT,
+  fallbackReason, createTracker, photoFrame, photoPoint, photoHotspots, GOALS, KINDS, KIND_LABELS, SECTIONS,
+  POSTER_ASPECT, TEXTURES,
 } from './scene.mjs';
 import { DEFAULT_PRICING } from '../calculator/calculator.mjs';
 
@@ -94,6 +95,29 @@ test('validateConfig ловит ошибки конфигурации', () => {
     mutate(c);
     assert.match(validateConfig(c, DEFAULT_PRICING).join('\n'), re);
   }
+  const photoCases = [
+    [(c) => { delete c.steps[3].photo; }, /фото нужно всем шагам или ни одному/],
+    [(c) => { c.steps[0].photo.src = 'https://example.com/a.jpg'; }, /src — файл photos/],
+    [(c) => { c.steps[0].photo.width = 0; }, /width и height/],
+    [(c) => { c.steps[0].photo.alt = ''; }, /alt/],
+    [(c) => { c.steps[0].photo.focus = [50, 140]; }, /focus/],
+    [(c) => { c.steps[0].photo.zoom = 4; }, /zoom/],
+    [(c) => { c.steps[0].photo.text = 'коротко'; }, /text — текст шага/],
+    [(c) => { c.steps[0].photo.spots = {}; }, /хотя бы одна точка/],
+    [(c) => { c.steps[0].photo.spots.nope = [[1, 1]]; }, /неизвестная точка «nope»/],
+    [(c) => { c.steps[0].photo.spots.niche = [[1, 1]]; }, /не показывается на шаге «room»/],
+    [(c) => { c.steps[0].photo.spots.spot = [[10, 120]]; }, /позиция вне 0–100 %/],
+    [(c) => { c.steps[1].photo.textures = { matte: 'photos/matte.webp' }; }, /textures — фото для/],
+  ];
+  for (const [mutate, re] of photoCases) {
+    const c = clone();
+    mutate(c);
+    assert.match(validateConfig(c, DEFAULT_PRICING).join('\n'), re);
+  }
+  // без фото у всех шагов — тоже допустимо (тогда по умолчанию 3D/2D, как раньше)
+  const noPhoto = clone();
+  for (const st of noPhoto.steps) delete st.photo;
+  assert.deepEqual(validateConfig(noPhoto, DEFAULT_PRICING), []);
   // null — «цена после замера», допустимо
   const free = clone();
   free.hotspots[0].priceCode = null;
@@ -282,4 +306,84 @@ test('файлы прототипа: Three.js лежит у нас (vendor/, MIT
   const room = readFileSync(new URL('room3d.mjs', dir), 'utf8');
   for (const m of room.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(three|three\/addons\/|\.\/)/, m[1]);
   assert.doesNotMatch(html + room, /https?:\/\/(?!natyazhnyye-potolki\.ru)[a-z0-9.-]+\.[a-z]{2,}\/[^"'\s]*\.(m?js|css)/i);
+});
+
+// ---------- Фото-режим (комментарий заказчика 02.12.2026: «реалистичное фото комнаты», 3D «тормозит при прокручивании») ----------
+
+/** Размер webp по заголовку (VP8, VP8L, VP8X) — чтобы width/height в конфиге совпадали с файлом. */
+function webpSize(buf) {
+  assert.equal(buf.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
+  const kind = buf.toString('ascii', 12, 16);
+  if (kind === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  if (kind === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return [(b & 0x3fff) + 1, ((b >> 14) & 0x3fff) + 1];
+  }
+  if (kind === 'VP8X') return [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1];
+  throw new Error(`неизвестный формат webp: ${kind}`);
+}
+
+test('фото шагов: файлы лежат в photos/, размер в конфиге совпадает с файлом, фактуры — мат, сатин, глянец', () => {
+  const dir = new URL('./', import.meta.url);
+  const files = new Set();
+  for (const st of CONFIG.steps) {
+    const { photo } = st;
+    assert.ok(photo, `у шага ${st.id} нет фото`);
+    const buf = readFileSync(new URL(photo.src, dir));
+    assert.deepEqual(webpSize(buf), [photo.width, photo.height], photo.src);
+    assert.ok(buf.length < 400 * 1024, `${photo.src}: тяжелее 400 КБ`);
+    files.add(photo.src);
+    for (const src of Object.values(photo.textures || {})) {
+      webpSize(readFileSync(new URL(src, dir)));
+      files.add(src);
+    }
+    // текст для фото не выдаёт фото фотобанка за наш объект
+    assert.doesNotMatch(photo.text || st.text, /наш(ей|а) бригад|наш объект/, st.id);
+  }
+  assert.deepEqual(Object.keys(CONFIG.steps.find((st) => st.id === 'canvas').photo.textures).sort(), [...TEXTURES].sort());
+  assert.ok(files.size >= 6, 'фото комнаты, монтажа, парящего потолка и трёх фактур');
+});
+
+test('photoFrame: фото закрывает рамку целиком, точка focus — в центре, у края фото — упирается в край', () => {
+  const photo = { width: 1000, height: 500, focus: [50, 50], zoom: 1 };
+  // рамка 400×400: «cover» по высоте → 800×400, центр фото в центре рамки
+  assert.deepEqual(photoFrame({ w: 400, h: 400 }, photo), { left: -200, top: 0, width: 800, height: 400 });
+  // focus у левого края — фото прижато к левому краю рамки, не уезжает вправо
+  assert.equal(photoFrame({ w: 400, h: 400 }, { ...photo, focus: [0, 50] }).left, 0);
+  assert.equal(photoFrame({ w: 400, h: 400 }, { ...photo, focus: [100, 50] }).left, -400);
+  // zoom 2 — вдвое крупнее, focus в центре рамки
+  const z = photoFrame({ w: 400, h: 400 }, { ...photo, focus: [25, 50], zoom: 2 });
+  assert.deepEqual([z.width, z.height], [1600, 800]);
+  near(z.left + z.width * 0.25, 200);
+  near(z.top + z.height * 0.5, 200);
+  for (const box of [{ w: 300, h: 900 }, { w: 1600, h: 300 }, { w: 887, h: 810 }]) {
+    for (const st of CONFIG.steps) {
+      const f = photoFrame(box, st.photo);
+      assert.ok(f.left <= 1e-9 && f.top <= 1e-9, `${st.id}: щель слева или сверху`);
+      assert.ok(f.left + f.width >= box.w - 1e-9 && f.top + f.height >= box.h - 1e-9, `${st.id}: щель справа или снизу`);
+    }
+  }
+  // точка фото → проценты рамки; у края (ближе поля) — не видна
+  const f = photoFrame({ w: 400, h: 400 }, photo);
+  assert.deepEqual(photoPoint({ w: 400, h: 400 }, f, [50, 50]), { left: 50, top: 50, visible: true });
+  assert.equal(photoPoint({ w: 400, h: 400 }, f, [10, 50]).visible, false);
+});
+
+/** Рамка фото, как в style.css: компьютер — справа от карточки шага; телефон — над карточкой, не ниже 38 % экрана. */
+const photoBox = (w, h) => (w > 760 ? { w: w - (0.04 * w + Math.min(400, 0.34 * w) + 0.025 * w) - (0.02 * w + 30), h: 0.9 * h } : { w, h: 0.38 * h });
+
+test('фото-режим: на каждом шаге точки в кадре — на компьютере и телефоне; узел разреза виден на своём шаге', () => {
+  for (const [w, h] of [[1440, 900], [1280, 800], [1920, 1080], [390, 844], [360, 640]]) {
+    const box = photoBox(w, h);
+    for (const st of CONFIG.steps) {
+      const f = photoFrame(box, st.photo);
+      const { placed, rest } = photoHotspots(CONFIG, st);
+      assert.equal(placed.length + rest.length, hotspotsForStep(CONFIG, st.id).length);
+      const seen = placed.filter(({ spots }) => spots.some((pt) => photoPoint(box, f, pt).visible)).map(({ h: x }) => x.code);
+      assert.ok(seen.length, `${w}×${h}, шаг ${st.id}: ни одной точки в кадре`);
+      const host = sectionOfStep(st);
+      if (host) assert.ok(seen.some((c) => CONFIG.hotspots.find((x) => x.code === c).host === host), `${w}×${h}, шаг ${st.id}: узел разреза вне кадра (${seen})`);
+    }
+  }
 });

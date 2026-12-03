@@ -80,6 +80,85 @@ export function sectionOfStep(step) {
   return (step.highlight || []).find((g) => SECTIONS.includes(g)) || null;
 }
 
+/** Фактуры полотна (кнопки «Мат / Сатин / Глянец»): в фото-режиме у шага «Полотно» — пример каждой на фото. */
+export const TEXTURES = ['matte', 'satin', 'glossy'];
+const PHOTO_SRC = /^photos\/[a-z0-9-]+\.webp$/;
+
+/**
+ * Фото-режим (по умолчанию, комментарий заказчика 02.12.2026: «нужно реалистичное фото комнаты, чтобы пользователь
+ * думал, что это фото квартиры или дома», а 3D «немного тормозит при прокручивании»). У шага — блок photo:
+ * src, width, height — файл в photos/ и его размер в пикселях; alt; focus — точка фото (проценты), которая
+ * встаёт в центр кадра; zoom — приближение 1–2 (1 — кадр целиком по «cover»); spots — где на фото точки шага:
+ * { code: [[left, top], …] } в процентах фото; text — текст шага для фото (если отличается от 3D);
+ * textures — фото-примеры фактур { matte, satin, glossy } (кнопки фактур на шаге). Точки шага без места на фото
+ * показываются списком в карточке шага.
+ */
+function validatePhoto(step, at, hotspots, err) {
+  const p = step.photo;
+  if (!p || typeof p !== 'object') { err(`${at}: нужен объект`); return; }
+  if (typeof p.src !== 'string' || !PHOTO_SRC.test(p.src)) err(`${at}.src — файл photos/<имя>.webp`);
+  if (!Number.isInteger(p.width) || !Number.isInteger(p.height) || p.width < 600 || p.height < 400) err(`${at}: width и height — размер фото в пикселях, не меньше 600×400`);
+  if (typeof p.alt !== 'string' || p.alt.length < 10) err(`${at}.alt — описание фото для незрячих`);
+  const [fx, fy] = Array.isArray(p.focus) ? p.focus : [];
+  if (![fx, fy].every((v) => isNum(v) && v >= 0 && v <= 100)) err(`${at}.focus — [left, top] в процентах фото`);
+  if (!isNum(p.zoom) || p.zoom < 1 || p.zoom > 2) err(`${at}.zoom — число 1–2`);
+  if (p.text !== undefined && (typeof p.text !== 'string' || p.text.length < 40)) err(`${at}.text — текст шага для фото`);
+  if (p.textures !== undefined) {
+    const keys = p.textures && typeof p.textures === 'object' ? Object.keys(p.textures) : [];
+    if (keys.sort().join() !== [...TEXTURES].sort().join()) err(`${at}.textures — фото для ${TEXTURES.join(', ')}`);
+    for (const k of keys) if (typeof p.textures[k] !== 'string' || !PHOTO_SRC.test(p.textures[k])) err(`${at}.textures.${k} — файл photos/<имя>.webp`);
+  }
+  const spots = p.spots && typeof p.spots === 'object' ? p.spots : null;
+  if (!spots) { err(`${at}.spots — объект { code: [[left, top], …] }`); return; }
+  for (const [code, list] of Object.entries(spots)) {
+    const h = hotspots.find((x) => x.code === code);
+    if (!h) err(`${at}.spots: неизвестная точка «${code}»`);
+    else if (!(h.steps || []).includes(step.id)) err(`${at}.spots: точка «${code}» не показывается на шаге «${step.id}»`);
+    if (!Array.isArray(list) || !list.length) { err(`${at}.spots.${code} — список [[left, top], …]`); continue; }
+    for (const pt of list) {
+      const [l, t] = Array.isArray(pt) ? pt : [];
+      if (![l, t].every((v) => isNum(v) && v >= 0 && v <= 100)) err(`${at}.spots.${code}: позиция вне 0–100 %`);
+    }
+  }
+  if (!Object.keys(spots).length) err(`${at}.spots: на фото шага нужна хотя бы одна точка`);
+}
+
+/**
+ * Где лежит фото шага в рамке box ({ w, h }, px): «cover» × zoom, точка focus фото — в центре рамки, насколько
+ * позволяет край фото (фото всегда закрывает рамку целиком). Возвращает { left, top, width, height } в px.
+ */
+export function photoFrame(box, photo) {
+  const s = Math.max(box.w / photo.width, box.h / photo.height) * (photo.zoom || 1);
+  const width = photo.width * s;
+  const height = photo.height * s;
+  const [fx, fy] = photo.focus || [50, 50];
+  const fit = (want, room) => Math.min(0, Math.max(room, want));
+  return {
+    left: fit(box.w / 2 - (width * fx) / 100, box.w - width),
+    top: fit(box.h / 2 - (height * fy) / 100, box.h - height),
+    width,
+    height,
+  };
+}
+
+/** Точка фото (проценты фото) → проценты рамки; visible — точка в рамке с полем margin px (кружок не режется краем). */
+export function photoPoint(box, frame, [l, t], margin = 24) {
+  const x = frame.left + (frame.width * l) / 100;
+  const y = frame.top + (frame.height * t) / 100;
+  const visible = x >= margin && x <= box.w - margin && y >= margin && y <= box.h - margin;
+  return { left: (x / box.w) * 100, top: (y / box.h) * 100, visible };
+}
+
+/** Точки шага на фото: [{ h, spots: [[l, t], …] }] и без места на фото — rest (показываются списком в карточке). */
+export function photoHotspots(cfg, step) {
+  const spots = (step.photo && step.photo.spots) || {};
+  const all = hotspotsForStep(cfg, step.id);
+  return {
+    placed: all.filter((h) => spots[h.code]).map((h) => ({ h, spots: spots[h.code] })),
+    rest: all.filter((h) => !spots[h.code]),
+  };
+}
+
 /** Проверяет конфигурацию сцены (формат ответа np_ceiling3d). Возвращает список ошибок, пустой — если всё верно. */
 export function validateConfig(cfg, pricing) {
   const errors = [];
@@ -144,6 +223,9 @@ export function validateConfig(cfg, pricing) {
     if (h.priceCode !== null && typeof h.priceCode !== 'string') err(`${at}: priceCode — код прайса или null («цена после замера»)`);
     else if (pricing && h.priceCode !== null && !priceFor(pricing, h.priceCode)) err(`${at}: priceCode «${h.priceCode}» не найден в прайсе калькулятора`);
   });
+  const withPhoto = steps.filter((s) => s.photo !== undefined);
+  if (withPhoto.length && withPhoto.length !== steps.length) err('фото нужно всем шагам или ни одному (фото-режим показывает все шаги)');
+  steps.forEach((s, i) => { if (s.photo !== undefined) validatePhoto(s, `steps[${i}].photo`, hotspots, err); });
   for (const s of steps) {
     if (s.id && !hotspots.some((h) => (h.steps || []).includes(s.id))) err(`шаг «${s.id}»: нет ни одной точки`);
     for (const g of s.highlight || []) {

@@ -5,8 +5,14 @@
    javascript/calculator.js темы); минимальный выезд мастера или бригады — 15 000 ₽ (решение заказчика
    02.12.2026); гарантия — «по договору», без срока (Q17). Отзывов, акций, рассрочки и фото работ нет:
    появятся только реальные. Контакты — из настроек заглушки. Ссылки на разделы — страницы «Информации»
-   (site/production/pages/pages.mjs). Модули макета «Главная» (content_top / content_bottom) выводятся. #}
+   (site/production/pages/pages.mjs). Модули макета «Главная» (content_top / content_bottom) выводятся.
+   Фото (комментарий заказчика 02.12.2026: «как прототип ... нужны реалистичные фото») — иллюстрации из
+   открытых фотобанков под свободными лицензиями, на своём хостинге (image/photo, собирает
+   experiments/build_photos.py; авторы и лицензии — image/photo/credits.html, ссылка в подвале). Это не
+   наши объекты, поэтому alt и подписи описывают интерьер, а не «нашу работу». Первый экран — как в
+   прототипе (prototip/glavnaya.html): текст слева, фото справа; форма замера — в блоке #zamer ниже. #}
 {% set info = 'index.php?route=information/information&amp;information_id=' %}
+{% set ph = 'catalog/view/theme/potolki/image/photo/' %}
 <main id="content" class="np-home">
   <section class="np-hero">
     <div class="container np-hero__grid">
@@ -26,11 +32,10 @@
           <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Шоурум на Люблинской, 141</li>
         </ul>
       </div>
-      <div class="np-hero__card">
-        <p class="np-hero__card-title">Бесплатный замер</p>
-        <p class="np-hero__card-text">Оставьте телефон — перезвоним и договоримся о времени. Замерщик привезёт образцы полотен.</p>
-        {% include 'potolki/template/np/lead_form.twig' with {uid: 'hero', form_id: 'zamer', submit: 'Вызвать замерщика', variant: 'dark'} %}
-      </div>
+      <figure class="np-hero__photo">
+        <img src="{{ ph }}hero-900.webp" srcset="{{ ph }}hero-600.webp 600w, {{ ph }}hero-900.webp 900w" sizes="(max-width: 991px) 92vw, 540px" width="900" height="675" alt="Светлая гостиная: ровный белый потолок, точечные светильники, шторы от потолка" fetchpriority="high" decoding="async">
+        <figcaption class="np-hero__badge"><b>1 день</b><span>монтаж в квартире</span></figcaption>
+      </figure>
     </div>
   </section>
   {{ content_top }}
@@ -48,6 +53,19 @@
     </div>
   </section>
 
+  <section class="np-sec np-sec--zamer" id="zamer">
+    <div class="container np-split">
+      <figure class="np-photo np-photo--glow">
+        <img src="{{ ph }}install-720.webp" srcset="{{ ph }}install-400.webp 400w, {{ ph }}install-720.webp 720w" sizes="(max-width: 991px) 92vw, 560px" width="720" height="540" alt="Монтажники на стремянке натягивают полотно потолка в комнате" loading="lazy" decoding="async">
+      </figure>
+      <div class="np-zamer__card">
+        <h2 class="np-zamer__title">Бесплатный замер</h2>
+        <p class="np-zamer__text">Оставьте телефон — перезвоним и договоримся о времени. Замерщик привезёт образцы полотен, посчитает смету на месте, цена фиксируется в договоре.</p>
+        {% include 'potolki/template/np/lead_form.twig' with {uid: 'hero', form_id: 'zamer', submit: 'Вызвать замерщика', variant: 'dark'} %}
+      </div>
+    </div>
+  </section>
+
   <section class="np-sec" id="types">
     <div class="container">
       <div class="np-sec__head">
@@ -55,15 +73,15 @@
         <a class="np-more" href="{{ info }}10">Все виды →</a>
       </div>
       <ul class="np-cards">
-        <li><a class="np-card np-lift np-card--matte" href="{{ info }}11"><b>Матовые</b><span>от 319 ₽/м²</span><small>Классика: как ровно оштукатуренный потолок, без бликов.</small></a></li>
-        <li><a class="np-card np-lift np-card--satin" href="{{ info }}12"><b>Сатиновые</b><span>от 360 ₽/м²</span><small>Мягкий перламутровый отлив, тёплый свет в спальне и гостиной.</small></a></li>
-        <li><a class="np-card np-lift np-card--glossy" href="{{ info }}13"><b>Глянцевые</b><span>от 397 ₽/м²</span><small>Отражают свет и визуально поднимают низкий потолок.</small></a></li>
-        <li><a class="np-card np-lift np-card--fabric" href="{{ info }}14"><b>Тканевые Descor</b><span>от 502 ₽/м²</span><small>Фактура ткани, дышащее полотно, монтаж без нагрева.</small></a></li>
-        <li><a class="np-card np-lift np-card--float" href="{{ info }}15"><b>Парящие, профиль с LED</b><span>от 1 600 ₽/пог. м</span><small>Подсветка по периметру — потолок будто висит в воздухе.</small></a></li>
-        <li><a class="np-card np-lift np-card--shadow" href="{{ info }}16"><b>Теневой профиль</b><span>от 900 ₽/пог. м</span><small>Аккуратный теневой зазор вместо вставки у стены.</small></a></li>
-        <li><a class="np-card np-lift np-card--level" href="{{ info }}17"><b>Двухуровневые</b><span>от 2 100 ₽/пог. м</span><small>Зонирование и ниши, прямые и криволинейные уровни.</small></a></li>
-        <li><a class="np-card np-lift np-card--lines" href="{{ info }}18"><b>Световые линии</b><span>от 2 500 ₽/пог. м</span><small>Встроенные линии света вместо люстры и точек.</small></a></li>
-        <li><a class="np-card np-lift np-card--seamless" href="{{ info }}19"><b>Бесщелевые</b><span>от 1 300 ₽/пог. м</span><small>Без зазора и вставки у стены — чистая линия примыкания.</small></a></li>
+        <li><a class="np-card np-lift np-card--matte" href="{{ info }}11"><img class="np-card__img" src="{{ ph }}matte-400.webp" srcset="{{ ph }}matte-400.webp 400w, {{ ph }}matte-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Матовые</b><span>от 319 ₽/м²</span><small>Классика: как ровно оштукатуренный потолок, без бликов.</small></a></li>
+        <li><a class="np-card np-lift np-card--satin" href="{{ info }}12"><img class="np-card__img" src="{{ ph }}satin-400.webp" srcset="{{ ph }}satin-400.webp 400w, {{ ph }}satin-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Сатиновые</b><span>от 360 ₽/м²</span><small>Мягкий перламутровый отлив, тёплый свет в спальне и гостиной.</small></a></li>
+        <li><a class="np-card np-lift np-card--glossy" href="{{ info }}13"><img class="np-card__img" src="{{ ph }}glossy-400.webp" srcset="{{ ph }}glossy-400.webp 400w, {{ ph }}glossy-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Глянцевые</b><span>от 397 ₽/м²</span><small>Отражают свет и визуально поднимают низкий потолок.</small></a></li>
+        <li><a class="np-card np-lift np-card--fabric" href="{{ info }}14"><img class="np-card__img" src="{{ ph }}fabric-400.webp" srcset="{{ ph }}fabric-400.webp 400w, {{ ph }}fabric-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Тканевые Descor</b><span>от 502 ₽/м²</span><small>Фактура ткани, дышащее полотно, монтаж без нагрева.</small></a></li>
+        <li><a class="np-card np-lift np-card--float" href="{{ info }}15"><img class="np-card__img" src="{{ ph }}float-400.webp" srcset="{{ ph }}float-400.webp 400w, {{ ph }}float-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Парящие, профиль с LED</b><span>от 1 600 ₽/пог. м</span><small>Подсветка по периметру — потолок будто висит в воздухе.</small></a></li>
+        <li><a class="np-card np-lift np-card--shadow" href="{{ info }}16"><img class="np-card__img" src="{{ ph }}shadow-400.webp" srcset="{{ ph }}shadow-400.webp 400w, {{ ph }}shadow-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Теневой профиль</b><span>от 900 ₽/пог. м</span><small>Аккуратный теневой зазор вместо вставки у стены.</small></a></li>
+        <li><a class="np-card np-lift np-card--level" href="{{ info }}17"><img class="np-card__img" src="{{ ph }}level-400.webp" srcset="{{ ph }}level-400.webp 400w, {{ ph }}level-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Двухуровневые</b><span>от 2 100 ₽/пог. м</span><small>Зонирование и ниши, прямые и криволинейные уровни.</small></a></li>
+        <li><a class="np-card np-lift np-card--lines" href="{{ info }}18"><img class="np-card__img" src="{{ ph }}lines-400.webp" srcset="{{ ph }}lines-400.webp 400w, {{ ph }}lines-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Световые линии</b><span>от 2 500 ₽/пог. м</span><small>Встроенные линии света вместо люстры и точек.</small></a></li>
+        <li><a class="np-card np-lift np-card--seamless" href="{{ info }}19"><img class="np-card__img" src="{{ ph }}seamless-400.webp" srcset="{{ ph }}seamless-400.webp 400w, {{ ph }}seamless-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Бесщелевые</b><span>от 1 300 ₽/пог. м</span><small>Без зазора и вставки у стены — чистая линия примыкания.</small></a></li>
       </ul>
       <p class="np-note">Цены полотна — при площади от 100 м²; на меньшей площади ступень цены выше. Профиль, светильники и монтаж — по смете замерщика.</p>
     </div>
@@ -144,12 +162,12 @@
         <a class="np-more" href="{{ info }}20">Все помещения →</a>
       </div>
       <ul class="np-rooms">
-        <li><a class="np-room np-lift" href="{{ info }}21"><b>Кухня</b><span>Моющиеся полотна, точечный свет над рабочей зоной, обвод вытяжки.</span></a></li>
-        <li><a class="np-room np-lift" href="{{ info }}22"><b>Зал и гостиная</b><span>Парящий профиль, световые линии, скрытый карниз под шторы.</span></a></li>
-        <li><a class="np-room np-lift" href="{{ info }}23"><b>Спальня</b><span>Сатин или матовое полотно, мягкая подсветка, ниша под шторы.</span></a></li>
-        <li><a class="np-room np-lift" href="{{ info }}24"><b>Ванная</b><span>ПВХ не боится влаги; профиль в кафель и обвод вентиляции.</span></a></li>
-        <li><a class="np-room np-lift" href="{{ info }}25"><b>Детская</b><span>Полотна MSD с сертификатами, ровный безопасный свет.</span></a></li>
-        <li><a class="np-room np-lift" href="{{ info }}26"><b>Коридор и прихожая</b><span>Глянец визуально расширяет узкое пространство.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}21"><img class="np-room__img" src="{{ ph }}kitchen-400.webp" srcset="{{ ph }}kitchen-400.webp 400w, {{ ph }}kitchen-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Кухня</b><span>Моющиеся полотна, точечный свет над рабочей зоной, обвод вытяжки.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}22"><img class="np-room__img" src="{{ ph }}hall-400.webp" srcset="{{ ph }}hall-400.webp 400w, {{ ph }}hall-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Зал и гостиная</b><span>Парящий профиль, световые линии, скрытый карниз под шторы.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}23"><img class="np-room__img" src="{{ ph }}bedroom-400.webp" srcset="{{ ph }}bedroom-400.webp 400w, {{ ph }}bedroom-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Спальня</b><span>Сатин или матовое полотно, мягкая подсветка, ниша под шторы.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}24"><img class="np-room__img" src="{{ ph }}bath-400.webp" srcset="{{ ph }}bath-400.webp 400w, {{ ph }}bath-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Ванная</b><span>ПВХ не боится влаги; профиль в кафель и обвод вентиляции.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}25"><img class="np-room__img" src="{{ ph }}kids-400.webp" srcset="{{ ph }}kids-400.webp 400w, {{ ph }}kids-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Детская</b><span>Полотна MSD с сертификатами, ровный безопасный свет.</span></a></li>
+        <li><a class="np-room np-lift" href="{{ info }}26"><img class="np-room__img" src="{{ ph }}corridor-400.webp" srcset="{{ ph }}corridor-400.webp 400w, {{ ph }}corridor-720.webp 720w" sizes="(max-width: 767px) 92vw, (max-width: 991px) 46vw, 370px" width="400" height="300" alt="" loading="lazy" decoding="async"><b>Коридор и прихожая</b><span>Глянец визуально расширяет узкое пространство.</span></a></li>
       </ul>
     </div>
   </section>
@@ -158,6 +176,9 @@
     <div class="container np-split">
       <div>
         <h2>Свет и дополнительные работы</h2>
+        <figure class="np-photo np-photo--wide">
+          <img src="{{ ph }}lighting-720.webp" srcset="{{ ph }}lighting-400.webp 400w, {{ ph }}lighting-720.webp 720w" sizes="(max-width: 991px) 92vw, 560px" width="720" height="540" alt="Криволинейный второй уровень потолка с тёплой подсветкой и точечными светильниками" loading="lazy" decoding="async">
+        </figure>
         <p>Свет планируем на замере: где люстра, где точки, нужна ли подсветка. Закладные под светильники, карнизы и шкафы-купе ставим до натяжки полотна — потом ничего не придётся переделывать.</p>
         <div class="np-btns">
           <a class="np-btn np-btn--outline" href="{{ info }}27">Освещение</a>
@@ -221,12 +242,19 @@
       <div>
         <p class="np-eyebrow">Демо</p>
         <h2>3D-примерочная потолка</h2>
-        <p>Соберите потолок по шагам: комната, полотно, багет, парящий профиль, ниша. На модели отмечены закладные под люстру, гардину и шкаф-купе — то, о чём стоит подумать до монтажа.</p>
+        <p>Соберите потолок по шагам на фото комнаты: полотно, багет, парящий профиль, ниша. На кадрах отмечены закладные под люстру, гардину и шкаф-купе — то, о чём стоит подумать до монтажа.</p>
+        <ol class="np-mini-steps">
+          <li>Комната</li><li>Полотно</li><li>Багет</li><li>Парящий профиль</li><li>Ниша</li>
+        </ol>
         <p><a class="np-btn np-btn--cta" href="/prototip/3d/ceiling-3d/">Открыть 3D-примерочную</a></p>
       </div>
-      <ol class="np-mini-steps">
-        <li>Комната</li><li>Полотно</li><li>Багет</li><li>Парящий профиль</li><li>Ниша</li>
-      </ol>
+      <a class="np-demo-shot" href="/prototip/3d/ceiling-3d/">
+        <img src="{{ ph }}living-720.webp" srcset="{{ ph }}living-400.webp 400w, {{ ph }}living-720.webp 720w" sizes="(max-width: 991px) 92vw, 560px" width="720" height="540" alt="" loading="lazy" decoding="async">
+        <span class="np-demo-shot__dot np-demo-shot__dot--1" aria-hidden="true"></span>
+        <span class="np-demo-shot__dot np-demo-shot__dot--2" aria-hidden="true"></span>
+        <span class="np-demo-shot__dot np-demo-shot__dot--3" aria-hidden="true"></span>
+        <span class="np-demo-shot__label">Открыть 3D-примерочную · 5 шагов</span>
+      </a>
     </div>
   </section>
 
