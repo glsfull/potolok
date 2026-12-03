@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Мини-брендбук «Свет на графите» — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Мини-брендбук этапа 3 (F3, задача #19), ТЗ 2.7.1 п. 1. Цвета, контрасты и шрифтовая шкала — из tokens.json
+     (куски между метками gen: собирает site/design/build-sistema.mjs, проверяет npm test). -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html" aria-current="page">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.7.1 · пункт 1 · версия 1.0 от 03.12.2026</span>
+    <h1>Мини-брендбук «Свет на графите»</h1>
+    <p class="lead">Стиль утверждён заказчиком (Q19). Идея: <b>потолок — герой, свет — подпись</b>. Графит даёт глубину, бумага — воздух, янтарная световая линия ведёт взгляд к цене и кнопке. Ниже — логотип, цвета, контрасты и шрифт; этими правилами пользуются тема сайта, макеты и рекламные материалы.</p>
+    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком</span></p>
+  </div>
+</section>
+
+<section class="ds-sec" id="logo">
+  <div class="container">
+    <h2>1. Логотип</h2>
+    <p>Направление A «Световая линия» выбрано на этапе 1 (<a href="../../docs/stage-1/logotip.md">logotip.md</a>). Знак — графитовая плитка с тремя линиями: потолок, световая линия, тень. Средняя линия — всегда самый яркий элемент. Надпись — Manrope 800, домен — Manrope 500. В файлах надпись переведена в кривые, шрифт для печати не нужен.</p>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper"><img src="logo/logo.svg" width="240" height="40" alt="Логотип на светлом фоне"></div><figcaption><b>Основной</b>на бумаге и белом · <a href="logo/logo.svg">logo.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-dark"><img src="logo/logo-dark.svg" width="240" height="40" alt="Логотип на графите"></div><figcaption><b>На графите</b>шапка и подвал сайта · <a href="logo/logo-dark.svg">logo-dark.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-photo"><img src="logo/logo-light.svg" width="240" height="40" alt="Светлый логотип на фото"></div><figcaption><b>Светлый</b>на фото и тёмной печати · <a href="logo/logo-light.svg">logo-light.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper"><img src="logo/logo-mono-black.svg" width="240" height="40" alt="Чёрный монохромный логотип"></div><figcaption><b>Монохром, чёрный</b>факс, печать, гравировка · <a href="logo/logo-mono-black.svg">logo-mono-black.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-dark"><img src="logo/logo-mono-white.svg" width="240" height="40" alt="Белый монохромный логотип"></div><figcaption><b>Монохром, белый</b>выворотка, плёнка на авто · <a href="logo/logo-mono-white.svg">logo-mono-white.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-amber"><img src="logo/logo-mono-black.svg" width="240" height="40" alt="Однокрасочная печать на янтарном"></div><figcaption><b>Однокрасочная печать</b>одна краска по цветной основе; без полупрозрачности, нижняя линия тоньше</figcaption></figure>
+    </div>
+
+    <h3>Знак отдельно</h3>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper"><div class="ds-row"><img src="logo/logo-mark.svg" width="96" height="96" alt="Знак 96 px"><img src="logo/logo-mark.svg" width="48" height="48" alt="Знак 48 px"><img src="logo/logo-mark.svg" width="32" height="32" alt="Знак 32 px"><img src="logo/logo-mark.svg" width="16" height="16" alt="Знак 16 px"></div></div><figcaption><b>96 · 48 · 32 · 16 px</b>аватар, шапка, вкладка, favicon — <a href="logo/logo-mark.svg">logo-mark.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-dark"><div class="ds-row"><img src="logo/logo-mark-light.svg" width="64" height="64" alt="Светлый знак"><img src="logo/logo-mark-mono-white.svg" width="64" height="64" alt="Белый знак"></div></div><figcaption><b>Светлый и белый знак</b><a href="logo/logo-mark-light.svg">logo-mark-light.svg</a>, <a href="logo/logo-mark-mono-white.svg">logo-mark-mono-white.svg</a></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper"><div class="ds-clear"><img src="logo/logo-mark.svg" width="80" height="80" alt="Охранное поле знака"></div></div><figcaption><b>Охранное поле x = ¼ стороны знака</b>(10 из 40 единиц) — со всех сторон без текста и краёв</figcaption></figure>
+    </div>
+
+    <h3>Правила</h3>
+    <div class="table-wrap"><table class="ds-table">
+      <thead><tr><th>Параметр</th><th>Экран</th><th>Печать</th></tr></thead>
+      <tbody>
+        <tr><td>Минимальный размер знака</td><td>16 px (favicon)</td><td>6 мм</td></tr>
+        <tr><td>Минимальная ширина знака с надписью</td><td>160 px</td><td>35 мм</td></tr>
+        <tr><td>Охранное поле</td><td colspan="2">¼ стороны знака со всех сторон; от надписи до знака — 12 из 40 единиц</td></tr>
+        <tr><td>Фон</td><td colspan="2">Бумага <code>#F6F4F0</code>, белый, графит <code>#111418</code>, тёмное спокойное фото. На пёстром фото — светлый вариант на плашке графита 80 %</td></tr>
+        <tr><td>Цвета знака</td><td colspan="2">Плитка <code>#1A1F26</code>, линии <code>#F6F4F0</code>, свет <code>#FFC76A</code> (на светлой плитке — <code>#F2A93B</code>). Однокрасочная печать: одна краска, без растра</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Так нельзя</h3>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper is-bad"><img src="logo/logo.svg" width="240" height="40" alt="" style="transform:scaleX(1.4)"></div><figcaption>Растягивать и сжимать</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper is-bad"><img src="logo/logo.svg" width="240" height="40" alt="" style="filter:hue-rotate(160deg)"></div><figcaption>Перекрашивать световую линию</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-dark is-bad" style="background:#1A1F26"><img src="logo/logo-dark.svg" width="240" height="40" alt=""></div><figcaption>Ставить графитовую плитку на тот же графит — берите светлый знак</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper is-bad"><img src="logo/logo.svg" width="240" height="40" alt="" style="transform:rotate(-8deg);filter:drop-shadow(4px 6px 4px rgba(0,0,0,.5))"></div><figcaption>Поворачивать, добавлять тени и обводки</figcaption></figure>
+    </div>
+    <p class="small muted">Файлы собирает <code>experiments/build_logo_svg.py</code> (знак — как в теме, надпись — Manrope в кривых). Товарный знак: регистрируется только комбинированный знак (риск 20) — решение за заказчиком после утверждения брендбука.</p>
+  </div>
+</section>
+
+<section class="ds-sec" id="colors">
+  <div class="container">
+    <h2>2. Цвета</h2>
+    <p>Пропорция на странице — примерно <b>60 % бумага</b>, <b>30 % графит</b>, <b>10 % свет</b>. Янтарь <code>#F2A93B</code> — только для главного действия и цены; на светлом фоне текстом его не пишут (контраст 2,1 : 1), для ссылок есть <code>link #8A4F00</code>. Цвета мессенджеров — только в их значках.</p>
+<!-- gen:colors -->
+<h3>Графит — фон и глубина</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#0B0E12">Аа</span><b>graphite-950</b><code>#0B0E12</code><span class="small muted">Затемнение поверх фото первого экрана, тени</span><code class="small">var(--graphite-950)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#111418">Аа</span><b>graphite-900</b><code>#111418</code><span class="small muted">Фон тёмных секций и первого экрана, текст на янтарной кнопке</span><code class="small">var(--graphite-900)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#1A1F26">Аа</span><b>graphite-800</b><code>#1A1F26</code><span class="small muted">Подвал, карточки на тёмном, плитка логотипа</span><code class="small">var(--graphite-800)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#262D36">Аа</span><b>graphite-700</b><code>#262D36</code><span class="small muted">Разделители и поля на тёмном</span><code class="small">var(--graphite-700)</code></li>
+</ul>
+<h3>Бумага — светлые фоны</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip" style="background:#F6F4F0">Аа</span><b>paper</b><code>#F6F4F0</code><span class="small muted">Основной светлый фон («тёплая бумага»), текст на тёмном</span><code class="small">var(--paper)</code></li>
+  <li><span class="ds-chip" style="background:#EFEBE4">Аа</span><b>paper-2</b><code>#EFEBE4</code><span class="small muted">Чередование светлых секций, подложки таблиц</span><code class="small">var(--paper-2)</code></li>
+  <li><span class="ds-chip" style="background:#FFFFFF">Аа</span><b>white</b><code>#FFFFFF</code><span class="small muted">Карточки, формы, поля ввода</span><code class="small">var(--white)</code></li>
+  <li><span class="ds-chip" style="background:#DDD8CF">Аа</span><b>border</b><code>#DDD8CF</code><span class="small muted">Рамки карточек и разделители (декоративные)</span><code class="small">var(--border)</code></li>
+</ul>
+<h3>Текст</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#161A20">Аа</span><b>ink</b><code>#161A20</code><span class="small muted">Основной текст на светлом</span><code class="small">var(--ink)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#5A6270">Аа</span><b>muted</b><code>#5A6270</code><span class="small muted">Вторичный текст на светлом: подписи, подсказки</span><code class="small">var(--muted)</code></li>
+  <li><span class="ds-chip" style="background:#A9B0BB">Аа</span><b>muted-dark</b><code>#A9B0BB</code><span class="small muted">Вторичный текст на тёмном</span><code class="small">var(--muted-dark)</code></li>
+  <li><span class="ds-chip" style="background:#8E877B">Аа</span><b>field-border</b><code>#8E877B</code><span class="small muted">Рамка поля ввода: контраст ≥ 3:1 к белому (WCAG 1.4.11)</span><code class="small">var(--field-border)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#8A4F00">Аа</span><b>link</b><code>#8A4F00</code><span class="small muted">Ссылки и янтарный текст на светлом (янтарь #F2A93B на светлом нечитаем)</span><code class="small">var(--link)</code></li>
+</ul>
+<h3>Свет — янтарь и LED</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip" style="background:#F2A93B">Аа</span><b>cta</b><code>#F2A93B</code><span class="small muted">Янтарный акцент: главная кнопка, бейдж цены, световая линия</span><code class="small">var(--cta)</code></li>
+  <li><span class="ds-chip" style="background:#FFB952">Аа</span><b>cta-hover</b><code>#FFB952</code><span class="small muted">Кнопка при наведении</span><code class="small">var(--cta-hover)</code></li>
+  <li><span class="ds-chip" style="background:#FFC76A">Аа</span><b>led</b><code>#FFC76A</code><span class="small muted">Свечение LED: световые линии, ореол, средняя линия знака</span><code class="small">var(--led)</code></li>
+  <li><span class="ds-chip" style="background:#FFF4DF">Аа</span><b>led-soft</b><code>#FFF4DF</code><span class="small muted">Подсветка строк и подсказок на светлом</span><code class="small">var(--led-soft)</code></li>
+</ul>
+<h3>Состояния и мессенджеры</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#1E7F4F">Аа</span><b>ok</b><code>#1E7F4F</code><span class="small muted">Успех: поле заполнено, заявка отправлена</span><code class="small">var(--ok)</code></li>
+  <li><span class="ds-chip" style="background:#7CE0A6">Аа</span><b>ok-dark</b><code>#7CE0A6</code><span class="small muted">Успех на тёмном</span><code class="small">var(--ok-dark)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#B3261E">Аа</span><b>err</b><code>#B3261E</code><span class="small muted">Ошибка поля и формы на светлом</span><code class="small">var(--err)</code></li>
+  <li><span class="ds-chip" style="background:#FF8A80">Аа</span><b>err-dark</b><code>#FF8A80</code><span class="small muted">Ошибка на тёмном</span><code class="small">var(--err-dark)</code></li>
+  <li><span class="ds-chip" style="background:#25D366">Аа</span><b>wa</b><code>#25D366</code><span class="small muted">WhatsApp — только значок мессенджера</span><code class="small">var(--wa)</code></li>
+  <li><span class="ds-chip" style="background:#2AABEE">Аа</span><b>tg</b><code>#2AABEE</code><span class="small muted">Telegram — только значок мессенджера</span><code class="small">var(--tg)</code></li>
+</ul>
+<!-- /gen:colors -->
+  </div>
+</section>
+
+<section class="ds-sec" id="contrast">
+  <div class="container">
+    <h2>3. Контраст (WCAG 2.1 AA)</h2>
+    <p>Требование ТЗ — не меньше 4,5 : 1 для текста; для рамок полей и значков — не меньше 3 : 1. Коэффициенты посчитаны по формуле WCAG из значений токенов; та же проверка — в автотесте <code>site/design/tests/design.test.mjs</code>.</p>
+<!-- gen:contrast -->
+<div class="table-wrap"><table class="ds-table">
+  <thead><tr><th>Образец</th><th>Пара</th><th>Где</th><th>Контраст</th><th>Норма</th><th>Итог</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ds-pair" style="color:#161A20;background:#F6F4F0">Аа 17</span></td><td><code>ink</code> на <code>paper</code></td><td>Основной текст</td><td class="num" data-ratio="15.89"><b>15,89</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#161A20;background:#FFFFFF">Аа 17</span></td><td><code>ink</code> на <code>white</code></td><td>Текст в карточках и формах</td><td class="num" data-ratio="17.46"><b>17,46</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#161A20;background:#FFF4DF">Аа 17</span></td><td><code>ink</code> на <code>led-soft</code></td><td>Текст в янтарной подсказке</td><td class="num" data-ratio="16.01"><b>16,01</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#5A6270;background:#F6F4F0">Аа 17</span></td><td><code>muted</code> на <code>paper</code></td><td>Подписи на бумаге</td><td class="num" data-ratio="5.60"><b>5,60</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#5A6270;background:#FFFFFF">Аа 17</span></td><td><code>muted</code> на <code>white</code></td><td>Подсказки полей</td><td class="num" data-ratio="6.15"><b>6,15</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#5A6270;background:#EFEBE4">Аа 17</span></td><td><code>muted</code> на <code>paper-2</code></td><td>Подписи в серых секциях</td><td class="num" data-ratio="5.17"><b>5,17</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#8A4F00;background:#F6F4F0">Аа 17</span></td><td><code>link</code> на <code>paper</code></td><td>Ссылки</td><td class="num" data-ratio="5.98"><b>5,98</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#8A4F00;background:#FFFFFF">Аа 17</span></td><td><code>link</code> на <code>white</code></td><td>Ссылки в карточках</td><td class="num" data-ratio="6.56"><b>6,56</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#8A4F00;background:#FFF4DF">Аа 17</span></td><td><code>link</code> на <code>led-soft</code></td><td>Ссылки в подсказке</td><td class="num" data-ratio="6.02"><b>6,02</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#111418;background:#F2A93B">Аа 17</span></td><td><code>graphite-900</code> на <code>cta</code></td><td>Текст главной кнопки и бейджа цены</td><td class="num" data-ratio="9.25"><b>9,25</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#111418;background:#FFB952">Аа 17</span></td><td><code>graphite-900</code> на <code>cta-hover</code></td><td>Кнопка при наведении</td><td class="num" data-ratio="10.83"><b>10,83</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#111418;background:#FFC76A">Аа 17</span></td><td><code>graphite-900</code> на <code>led</code></td><td>Метка «шаг» на световой линии</td><td class="num" data-ratio="11.99"><b>11,99</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#F6F4F0;background:#111418">Аа 17</span></td><td><code>paper</code> на <code>graphite-900</code></td><td>Текст тёмных секций</td><td class="num" data-ratio="16.81"><b>16,81</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#F6F4F0;background:#1A1F26">Аа 17</span></td><td><code>paper</code> на <code>graphite-800</code></td><td>Текст подвала</td><td class="num" data-ratio="15.08"><b>15,08</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#F6F4F0;background:#262D36">Аа 17</span></td><td><code>paper</code> на <code>graphite-700</code></td><td>Текст на полях тёмной формы</td><td class="num" data-ratio="12.65"><b>12,65</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#A9B0BB;background:#111418">Аа 17</span></td><td><code>muted-dark</code> на <code>graphite-900</code></td><td>Подписи на тёмном</td><td class="num" data-ratio="8.46"><b>8,46</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#A9B0BB;background:#1A1F26">Аа 17</span></td><td><code>muted-dark</code> на <code>graphite-800</code></td><td>Подписи в подвале</td><td class="num" data-ratio="7.58"><b>7,58</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#A9B0BB;background:#262D36">Аа 17</span></td><td><code>muted-dark</code> на <code>graphite-700</code></td><td>Подсказки тёмных полей</td><td class="num" data-ratio="6.36"><b>6,36</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#FFC76A;background:#111418">Аа 17</span></td><td><code>led</code> на <code>graphite-900</code></td><td>Янтарные цифры и акценты на тёмном</td><td class="num" data-ratio="11.99"><b>11,99</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#F2A93B;background:#1A1F26">Аа 17</span></td><td><code>cta</code> на <code>graphite-800</code></td><td>Цена в подвале</td><td class="num" data-ratio="8.29"><b>8,29</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#B3261E;background:#FFFFFF">Аа 17</span></td><td><code>err</code> на <code>white</code></td><td>Текст ошибки поля</td><td class="num" data-ratio="6.54"><b>6,54</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#B3261E;background:#F6F4F0">Аа 17</span></td><td><code>err</code> на <code>paper</code></td><td>Ошибка формы на бумаге</td><td class="num" data-ratio="5.95"><b>5,95</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#1E7F4F;background:#FFFFFF">Аа 17</span></td><td><code>ok</code> на <code>white</code></td><td>Текст «Готово»</td><td class="num" data-ratio="5.00"><b>5,00</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#1E7F4F;background:#F6F4F0">Аа 17</span></td><td><code>ok</code> на <code>paper</code></td><td>Успех на бумаге</td><td class="num" data-ratio="4.55"><b>4,55</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#FFFFFF;background:#1E7F4F">Аа 17</span></td><td><code>white</code> на <code>ok</code></td><td>Плашка «Заявка отправлена»</td><td class="num" data-ratio="5.00"><b>5,00</b> : 1</td><td>≥ 4,5</td><td>✅ AA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#7CE0A6;background:#111418">Аа 17</span></td><td><code>ok-dark</code> на <code>graphite-900</code></td><td>Успех на тёмном</td><td class="num" data-ratio="11.49"><b>11,49</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#FF8A80;background:#111418">Аа 17</span></td><td><code>err-dark</code> на <code>graphite-900</code></td><td>Ошибка на тёмном</td><td class="num" data-ratio="8.09"><b>8,09</b> : 1</td><td>≥ 4,5</td><td>✅ AA · AAA</td></tr>
+    <tr><td><span class="ds-pair" style="color:#8E877B;background:#FFFFFF">Аа 17</span></td><td><code>field-border</code> на <code>white</code></td><td>Рамка поля (не текст, WCAG 1.4.11)</td><td class="num" data-ratio="3.56"><b>3,56</b> : 1</td><td>≥ 3 (не текст)</td><td>✅ AA</td></tr>
+  </tbody>
+</table></div>
+<!-- /gen:contrast -->
+  </div>
+</section>
+
+<section class="ds-sec" id="type">
+  <div class="container">
+    <h2>4. Шрифт</h2>
+    <div class="ds-grid-2">
+      <div class="ds-demo">
+        <span class="ds-label">Manrope · SIL OFL 1.1 · свои файлы, без Google Fonts</span>
+        <p style="font-size:56px;font-weight:800;line-height:1;letter-spacing:-.03em;margin:0 0 12px">Аа Бб 319 ₽</p>
+        <p style="margin:0">АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ<br>абвгдеёжзийклмнопрстуфхцчшщъыьэюя<br>ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 «» — № м² ₽</p>
+      </div>
+      <div class="ds-demo">
+        <span class="ds-label">Начертания</span>
+        <p style="font-weight:400;margin:0 0 4px">400 — текст, подписи, поля</p>
+        <p style="font-weight:700;margin:0 0 4px">700 — подзаголовки, кнопки, метки</p>
+        <p style="font-weight:800;margin:0 0 12px">800 — заголовки, цена, логотип</p>
+        <p class="small muted" style="margin:0">Файлы: <code>manrope-cyrillic-wght-normal.woff2</code>, <code>manrope-latin-wght-normal.woff2</code> (вариативные, 15 и 25 КБ), <code>font-display: swap</code>, кириллица — с предзагрузкой. Запасной шрифт: system-ui, Segoe UI, Roboto, Arial.</p>
+      </div>
+    </div>
+    <h3>Шкала</h3>
+<!-- gen:type -->
+<div class="table-wrap"><table class="ds-table">
+  <thead><tr><th>Образец (1440)</th><th>Стиль</th><th>360 / 1440</th><th>Начертание</th><th>Интерлиньяж</th><th>Трекинг</th><th>Где</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ds-type" style="font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-0.03em">Свет на графите</span></td><td><code>display</code></td><td>34 / 64 px</td><td>800</td><td>1,05</td><td>-0.03em</td><td>H1 первого экрана</td></tr>
+    <tr><td><span class="ds-type" style="font-size:48px;font-weight:800;line-height:1.1;letter-spacing:-0.02em">Свет на графите</span></td><td><code>h1</code></td><td>30 / 48 px</td><td>800</td><td>1,1</td><td>-0.02em</td><td>H1 внутренних страниц</td></tr>
+    <tr><td><span class="ds-type" style="font-size:36px;font-weight:800;line-height:1.15;letter-spacing:-0.02em">Свет на графите</span></td><td><code>h2</code></td><td>24 / 36 px</td><td>800</td><td>1,15</td><td>-0.02em</td><td>Заголовок секции</td></tr>
+    <tr><td><span class="ds-type" style="font-size:21px;font-weight:700;line-height:1.25;letter-spacing:-0.01em">Свет на графите</span></td><td><code>h3</code></td><td>19 / 21 px</td><td>700</td><td>1,25</td><td>-0.01em</td><td>Карточка, шаг</td></tr>
+    <tr><td><span class="ds-type" style="font-size:20px;font-weight:400;line-height:1.5;letter-spacing:0">Свет на графите</span></td><td><code>lead</code></td><td>17 / 20 px</td><td>400</td><td>1,5</td><td>0</td><td>Подзаголовок, УТП</td></tr>
+    <tr><td><span class="ds-type" style="font-size:17px;font-weight:400;line-height:1.6;letter-spacing:0">Свет на графите</span></td><td><code>body</code></td><td>16 / 17 px</td><td>400</td><td>1,6</td><td>0</td><td>Текст</td></tr>
+    <tr><td><span class="ds-type" style="font-size:14px;font-weight:400;line-height:1.45;letter-spacing:0">Свет на графите</span></td><td><code>small</code></td><td>14 / 14 px</td><td>400</td><td>1,45</td><td>0</td><td>Подписи, подсказки, крошки</td></tr>
+    <tr><td><span class="ds-type" style="font-size:13px;font-weight:800;line-height:1.3;letter-spacing:0.12em">ЭТАП 2 ИЗ 5</span></td><td><code>eyebrow</code></td><td>12 / 13 px</td><td>800</td><td>1,3</td><td>0.12em</td><td>Надзаголовок прописными</td></tr>
+    <tr><td><span class="ds-type" style="font-size:40px;font-weight:800;line-height:1;letter-spacing:-0.02em">12 480 ₽</span></td><td><code>price</code></td><td>28 / 40 px</td><td>800</td><td>1</td><td>-0.02em</td><td>Цена и счётчик калькулятора (tabular-nums)</td></tr>
+  </tbody>
+</table></div>
+<!-- /gen:type -->
+    <h3>Набор</h3>
+    <ul>
+      <li>Кавычки «ёлочки», внутри — „лапки“; тире — длинное с пробелами; дефис в «MSD-плёнка».</li>
+      <li>Неразрывный пробел перед ₽, м², мм, %, внутри «пн–пт», в номере телефона и в числах от 10 000: <b>15 000 ₽</b>.</li>
+      <li>Цены и счётчики — <code>font-variant-numeric: tabular-nums</code>, чтобы цифры не прыгали.</li>
+      <li>Заголовки — без точки в конце, не больше двух строк на 360 px; переносы по слогам — только в узких карточках.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="ds-sec" id="grid">
+  <div class="container">
+    <h2>5. Сетка, радиусы, отступы</h2>
+    <div class="table-wrap"><table class="ds-table">
+      <thead><tr><th>Токен</th><th>Значения</th><th>Где</th></tr></thead>
+      <tbody>
+        <tr><td>Ширины макетов</td><td>360 · 768 · 1200 · 1440 px</td><td>Колонки: 1 → 2 → 3–4; контейнер до 1200 px, поля 16 / 24 px</td></tr>
+        <tr><td>Отступы</td><td>4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 px</td><td>Секции: 48 px на 360, 96 px на 1440</td></tr>
+        <tr><td>Радиусы</td><td>10 · 14 · 22 · 999 px</td><td>Поля и кнопки · карточки · фото первого экрана · чипы</td></tr>
+        <tr><td>Тени</td><td><code>--lift</code>, <code>--glow</code></td><td>Подъём карточки; янтарное свечение — только у светового элемента</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="ds-sec" id="photo">
+  <div class="container">
+    <h2>6. Фото, свет, голос</h2>
+    <div class="ds-grid-2">
+      <div>
+        <h3>Фото</h3>
+        <ul>
+          <li>Главный герой кадра — потолок: съёмка с уровня глаз или чуть ниже, потолок занимает не меньше трети кадра.</li>
+          <li>Тёплый вечерний свет 3000–4000 K, включены линии и споты; без вспышки.</li>
+          <li>Реальные объекты бригады с площадью и ценой (ТЗ 2.6.4). Сейчас в макетах — фото из открытых фотобанков с указанием авторов; их заменят фото заказчика (Q22).</li>
+          <li>Без людей в кадре, кроме мастера за работой; без чужих логотипов.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Голос</h3>
+        <ul>
+          <li>Коротко, на «вы», цифрами: «за 1 день», «от 319 ₽/м²», «цена в договоре».</li>
+          <li>Шутки — 8 мест из ТЗ 2.1.3, не больше одной на экран; в SEO-текстах, юридических блоках и ошибках форм — без юмора. Список — <a href="../../docs/stage-3/mikrokopirajting.md">микрокопирайтинг</a>.</li>
+          <li>Ошибки — что случилось и что сделать: «Проверьте номер: в нём 10 цифр после +7».</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · критерий F3 · источник цветов и шкал — <a href="tokens.json">tokens.json</a> · стили — <a href="assets/design.css">design.css</a></div></footer>
+</body>
+</html>
