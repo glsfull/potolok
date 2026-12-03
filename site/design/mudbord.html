@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Мудборд: 3 направления — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Мудборд этапа 3 (F3, задача #19), ТЗ 2.6.12 «Процесс дизайна», шаг 1: «3 направления × 8–10 референсов
+     (включая 3D и анимацию); выбирает заказчик». Референсы — собственные композиции (CSS/SVG), фото CC0 из
+     staging/theme/potolki/image/photo (лицензии — credits.html) и постеры 3D-сцены examples/ceiling-3d.
+     Чужие сайты и картинки с Pinterest/Behance не копируются: права на них не наши. -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html" aria-current="page">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.6.12, шаг 1 · 2.7.1 · мудборд</span>
+    <h1>Мудборд: три направления</h1>
+    <p class="lead">Три разных ответа на вопрос «как должен выглядеть сайт, после которого хочется заказать потолок». У каждого — палитра, шрифт, характер фото, 3D и движение: по 10 референсов. Рекомендуем направление A «Свет на графите» — по нему уже сделаны брендбук, UI-кит и макеты; B и C оставлены для честного выбора.</p>
+    <p><span class="ds-status is-wait">Ждёт выбора заказчиком (F3 п. 1)</span></p>
+    <div class="ds-note">
+      <p><b>Откуда картинки.</b> Фото — свободные (CC0, список и ссылки на источники в <a href="../staging/theme/potolki/image/photo/credits.html">credits.html</a>), 3D — постеры нашей сцены <a href="../../examples/ceiling-3d/index.html">examples/ceiling-3d</a>, остальное нарисовано здесь же на CSS и SVG. Скриншоты чужих сайтов в мудборд не берём: их нельзя показать клиенту без прав, а «как у конкурента» — не цель. На этапе 7 фото заменяются на фото объектов заказчика (вопрос 22 анкеты).</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec">
+  <div class="container">
+
+    <article class="mood-dir is-rec" id="a">
+      <header><h2>A. «Свет на графите»</h2><span class="ds-status is-ok">рекомендуем</span></header>
+      <p><b>Идея:</b> потолок — это свет. Тёмный графит как вечерняя комната, по нему — тёплая янтарная световая линия, как LED-профиль в потолке. Светлые «бумажные» секции для чтения и цен. Ощущение — дорогой, но понятный ремонт; сайт сам «включает свет».</p>
+      <div class="mood-pal"><span style="--c:#111418">#111418</span><span style="--c:#1A1F26">#1A1F26</span><span style="--c:#F6F4F0">#F6F4F0</span><span style="--c:#F2A93B">#F2A93B</span><span style="--c:#FFC76A">#FFC76A</span><span style="--c:#8A4F00">#8A4F00</span></div>
+      <ul class="mood-grid">
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/lines-400.webp)"><figcaption><b>Фото · световые линии</b>свет в потолке как главный герой</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#111418;--fg:#F6F4F0"><span class="mt-word" style="font-size:40px">Свет<br><span style="color:#FFC76A">на графите</span></span><figcaption><b>Шрифт · Manrope 800</b>плотные заголовки, −2 % трекинг</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#111418" id="mood-a-line"><span class="mo-line play" style="top:38%"></span><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><path d="M20 160h160" stroke="#262D36" stroke-width="2"/><path d="M40 160V90h120v70" fill="none" stroke="#262D36" stroke-width="2"/></svg><figcaption><b>Анимация · линия M1</b>загорается за 400 мс <button class="btn btn-sm btn-ghost" type="button" data-replay="#mood-a-line">Повторить</button></figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../../examples/ceiling-3d/posters/room.webp)"><figcaption><b>3D · комната в разрезе</b>тёплый свет, мягкие тени, без «пластика»</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/glossy-400.webp)"><figcaption><b>Фото · глянец вечером</b>отражение ламп = «вау» без слов</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#F6F4F0"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><rect x="34" y="34" width="132" height="104" rx="14" fill="#fff" stroke="#F2A93B" stroke-width="2.5"/><rect x="48" y="50" width="104" height="44" rx="8" fill="#EFEBE4"/><rect x="48" y="104" width="60" height="8" rx="4" fill="#161A20"/><rect x="48" y="118" width="38" height="8" rx="4" fill="#8A4F00"/></svg><figcaption><b>UI · карточка с янтарной рамкой</b>наведение = «зажгли» карточку</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/float-400.webp)"><figcaption><b>Фото · парящий потолок</b>щель света по периметру</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#1A1F26;--fg:#F6F4F0"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><rect x="40" y="70" width="120" height="44" rx="22" fill="#F2A93B"/><text x="100" y="98" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="800" font-size="15" fill="#111418">от 319 ₽/м²</text><ellipse cx="100" cy="120" rx="58" ry="8" fill="#FFC76A" opacity=".25"/></svg><figcaption><b>UI · бейдж цены</b>цена видна на первом экране</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#111418;display:grid;place-items:center"><span style="display:flex;gap:26px;margin-bottom:40px"><span class="mo-ping"></span><span class="mo-ping"></span></span><figcaption><b>Анимация · точки 3D M11</b>мягкий пульс 2,4 с — «нажми меня»</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../../examples/ceiling-3d/posters/floating.webp)"><figcaption><b>3D · шаг «парящий»</b>подсветка включается по шагам</figcaption></figure></li>
+      </ul>
+      <p class="small muted" style="padding-bottom:20px"><b>Риски и ответ:</b> тёмные сайты бывают «мрачными» — поэтому тёмные только первый экран, 3D и подвал, остальное светлое; янтарь на светлом даёт контраст 2:1 — для текста на светлом взят тёмный янтарь #8A4F00 (7,1:1), см. <a href="brendbuk.html#contrast">контрасты</a>.</p>
+    </article>
+
+    <article class="mood-dir" id="b">
+      <header><h2>B. «Тёплая бумага»</h2><span class="ds-status">альтернатива</span></header>
+      <p><b>Идея:</b> спокойный «журнальный» интерьерный стиль. Светлая бумага, графитовый текст, ореховый акцент, много воздуха, крупные фото комнат днём. Ощущение — уют и вкус, как каталог мебели. Меньше «вау», больше доверия у аудитории 45+.</p>
+      <div class="mood-pal"><span style="--c:#F3EEE6">#F3EEE6</span><span style="--c:#E6DDD0">#E6DDD0</span><span style="--c:#2B2B2B">#2B2B2B</span><span style="--c:#7A4E1D">#7A4E1D</span><span style="--c:#B9A58C">#B9A58C</span><span style="--c:#FFFFFF">#FFFFFF</span></div>
+      <ul class="mood-grid">
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/matte-400.webp)"><figcaption><b>Фото · матовый днём</b>мягкий дневной свет, без бликов</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#F3EEE6;--fg:#2B2B2B"><span class="mt-word" style="font-family:Georgia, 'Times New Roman', serif;font-weight:400;font-size:38px;letter-spacing:0">Тихо<br><i style="color:#7A4E1D">и чисто</i></span><figcaption><b>Шрифт · антиква в заголовках</b>«журнальная» подача</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/fabric-400.webp)"><figcaption><b>Фото · тканевый</b>фактура крупным планом</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#E6DDD0" id="mood-b-fade"><div class="mo-row" style="position:absolute;left:24px;right:24px;top:30px;flex-direction:column;gap:8px"><span class="mo-reveal" style="height:10px;border-radius:5px;background:#2B2B2B;width:80%"></span><span class="mo-reveal" style="height:10px;border-radius:5px;background:#B9A58C;width:65%"></span><span class="mo-reveal" style="height:10px;border-radius:5px;background:#B9A58C;width:72%"></span></div><figcaption><b>Анимация · медленное проявление</b>текст «проступает» строками <button class="btn btn-sm btn-ghost" type="button" data-replay="#mood-b-fade">Повторить</button></figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/bedroom-400.webp)"><figcaption><b>Фото · спальня</b>комната целиком, потолок — часть интерьера</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#F3EEE6"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><path d="M30 60 100 30l70 30v100H30Z" fill="#fff" stroke="#2B2B2B" stroke-width="1.5"/><path d="M30 60h140" stroke="#7A4E1D" stroke-width="3"/><path d="M60 160v-50h30v50M120 95h30v25h-30Z" fill="none" stroke="#2B2B2B" stroke-width="1.5"/></svg><figcaption><b>Иллюстрация · линия от руки</b>тонкий контур, ореховый акцент</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#E6DDD0;display:grid;place-items:center"><span class="d3-ball" style="--c:#D9CBB6;--spec:.35;--hl:8;--soft:30;width:110px;height:110px;margin-bottom:40px"></span><figcaption><b>3D · «глина»</b>матовые материалы без бликов, рассеянный свет</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/kids-400.webp)"><figcaption><b>Фото · детская</b>тепло, семья, безопасность</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#FFFFFF"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><rect x="30" y="40" width="140" height="120" rx="4" fill="#F3EEE6" stroke="#B9A58C"/><text x="44" y="70" font-family="Georgia, serif" font-size="16" fill="#2B2B2B">Матовый</text><text x="44" y="92" font-family="Georgia, serif" font-size="12" fill="#7A4E1D">от 319 ₽ за м²</text><path d="M44 112h80M44 124h64M44 136h72" stroke="#B9A58C" stroke-width="3" stroke-linecap="round"/></svg><figcaption><b>UI · карточка-каталог</b>без рамок и теней, только типографика</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../../examples/ceiling-3d/posters/canvas.webp)"><figcaption><b>3D · дневной свет</b>та же сцена, свет из окна вместо LED</figcaption></figure></li>
+      </ul>
+      <p class="small muted" style="padding-bottom:20px"><b>Плюсы:</b> спокойно, «как у дизайнера интерьеров», легко читать. <b>Минусы:</b> похоже на десятки мебельных сайтов, мало «вау» (ТЗ 2.7.1 просит «вау»); антиква — второй шрифт и лишние 40–60 КБ; световые линии и подсветка — главный товар — на светлом фоне почти не видны.</p>
+    </article>
+
+    <article class="mood-dir" id="c">
+      <header><h2>C. «Инженерный чертёж»</h2><span class="ds-status">альтернатива</span></header>
+      <p><b>Идея:</b> точность и технология. Голубая калька, сетка, размерные линии, разрезы профиля и багета, моноширинные цифры. Ощущение — «эти люди знают, как устроен потолок», сильная сторона для B2B и сложных проектов (ниши, парящие, световые линии).</p>
+      <div class="mood-pal"><span style="--c:#EAF2FB">#EAF2FB</span><span style="--c:#14324F">#14324F</span><span style="--c:#1E4FA8">#1E4FA8</span><span style="--c:#7FA6D6">#7FA6D6</span><span style="--c:#FFFFFF">#FFFFFF</span><span style="--c:#E0562B">#E0562B</span></div>
+      <ul class="mood-grid">
+        <li><figure class="mood-tile" style="--bg:#EAF2FB"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><defs><pattern id="mood-grid-c" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0v10" fill="none" stroke="#7FA6D6" stroke-width=".5"/></pattern></defs><rect width="200" height="200" fill="url(#mood-grid-c)"/><path d="M30 60h140M30 60v20h12v-8h116v8h12V60" fill="none" stroke="#14324F" stroke-width="2"/><path d="M30 100h140M30 96v8M170 96v8" stroke="#1E4FA8" stroke-width="1"/><text x="100" y="94" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#1E4FA8">3 420 мм</text></svg><figcaption><b>Чертёж · разрез багета</b>сетка 10 мм, размерные линии</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#14324F;--fg:#EAF2FB"><span class="mt-word" style="font-family:ui-monospace, 'DejaVu Sans Mono', monospace;font-weight:700;font-size:26px;letter-spacing:0">S = 18,4 м²<br>P = 17,2 м<br><span style="color:#7FA6D6">h = 2,7 м</span></span><figcaption><b>Шрифт · моноширинные цифры</b>замер как в протоколе</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/install-400.webp)"><figcaption><b>Фото · монтаж</b>процесс, инструмент, руки мастера</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/level-400.webp)"><figcaption><b>Фото · лазерный уровень</b>«ровно до миллиметра»</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#EAF2FB"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 40 160 72v60l-60 32-60-32V72Z" fill="none" stroke="#14324F" stroke-width="1.5"/><path d="M40 72l60 32 60-32M100 104v60" fill="none" stroke="#14324F" stroke-width="1.5"/><path d="M40 82l60 32 60-32" fill="none" stroke="#1E4FA8" stroke-width="1" stroke-dasharray="4 3"/></svg><figcaption><b>3D · каркас</b>сцена-«проволока», слои потолка раздвигаются</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#EAF2FB" id="mood-c-line"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><path d="M30 70h140M30 70v-8M170 70v-8" stroke="#7FA6D6" stroke-width="1"/></svg><span class="mo-line play" style="top:34%;background:#1E4FA8;box-shadow:none;height:2px"></span><span style="position:absolute;left:30px;top:44%;font:12px ui-monospace, monospace;color:#1E4FA8">0 → 3 420 мм</span><figcaption><b>Анимация · «прочерчивание»</b>линия размера растёт слева направо <button class="btn btn-sm btn-ghost" type="button" data-replay="#mood-c-line">Повторить</button></figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/detector-400.webp)"><figcaption><b>Фото · закладные</b>датчики, светильники, трассы</figcaption></figure></li>
+        <li><figure class="mood-tile" style="--bg:#FFFFFF"><svg class="mt-svg" viewBox="0 0 200 200" aria-hidden="true"><rect x="28" y="40" width="144" height="120" fill="#fff" stroke="#14324F"/><path d="M28 64h144M28 88h144M28 112h144M28 136h144M100 40v120" stroke="#7FA6D6" stroke-width=".75"/><text x="36" y="57" font-family="ui-monospace, monospace" font-size="10" fill="#14324F">Полотно</text><text x="108" y="57" font-family="ui-monospace, monospace" font-size="10" fill="#14324F">MSD</text><text x="36" y="81" font-family="ui-monospace, monospace" font-size="10" fill="#14324F">Профиль</text><text x="108" y="81" font-family="ui-monospace, monospace" font-size="10" fill="#14324F">ПВХ</text><text x="36" y="105" font-family="ui-monospace, monospace" font-size="10" fill="#E0562B">Итого</text><text x="108" y="105" font-family="ui-monospace, monospace" font-size="10" fill="#E0562B">27 040 ₽</text></svg><figcaption><b>UI · смета-таблица</b>прозрачная цена по строкам</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../../examples/ceiling-3d/posters/niche.webp)"><figcaption><b>3D · ниша под шторы</b>шаг сцены как узел чертежа</figcaption></figure></li>
+        <li><figure class="mood-tile is-photo" style="--img:url(../../staging/theme/potolki/image/photo/seamless-400.webp)"><figcaption><b>Фото · бесшовный</b>большая площадь без стыков</figcaption></figure></li>
+      </ul>
+      <p class="small muted" style="padding-bottom:20px"><b>Плюсы:</b> сильное доверие к технологии, хорошо для «Для бизнеса» и сложных потолков. <b>Минусы:</b> холодно для квартиры и семьи, мало эмоции; голубой у конкурентов-«оконщиков» встречается часто; моноширинный шрифт хуже читается в длинных SEO-текстах. Лучшие идеи C — размеры, разрез, смета по строкам — уже взяты в A: <a href="maketi/vid-potolka.html#ceiling3d">3D-разрез</a> и <a href="maketi/kalkulyator.html">детализация калькулятора</a>.</p>
+    </article>
+  </div>
+</section>
+
+<section class="ds-sec" id="compare">
+  <div class="container">
+    <h2>Сравнение и рекомендация</h2>
+    <p class="muted">Оценка 1–5 по задачам ТЗ. Это мнение исполнителя; решает заказчик (ТЗ 2.6.12: «выбирает заказчик»).</p>
+    <div class="ds-scroll"><table class="ds-table">
+      <thead><tr><th>Критерий (откуда)</th><th>A. Свет на графите</th><th>B. Тёплая бумага</th><th>C. Инженерный чертёж</th></tr></thead>
+      <tbody>
+        <tr><td>«Вау» и запоминаемость (2.7.1)</td><td class="num">5</td><td class="num">3</td><td class="num">4</td></tr>
+        <tr><td>Показывает главный товар — свет и подсветку (2.1)</td><td class="num">5</td><td class="num">2</td><td class="num">3</td></tr>
+        <tr><td>Доверие и «дорого, но понятно»</td><td class="num">4</td><td class="num">5</td><td class="num">4</td></tr>
+        <tr><td>Читаемость длинных SEO-текстов (2.3)</td><td class="num">5 (светлые секции)</td><td class="num">5</td><td class="num">3</td></tr>
+        <tr><td>Контраст ≥ 4,5:1 без компромиссов (F3 п. 6)</td><td class="num">5</td><td class="num">5</td><td class="num">4</td></tr>
+        <tr><td>3D-сцена в том же стиле (2.4)</td><td class="num">5 (вечерний свет)</td><td class="num">3</td><td class="num">4</td></tr>
+        <tr><td>Скорость: один шрифт, без тяжёлой графики (2.6.11)</td><td class="num">5</td><td class="num">4 (+ антиква)</td><td class="num">5</td></tr>
+        <tr><td><b>Итого</b></td><td class="num"><b>34</b></td><td class="num"><b>27</b></td><td class="num"><b>27</b></td></tr>
+      </tbody>
+    </table></div>
+    <div class="ds-note" style="margin-top:16px">
+      <p><b>Рекомендация — A.</b> Только A делает главным героем свет — то, за что люди платят в парящих потолках, световых линиях и подсветке. Тёмные сцены ограничены первым экраном, 3D и подвалом, остальное — на светлом, поэтому длинные тексты читаются как в B. Из C взяты разрез, размеры и смета по строкам.</p>
+      <p><b>Если заказчик выберет B или C:</b> меняются токены цветов и шрифта в <code>tokens.json</code> → <code>design.css</code>, сетка, компоненты и тексты остаются. Оценка — 2–3 рабочих дня на перекраску макетов и проверку контрастов.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · мудборд · ТЗ 2.6.12 шаг 1. Страница служебная (noindex).</div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+</body>
+</html>

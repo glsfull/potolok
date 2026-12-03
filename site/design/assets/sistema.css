@@ -100,7 +100,7 @@ body.ds { background: var(--paper); }
 .mood-pal span::before { content: ""; width: 22px; height: 22px; border-radius: 6px; background: var(--c); border: 1px solid rgba(0, 0, 0, .12); }
 .mood-grid { list-style: none; margin: 0; padding: 0 20px 20px; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .mood-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.mood-tile { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--bg, #ddd); color: var(--fg, #111); isolation: isolate; }
+.mood-tile { margin: 0; position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--bg, #ddd); color: var(--fg, #111); isolation: isolate; }
 .mood-tile figcaption { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: var(--ink); font-size: 12px; line-height: 1.3; z-index: 2; }
 .mood-tile figcaption b { display: block; font-size: 12px; }
 .mood-tile.is-photo { background: var(--img) center / cover; }
@@ -166,3 +166,5 @@ body.ds { background: var(--paper); }
 .ds-videos figcaption { margin-top: 8px; font-size: 14px; }
 .ds-videos figcaption b { display: block; }
 .ds-videos .mo-video[width="360"] { width: auto; max-width: 100%; max-height: 520px; margin: 0 auto; }
+.mood-tile figcaption .btn { display: inline-flex; min-height: 0; margin-top: 4px; padding: 3px 10px; font-size: 12px; }
+@media (max-width: 599px) { .mood-grid { grid-template-columns: minmax(0, 1fr); } .mood-tile { aspect-ratio: 16 / 10; } }
