@@ -59,7 +59,10 @@ test('каждая страница прототипа — noindex, без вн�
   assert.match(js, /\$\$\('form\[data-form\]'\)\.forEach\(function \(form\) \{[\s\S]*?form\.addEventListener\('submit', function \(e\) \{\s*e\.preventDefault\(\);/,
     'proto.js отменяет отправку каждой формы заявки');
   for (const f of readdirSync(PROTO, { recursive: true }).filter((x) => /\.(js|css)$/.test(x))) {
-    assert.doesNotMatch(readFileSync(join(PROTO, f), 'utf8'), /\bfetch\(|XMLHttpRequest|sendBeacon|https?:\/\//, `${f}: запросы наружу`);
+    // Знак логотипа в proto.css и crm.css — SVG в data: URI; xmlns="http://www.w3.org/2000/svg" — имя
+    // пространства имён, а не запрос (как XHTML в Three.js ниже). Других адресов быть не должно.
+    const src = readFileSync(join(PROTO, f), 'utf8').replaceAll("xmlns='http://www.w3.org/2000/svg'", '');
+    assert.doesNotMatch(src, /\bfetch\(|XMLHttpRequest|sendBeacon|https?:\/\//, `${f}: запросы наружу`);
   }
 });
 
@@ -97,7 +100,22 @@ test('выкладка: /prototip/ c index.html, X-Robots-Tag, без тесто
   assert.match(r.stdout, /https:\/\/natyazhnyye-potolki\.ru\/prototip\/crm\/: 200/);
   const dest = join(w.home, 'prototip');
   assert.deepEqual(htmlFiles(dest).sort(), [...htmlFiles(PROTO), '3d/ceiling-3d/index.html'].sort());
-  for (const f of SCENE_FILES) assert.equal(readFileSync(join(dest, '3d/ceiling-3d', f), 'utf8'), readFileSync(join(SCENE, f), 'utf8'), f);
+  // Файлы — те же, что в репозитории, но ссылки на статику — с версией «?v=ХЕШ» (stamp-assets.mjs):
+  // nginx Beget кэширует .css/.mjs на неделю, без версии браузер брал новый app.mjs со старым style.css.
+  const unstamp = (s) => s.replace(/\?v=[0-9a-f]{10}/g, '');
+  for (const f of SCENE_FILES) assert.equal(unstamp(readFileSync(join(dest, '3d/ceiling-3d', f), 'utf8')), readFileSync(join(SCENE, f), 'utf8'), f);
+  const sceneHtml = readFileSync(join(dest, '3d/ceiling-3d/index.html'), 'utf8');
+  const v = sceneHtml.match(/href="style\.css\?v=([0-9a-f]{10})"/)?.[1];
+  assert.ok(v, 'style.css 3D-страницы — с версией');
+  assert.match(sceneHtml, new RegExp(`src="app\\.mjs\\?v=${v}"`));
+  assert.match(sceneHtml, /"three": "\.\/vendor\/three\/build\/three\.module\.min\.js"/, 'import map и vendor/ не трогаются');
+  const app = readFileSync(join(dest, '3d/ceiling-3d/app.mjs'), 'utf8');
+  assert.match(app, new RegExp(`from '\\./scene\\.mjs\\?v=${v}'`), 'импорты модулей — с той же версией');
+  assert.match(app, new RegExp(`import\\('\\./room3d\\.mjs\\?v=${v}'\\)`));
+  assert.match(readFileSync(join(dest, 'index.html'), 'utf8'), new RegExp(`href="assets/proto\\.css\\?v=${v}"`), 'одна версия на всю выкладку');
+  for (const f of htmlFiles(dest)) {
+    assert.match(readFileSync(join(dest, f), 'utf8'), new RegExp(`<link rel="icon" href="/catalog/view/theme/potolki/image/favicon\\.svg\\?v=${v}"`), `фавикон главной: ${f}`);
+  }
   for (const f of [...vendorFiles().map((p) => p.slice(SCENE.length + 1)), 'vendor/three/LICENSE']) {
     assert.ok(existsSync(join(dest, '3d/ceiling-3d', f)), `не выложен ${f}`);
   }
@@ -120,6 +138,7 @@ test('выкладка: /prototip/ c index.html, X-Robots-Tag, без тесто
   assert.match(ht, /^Options -Indexes$/m);
   assert.match(ht, /^AddType text\/javascript \.mjs$/m, 'модули сцены — с JS-типом');
   assert.match(ht, /Header set X-Robots-Tag "noindex, nofollow"/);
+  assert.match(ht, /<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"\s*<\/FilesMatch>/, 'страницы — без кэша на неделю');
   assert.ok(!existsSync(join(w.home, 'system/storage/.prototip-new')));
 
   r = run(w);

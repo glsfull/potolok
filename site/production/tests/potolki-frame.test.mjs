@@ -42,7 +42,7 @@ test('шапка: логотип «Натяжные потолки», телеф
   const h = noComments(twig('header'));
   const body = h.slice(h.indexOf('<body>'));
   assert.match(body, /Натяжные потолки/);
-  assert.match(body, /natyazhnyye-potolki\.ru/);
+  assert.match(body, /Natyazhnyye-potolki\.ru/);
   assert.match(h, /<script type="module" src="catalog\/view\/theme\/potolki\/javascript\/potolki\.js/, 'скрипт темы — модулем');
   assert.match(body, /href="tel:{{ telephone\|replace\(/, 'телефон — из config_telephone, ссылка tel: без пробелов и скобок');
   assert.ok(body.includes(`href="${cfg('telegram')}"`) && body.includes(`href="${cfg('whatsapp')}"`));
@@ -91,10 +91,10 @@ test('главная — длинная лента: калькулятор с ф
   const P = DEFAULT_PRICING;
   const rub = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   for (const [name, code] of [['Матовые', 'matte'], ['Сатиновые', 'satin'], ['Глянцевые', 'glossy'], ['Тканевые Descor', 'descor']]) {
-    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(P.canvas[code].tiers[0])} ₽/м²</span>`), `${name}: от ${P.canvas[code].tiers[0]} ₽/м²`);
+    assert.ok(t.includes(`<b>${name}</b> <span>от ${rub(P.canvas[code].tiers[0])} ₽/м²</span>`), `${name}: от ${P.canvas[code].tiers[0]} ₽/м²`);
   }
   for (const [name, price] of [['Теневой профиль', P.profile.shadow.pricePerM], ['Парящие, профиль с LED', P.profile.floating.pricePerM], ['Световые линии', P.items.lightLineM.price], ['Двухуровневые', P.items.secondLevelM.price], ['Бесщелевые', P.profile.seamless.pricePerM]]) {
-    assert.ok(t.includes(`<b>${name}</b><span>от ${rub(price)} ₽/пог. м</span>`), `${name}: от ${price} ₽/пог. м`);
+    assert.ok(t.includes(`<b>${name}</b> <span>от ${rub(price)} ₽/пог. м</span>`), `${name}: от ${price} ₽/пог. м`);
   }
   assert.ok(t.includes(`от ${cfg('price_from')} ₽/м²`), 'цена первого экрана — как на заглушке');
   // Минимальный выезд мастера или бригады — 15 000 ₽ (комментарий заказчика 02.12.2026).
@@ -291,22 +291,93 @@ test('фото: обложки страниц «Информации» — по 
   assert.match(t, /<img src="{{ ph }}{{ cover }}-wide\.webp" width="1200" height="450" alt="{{ alts\[cover\] }}" fetchpriority="high"/);
 });
 
-test('логотип и шапка: знак со световой линией, сетка без ячеек clearfix (регрессия замечания 02.12.2026)', () => {
+test('логотип и шапка: знак как на заглушке со световой линией, сетка без ячеек clearfix (замечания 02.12 и 03.12.2026)', () => {
   const h = twig('header');
   const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
-  // Градиент по линии нулевой высоты в objectBoundingBox не рисуется — только userSpaceOnUse.
+  // 03.12.2026, п. 15: «логотип на заглушке был красивее … сделай его таким же везде». Знак — те же фигуры,
+  // что в site/stub/private/templates/logo-mark.php (средняя янтарная линия — световая), сплошные цвета:
+  // градиент по линии нулевой высоты в objectBoundingBox не рисуется (так линия пропала 02.12.2026).
   const symbol = h.slice(h.indexOf('<symbol id="np-logo"'), h.indexOf('</symbol>', h.indexOf('<symbol id="np-logo"')));
-  assert.match(symbol, /<linearGradient id="np-logo-led"[^>]*gradientUnits="userSpaceOnUse"/);
-  assert.match(symbol, /stroke="url\(#np-logo-led\)"/);
-  assert.match(symbol, /filter="url\(#np-logo-glow\)"/);
-  assert.match(h, /<a class="np-logo"[^>]*>.*<use href="#np-logo"\/>/);
-  assert.match(twig('footer'), /<a class="np-footer__logo"[^>]*>.*<use href="#np-logo"\/>/);
+  const shapes = (svg) => (svg.match(/<(rect|path) [^>]*\/>/g) || []).map((x) => x.replace(/ class="[^"]*"/, ''));
+  const stubMark = read('site/stub/private/templates/logo-mark.php');
+  assert.equal(shapes(symbol).length, 4);
+  assert.deepEqual(shapes(symbol), shapes(stubMark), 'знак темы = знак заглушки');
+  assert.match(symbol, /<path d="M11 20h18" stroke="#FFC76A"/, 'световая линия в знаке');
+  assert.doesNotMatch(symbol, /url\(#|<filter|Gradient/, 'без градиентов и фильтров');
+  assert.match(h, /<a class="np-logo"[^>]*><svg class="np-logo__mark" width="40" height="40"[^>]*><use href="#np-logo"\/><\/svg><span class="np-logo__text"><b>Натяжные потолки<\/b> <small>Natyazhnyye-potolki\.ru<\/small>/);
+  assert.match(twig('footer'), /<a class="np-footer__logo"[^>]*><svg class="np-logo__mark" width="40" height="40"[^>]*><use href="#np-logo"\/><\/svg><span class="np-footer__logo-text"><b>Натяжные потолки<\/b> <span>Natyazhnyye-potolki\.ru<\/span>/);
+  // Начертание — как .logo__name / .logo__domain заглушки: 16 px / 800 и 12 px #A9B0BB, знак без ореола.
+  const rule = (sel) => (css.match(new RegExp(`^${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`, 'm')) || [])[1] || '';
+  for (const sel of ['.np-logo__text b', '.np-footer__logo b']) assert.match(rule(sel), /font-size: 16px; font-weight: 800/, sel);
+  for (const sel of ['.np-logo__text small', '.np-footer__logo-text > span']) assert.match(rule(sel), /font-size: 12px; color: #A9B0BB/, sel);
+  assert.equal(rule('.np-logo__mark').trim(), 'flex: none;', 'знак без тени и поворота');
+  const stubCss = read('site/stub/public_html/assets/css/site.css');
+  assert.match(stubCss, /\.logo__domain \{ font-size: \.75rem; color: var\(--muted-dark\); \}/);
+  assert.match(stubCss, /--muted-dark: #A9B0BB;/);
   assert.match(css, /\.np-header::after \{[^}]*var\(--led\)/, 'световая линия под шапкой');
   // Bootstrap 3: .container::before/::after (clearfix) становились ячейками grid/flex — текст первого
   // экрана уезжал во вторую колонку, форма — на следующую строку.
   assert.match(css, /\.container\[class\*="np-"\]::before, \.container\[class\*="np-"\]::after \{ content: none; display: none; \}/);
   // 1200–1299 px: телефон в шапке выталкивал кнопку за край.
   assert.match(css, /@media \(max-width: 1299px\) \{\s*\.np-phone \{ display: none; \}/);
+});
+
+test('десктоп как на заглушке (замечание заказчика 03.12.2026): меню в одну строку, яркая световая линия, блоки не наезжают на неё', () => {
+  const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
+  const rule = (sel) => {
+    const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`));
+    assert.ok(m, `нет правила ${sel}`);
+    return m[1];
+  };
+  // 1. Меню — одной строкой: пункты не переносятся, на 992–1199 px шапка ужата и не вылезает за край
+  //    (было: переполнение 62 px на 992 и 8 px на 1100, experiments/nav_one_line.mjs).
+  assert.match(rule('.np-nav__link'), /white-space: nowrap/);
+  const mid = css.match(/@media \(min-width: 992px\) and \(max-width: 1199px\) \{([\s\S]*?)\n\}/);
+  assert.ok(mid, 'отдельные размеры шапки для 992–1199 px');
+  assert.match(mid[1], /\.np-nav__link \{[^}]*padding: 8px 7px;[^}]*font-size: 14px/);
+  assert.match(mid[1], /\.np-bar__actions \.np-btn \{/);
+  // Световая линия под шапкой и под первым экраном — как .hero__light заглушки: 3 px, тёплый центр
+  // #FFE7BD и двойное свечение; под шапкой — конус света.
+  const stub = read('site/stub/public_html/assets/css/site.css');
+  assert.match(stub, /#FFE7BD/, 'цвет центра линии — из заглушки');
+  for (const sel of ['.np-header::after', '.np-hero::after']) {
+    const r = rule(sel);
+    assert.match(r, /height: 3px/, `${sel}: 3 px`);
+    assert.match(r, /linear-gradient\(90deg, transparent 0%, var\(--led\) 20%, #FFE7BD 50%, var\(--led\) 80%, transparent 100%\)/, `${sel}: градиент заглушки`);
+    assert.match(r, /box-shadow: 0 0 18px 2px rgba\(255, 199, 106, \.75\)/, `${sel}: яркое свечение`);
+  }
+  assert.match(rule('.np-header::before'), /radial-gradient\(60% 100% at 50% 0%/);
+  // 3. Карточки «12 лет / 3 года / 15 000 ₽» — под линией, а не поверх неё (было margin-top: -28px).
+  const strip = rule('.np-strip');
+  const mt = Number(strip.match(/margin-top: (-?\d+)px/)?.[1]);
+  assert.ok(mt >= 0, `.np-strip margin-top ${mt} px — карточки не наезжают на линию`);
+  // 4–10. Колонки «текст + фото/форма» выровнены по верху; фото замера — на высоту колонки.
+  assert.match(rule('.np-split'), /align-items: start/);
+  assert.match(css, /@media \(min-width: 992px\) \{\s*\.np-sec--zamer \.np-split \{ align-items: stretch; \}/);
+  // 11. Подвал: «Натяжные потолки Natyazhnyye-potolki.ru» — с пробелом (при копировании и для читалок).
+  assert.match(twig('footer'), /<b>Натяжные потолки<\/b> <span>Natyazhnyye-potolki\.ru<\/span>/);
+  for (const name of ['header', 'footer', 'home']) {
+    assert.doesNotMatch(twig(name), /<\/b><(span|small)|<\/span><small/, `${name}: слова в соседних тегах не слипаются`);
+  }
+});
+
+test('фавикон (замечание 14): одна иконка на всех страницах — тема, прототипы, CRM, 3D, /favicon.ico', () => {
+  const icons = ['favicon.svg', 'favicon-120.png', 'apple-touch-icon.png', 'favicon.ico'];
+  for (const f of icons) statSync(join(THEME, 'image', f));
+  assert.ok(readFileSync(join(THEME, 'image/favicon.ico')).equals(readFileSync(join(ROOT, 'site/stub/public_html/favicon.ico'))), 'favicon.ico — как на заглушке');
+  assert.equal(read('site/stub/public_html/favicon.svg'), read('site/staging/theme/potolki/image/favicon.svg'), 'favicon.svg — как на заглушке');
+  assert.match(read('site/production/server/theme-remote.sh'), /cp "\$ICO" favicon\.ico/, '/favicon.ico в корне ставит theme.sh');
+  const pages = [
+    ...readdirSync(join(ROOT, 'site/prototypes'), { recursive: true }).filter((f) => f.endsWith('.html') && !f.startsWith('tests')).map((f) => `site/prototypes/${f}`),
+    'examples/ceiling-3d/index.html',
+  ];
+  assert.ok(pages.length >= 18, `страниц: ${pages.length}`);
+  for (const p of pages) {
+    const h = read(p);
+    assert.match(h, /<link rel="icon" href="\/catalog\/view\/theme\/potolki\/image\/favicon\.svg" type="image\/svg\+xml">/, `${p}: favicon.svg темы`);
+    assert.match(h, /<link rel="icon" href="\/catalog\/view\/theme\/potolki\/image\/favicon-120\.png" type="image\/png" sizes="120x120">/, `${p}: png 120`);
+    assert.match(h, /<link rel="apple-touch-icon" href="\/catalog\/view\/theme\/potolki\/image\/apple-touch-icon\.png">/, `${p}: apple-touch-icon`);
+  }
 });
 
 test('potolki-frame.sql: данные магазина — как на заглушке и в ТЗ 2.4; демо-модули сняты только с главной', () => {

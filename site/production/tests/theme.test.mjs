@@ -201,7 +201,19 @@ test('MODE=potolki на боевом состоянии #9: файлы темы,
   // Файлы — те же, что в репозитории; временный каталог убран.
   const dest = join(w.home, 'catalog/view/theme/potolki');
   assert.deepEqual(filesOf(dest), filesOf(POTOLKI));
-  for (const f of ['template/common/header.twig', 'stylesheet/potolki.css']) assert.equal(read(join(dest, f)), read(join(POTOLKI, f)));
+  assert.equal(read(join(dest, 'stylesheet/potolki.css')), read(join(POTOLKI, 'stylesheet/potolki.css')));
+  // Ссылки на статику в шаблонах — с версией «?v=ХЕШ» (stamp-assets.mjs): nginx Beget кэширует .css/.js
+  // на неделю, и без версии браузер после выкладки показывал новую разметку со старым potolki.css.
+  const header = read(join(dest, 'template/common/header.twig'));
+  assert.equal(header.replace(/\?v=[0-9a-f]{10}/g, ''), read(join(POTOLKI, 'template/common/header.twig')));
+  const v = header.match(/href="catalog\/view\/theme\/potolki\/stylesheet\/potolki\.css\?v=([0-9a-f]{10})"/)?.[1];
+  assert.ok(v, 'potolki.css — с версией');
+  assert.match(header, new RegExp(`src="catalog/view/theme/potolki/javascript/potolki\\.js\\?v=${v}"`));
+  assert.match(header, new RegExp(`href="catalog/view/theme/potolki/image/favicon\\.svg\\?v=${v}"`));
+  assert.match(read(join(dest, 'javascript/potolki.js')), new RegExp(`from '\\./calculator\\.js\\?v=${v}'`), 'импорт калькулятора — с той же версией');
+  // /favicon.ico в корне — та же иконка, что в <head> (было 404).
+  assert.ok(readFileSync(join(w.home, 'favicon.ico')).equals(readFileSync(join(POTOLKI, 'image/favicon.ico'))));
+  assert.match(r.stdout, /favicon\.ico в корне сайта обновлён/);
   assert.ok(!existsSync(join(w.home, 'system/storage/.theme-potolki-new')));
 
   // Без theme_default_status витрина ocStore останавливается — все 26 настроек должны появиться.

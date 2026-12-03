@@ -52,7 +52,14 @@ OCSTORE_B64=''
 if [ "$MODE" = potolki ]; then
   [ -f "$ROOT/site/staging/theme/potolki/template/common/header.twig" ] \
     || { echo "нет site/staging/theme/potolki/template/common/header.twig" >&2; exit 1; }
-  THEME_B64="$(tar czf - -C "$ROOT/site/staging/theme" potolki | base64 | tr -d '\n')"
+  # Ссылки на CSS/JS/иконки в шаблонах — с «?v=ХЕШ» (site/production/stamp-assets.mjs): nginx Beget
+  # отдаёт статику с max-age неделю, и без версии браузер после выкладки держит старый potolki.css.
+  command -v node >/dev/null || { echo "нужен node (версии статики: stamp-assets.mjs)" >&2; exit 1; }
+  THEME_TMP="$(mktemp -d)"
+  trap 'rm -rf "$THEME_TMP"' EXIT
+  cp -R "$ROOT/site/staging/theme/potolki" "$THEME_TMP/potolki"
+  node "$HERE/stamp-assets.mjs" "$THEME_TMP/potolki"
+  THEME_B64="$(tar czf - -C "$THEME_TMP" potolki | base64 | tr -d '\n')"
   [ -f "$ROOT/site/staging/ocstore/catalog/controller/api/np/lead.php" ] \
     || { echo "нет site/staging/ocstore/catalog/controller/api/np/lead.php" >&2; exit 1; }
   OCSTORE_B64="$(tar czf - -C "$ROOT/site/staging/ocstore" . | base64 | tr -d '\n')"
@@ -71,7 +78,7 @@ case "$MODE" in
   unishop2) MARK='catalog/view/theme/unishop2/' ;;
 esac
 PAGE="$(mktemp)"
-trap 'rm -f "$PAGE"' EXIT
+trap 'rm -f "$PAGE"; [ -z "${THEME_TMP:-}" ] || rm -rf "$THEME_TMP"' EXIT
 CODE="$(curl -sS -o "$PAGE" -w '%{http_code}' --max-time 60 "https://$SITE_HOST/")" || CODE=000
 if [ "$CODE" = 200 ] && grep -qF "$MARK" "$PAGE"; then
   echo "витрина https://$SITE_HOST/: 200, тема $MODE"
