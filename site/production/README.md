@@ -39,6 +39,36 @@
 |---|---|---|---|
 | ![Главная](../../docs/screenshots/stage-2-production-frame-home-mobile.png) | ![Цены](../../docs/screenshots/stage-2-production-frame-ceny-mobile.png) | ![Калькулятор](../../docs/screenshots/stage-2-production-calc-mobile.png) | ![Окно заявки](../../docs/screenshots/stage-2-production-dialog-mobile.png) |
 
+## Замечания 03.12.2026 по компьютерной версии: «блоки разъехались», 3D «всё накладывается»
+
+**Причина.** nginx Beget отдаёт `.css`, `.js` и `.mjs` сам, мимо `.htaccess`, с заголовком `Cache-Control: max-age=604800`, то есть неделю браузер не спрашивает сервер. Адреса стилей и скриптов не менялись от выкладки к выкладке. Браузер заказчика брал новую разметку и старые файлы из кэша:
+- **главная:** прежний `potolki.css` давал пустую первую ячейку сетки, и форма уезжала под текст, а блоки — со своих мест;
+- **3D-страница:** новый `app.mjs` со старым `style.css` давал сцену на весь экран без рамки фото.
+
+Оба вида воспроизводятся подменой стилей: `experiments/stale_css_repro.mjs` и `OLD_CSS=… experiments/shot_3d_step.mjs`.
+
+**Исправление.**
+1. **Версии статики** — `stamp-assets.mjs`. `theme.sh` и `prototypes.sh` перед отправкой на сервер дописывают `?v=ХЕШ` к ссылкам на свои CSS, JS, модули и иконки. Хеш — по содержимому всех файлов. Изменился файл — изменился адрес, и браузер берёт свежую версию; пока файлы те же, кэш работает как раньше.
+2. **Страницы `/prototip/*.html`** отдаются с `Cache-Control: no-cache`, поэтому ссылки с новой версией видны сразу.
+3. **По пунктам замечания** (`potolki.css`, шаблоны):
+   - меню в одну строку на всех ширинах от 992 до 2560 px, на 992–1199 — компактное;
+   - яркая световая линия под шапкой и под первым экраном — как на заглушке: 3 px, градиент `#FFE7BD`, свечение;
+   - карточки преимуществ — под линией, а не на ней;
+   - колонки секций выровнены по верху, фото «Бесплатного замера» тянется на высоту блока;
+   - пробел в логотипе подвала: «Натяжные потолки natyazhnyye-potolki.ru».
+4. **Фавикон главной** — на всех прототипах, экранах CRM и 3D-странице. `theme.sh` кладёт `favicon.ico` темы в корень сайта, прежний сохраняется в `system/storage/backup-theme/`.
+
+Проверено на боевом сайте после выкладки 03.12.2026:
+- в HTML — `potolki.css?v=…`, `style.css?v=…`, `app.mjs?v=…`;
+- `/favicon.ico` — 200;
+- меню в одну строку на ширинах 992–2560 (`experiments/nav_one_line.mjs`);
+- 3D-шаг 2 на 1920 и 2576 px — фото в рамке, как в `stage-2-3d-photo-desktop.png`.
+
+| До: старые стили из кэша | После |
+|---|---|
+| ![до](../../docs/screenshots/issue-9-desktop-before-stale-css.png) | ![после](../../docs/screenshots/issue-9-desktop-after-home.png) |
+| ![3D до](../../docs/screenshots/issue-9-3d-before-stale-css.png) | ![3D после](../../docs/screenshots/issue-9-3d-after-2576.png) |
+
 ## Состояние на 02.12.2026, ночь: default + naketano, каркас этапа 2
 
 История: до 03.12.2026 тема называлась `naketano`, файлы — `naketano-frame.sql`, `naketano-frame.test.mjs`; теперь `potolki`.
@@ -201,6 +231,8 @@ NODE_PATH=$(npm root -g) SHOT_TAG=potolki node experiments/production_storefront
 - при `MODE=potolki` выкладывает `site/staging/theme/potolki` в `catalog/view/theme/potolki` (прошлую версию — в `system/storage/backup-theme/`) и PHP-оверлей `site/staging/ocstore/` (приём заявок `api/np/lead`) после `php -l` с копией прежних файлов, прежний каталог `naketano` убирает в резерв, создаёт недостающие настройки темы `default` и переключает тему витрины;
 - при `MODE=unishop2` возвращает Unishop2, ничего не удаляя;
 - **не переключает**, если модификация «Юнишоп2» в неверном состоянии. Она добавляет на главную модуль `uni_home_banner`, шаблон которого есть только в теме Unishop2: с другой темой главная отдаёт 500 (так было 02.12.2026 в 16:46:49–16:47:06 UTC);
+- перед отправкой копирует тему во временный каталог и проставляет версии статики `?v=ХЕШ` (`stamp-assets.mjs`): адреса стилей меняются с каждой выкладкой, и недельный кэш nginx не подсовывает старый `potolki.css`;
+- кладёт `image/favicon.ico` темы в корень сайта (`/favicon.ico`), прежний — в `system/storage/backup-theme/`;
 - после переключения проверяет главную: код 200 и стили выбранной темы в HTML.
 
 Журнал ошибок ocStore (каталог `storage` закрыт от FTP-пользователя) читается через админку: `ADMIN_USER=… ADMIN_PASS=… NODE_PATH=$(npm root -g) node experiments/production_error_log.mjs`. Удалять Unishop2 — только по порядку из [раздела 7](../../docs/stage-2/shablon-bez-pokupki.md#7-полное-удаление-unishop2-если-выбран-вариант-в): модуль «Настройки шаблона» при включённой модификации кладёт все страницы.
@@ -227,7 +259,7 @@ SSH_CMD=… site/production/prototypes.sh             # выложить в /pro
 SSH_CMD=… REMOVE=1 site/production/prototypes.sh    # убрать перед запуском
 ```
 
-Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` (с фото шагов `photos/` для фото-режима по умолчанию, постерами и своей копией Three.js) в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
+Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` (с фото шагов `photos/` для фото-режима по умолчанию, постерами и своей копией Three.js) в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Страницы `.html` — с `Cache-Control: no-cache`, а ссылки на стили, скрипты, модули сцены и иконки — с версией `?v=ХЕШ` (`stamp-assets.mjs`): после выкладки браузер не берёт из кэша старый `style.css` 3D-сцены. Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
 
 ### Переход на отдельную базу (по желанию)
 
@@ -252,6 +284,7 @@ site/production/
 ├── theme.sh                   тема витрины: Unishop2 или default + potolki, PHP-оверлей заявок (локально, по ssh)
 ├── sql.sh                     SQL из репозитория в базу сайта с копией таблиц и сменой префикса (локально, по ssh)
 ├── prototypes.sh              прототипы этапа 2 и 3D-сцена в /prototip/ (локально, по ssh)
+├── stamp-assets.mjs           версии статики ?v=ХЕШ в ссылках на CSS/JS/модули/иконки (вызывают theme.sh, prototypes.sh)
 ├── sql/potolki-frame.sql      данные магазина и макет «Главная» темы potolki
 ├── sql/potolki-3d-hotspots.sql  38 точек 3D-сцены (собирается: node experiments/ceiling3d_seed_sql.mjs --refresh)
 ├── sql/potolki-pages.sql      28 страниц «Информации» (собирается из pages/: node site/production/pages/build-sql.mjs)
@@ -269,6 +302,7 @@ site/production/
 ├── tests/potolki-frame.test.mjs   node:test: тема potolki — бренд, меню, главная, формы, подвал, многостраничность (npm test)
 ├── tests/potolki-pages.test.mjs   node:test: страницы «Информации» и их SQL (npm test)
 ├── tests/lead.test.mjs        node:test: приём заявок api/np/lead — проверка полей, антиспам, 405/403/422/429, письмо (npm test, нужен php)
+├── tests/stamp-assets.test.mjs  node:test: версии статики — что переписывается, что нет, повторный запуск (npm test)
 └── tests/prototypes.test.mjs  node:test: prototypes.sh, noindex и отсутствие внешних хостов в прототипах (npm test)
 ```
 
