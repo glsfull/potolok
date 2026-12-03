@@ -191,6 +191,124 @@ test('стили и картинки темы: без внешних хосто�
   }
 });
 
+// Комментарий заказчика 02.12.2026: «на страницах сайта добавить изображения ... как прототип ... нужны
+// реалистичные фото». Регрессия: главная и страницы были без единой фотографии.
+const PHOTO_DIR = join(THEME, 'image/photo');
+const PHOTOS = JSON.parse(readFileSync(join(PHOTO_DIR, 'photos.json'), 'utf8'));
+const webpSize = (file) => {
+  // RIFF/WEBP: VP8 (lossy) — размер в кадре, VP8X — в расширенном заголовке.
+  const b = readFileSync(file);
+  assert.equal(b.toString('ascii', 0, 4), 'RIFF', file);
+  assert.equal(b.toString('ascii', 8, 12), 'WEBP', file);
+  const kind = b.toString('ascii', 12, 16);
+  if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  return [1 + (b.readUInt32LE(21) & 0x3fff), 1 + ((b.readUInt32LE(21) >> 14) & 0x3fff)];
+};
+
+test('фото: главная как прототип — фото на первом экране, в карточках видов и помещений, в блоках замера, света и 3D', () => {
+  const t = noComments(twig('home'));
+  const hero = t.slice(t.indexOf('<section class="np-hero">'), t.indexOf('</section>', t.indexOf('<section class="np-hero">')));
+  const heroImg = hero.match(/<figure class="np-hero__photo">\s*<img ([^>]+)>/);
+  assert.ok(heroImg, 'на первом экране — фото справа от текста, как в prototip/glavnaya.html');
+  assert.match(heroImg[1], /fetchpriority="high"/, 'фото первого экрана — LCP: без lazy, с приоритетом');
+  assert.doesNotMatch(heroImg[1], /loading="lazy"/);
+  assert.match(heroImg[1], /width="\d+" height="\d+"/, 'размеры заданы — без сдвига вёрстки (CLS)');
+  assert.match(heroImg[1], /alt="[^"]{10,}"/);
+  // Форма первого экрана переехала в блок «Бесплатный замер» сразу после полосы фактов.
+  assert.ok(t.indexOf('id="zamer"') > t.indexOf('class="np-strip"') && t.indexOf('id="zamer"') < t.indexOf('id="types"'));
+  assert.match(t.slice(t.indexOf('id="zamer"'), t.indexOf('id="types"')), /uid: 'hero', form_id: 'zamer'/);
+  assert.equal((t.match(/class="np-card np-lift[^"]*"[^>]*><img class="np-card__img"/g) || []).length, 9, 'фото во всех 9 карточках видов');
+  assert.equal((t.match(/class="np-room np-lift"[^>]*><img class="np-room__img"/g) || []).length, 6, 'фото во всех 6 карточках помещений');
+  for (const id of ['zamer', 'lighting', 'demo3d']) {
+    const from = t.indexOf(`id="${id}"`);
+    assert.match(t.slice(from, t.indexOf('</section>', from)), /<img [^>]*src="{{ ph }}[a-z]+-\d+\.webp"/, `фото в блоке #${id}`);
+  }
+  // Ниже первого экрана — только ленивая загрузка, у каждой картинки — размеры и alt.
+  const imgs = [...t.matchAll(/<img ([^>]+)>/g)].map((m) => m[1]);
+  assert.ok(imgs.length >= 19, `картинок на главной: ${imgs.length}`);
+  for (const a of imgs.slice(1)) {
+    assert.match(a, /loading="lazy"/, a);
+    assert.match(a, /width="\d+" height="\d+"/, a);
+    assert.match(a, /alt="[^"]*"/, a);
+  }
+});
+
+test('фото: все файлы на месте, свои (без внешних хостов), WebP нужного размера, у каждого — автор и лицензия', () => {
+  const ids = new Set(PHOTOS.map((p) => p.id));
+  let refs = 0;
+  for (const name of allTwig()) {
+    const t = noComments(readFileSync(join(THEME, 'template', name), 'utf8'));
+    assert.doesNotMatch(t, /<img [^>]*src="https?:/, `${name}: картинка со стороннего хоста`);
+    for (const [, file] of t.matchAll(/{{ ph }}([a-z0-9-]+\.webp)/g)) {
+      refs += 1;
+      assert.ok(statSync(join(PHOTO_DIR, file)).size > 0, `${name}: нет image/photo/${file}`);
+    }
+  }
+  assert.ok(refs >= 40, `ссылок на фото: ${refs}`);
+  for (const p of PHOTOS) {
+    assert.match(p.license, /^(CC0 1\.0|CC BY 2\.0|CC BY-SA [34]\.0|Общественное достояние)$/, `${p.id}: лицензия ${p.license}`);
+    assert.match(p.source, /^https:\/\/(commons\.wikimedia\.org|www\.rawpixel\.com|www\.flickr\.com)\//, `${p.id}: источник`);
+    assert.ok(p.author && p.title && p.use, p.id);
+    for (const [suffix, w, h] of [['400', 400, 300], ['720', 720, 540]]) {
+      assert.deepEqual(webpSize(join(PHOTO_DIR, `${p.id}-${suffix}.webp`)), [w, h], `${p.id}-${suffix}.webp — 4:3`);
+    }
+    const [w, h] = webpSize(join(PHOTO_DIR, `${p.id}-wide.webp`));
+    assert.ok(Math.abs(w / h - 8 / 3) < 0.02, `${p.id}-wide.webp — 8:3, а не ${w}×${h}`);
+  }
+  assert.deepEqual(webpSize(join(PHOTO_DIR, 'hero-900.webp')), [900, 675]);
+  assert.deepEqual(webpSize(join(PHOTO_DIR, 'hero-600.webp')), [600, 450]);
+  // Каждое фото из image/photo описано в photos.json (новое фото без автора и лицензии не проскочит).
+  for (const f of readdirSync(PHOTO_DIR).filter((x) => x.endsWith('.webp') && !x.startsWith('hero-'))) {
+    assert.ok(ids.has(f.replace(/-(400|720|wide)\.webp$/, '')), `${f}: нет в photos.json`);
+  }
+  // Страница источников: все фото, авторы, лицензии, ссылка из подвала; не в индексе.
+  const credits = readFileSync(join(PHOTO_DIR, 'credits.html'), 'utf8');
+  assert.match(credits, /<meta name="robots" content="noindex, follow">/);
+  for (const p of PHOTOS) {
+    assert.ok(credits.includes(`href="${p.source.replace(/&/g, '&amp;')}"`), `credits.html: ${p.id}`);
+    assert.ok(credits.includes(p.license), `credits.html: лицензия ${p.id}`);
+  }
+  assert.match(credits, /иллюстрации из открытых фотобанков/);
+  const footer = noComments(twig('footer'));
+  assert.match(footer, /href="catalog\/view\/theme\/potolki\/image\/photo\/credits\.html">Источники фото</);
+  assert.match(footer, /Фото интерьеров — иллюстрации из открытых фотобанков, не наши объекты/, 'стоковое фото не выдаём за свою работу');
+});
+
+test('фото: обложки страниц «Информации» — по H1 из pages.mjs, у документов обложки нет', () => {
+  const t = noComments(twig('information/information'));
+  const covers = Object.fromEntries([...t.slice(t.indexOf('{% set covers'), t.indexOf('{% set alts')).matchAll(/'([^']+)': '([a-z]+)'/g)].map((m) => [m[1], m[2]]));
+  const alts = Object.fromEntries([...t.slice(t.indexOf('{% set alts'), t.indexOf('{% set cover ')).matchAll(/'([a-z]+)': '([^']+)'/g)].map((m) => [m[1], m[2]]));
+  const byH1 = new Map(PAGES.map((p) => [p.h1, p]));
+  for (const [h1, id] of Object.entries(covers)) {
+    assert.ok(byH1.has(h1), `обложка для «${h1}»: такого H1 нет в pages.mjs`);
+    assert.notEqual(byH1.get(h1).group, 'dokumenty', `${h1}: у документов обложки нет`);
+    assert.ok(alts[id], `${id}: нет alt`);
+    for (const f of [`${id}-wide.webp`, `${id}-720.webp`]) assert.ok(statSync(join(PHOTO_DIR, f)).size > 0, f);
+  }
+  for (const p of PAGES.filter((x) => ['vidy', 'pomeshcheniya'].includes(x.group))) assert.ok(covers[p.h1], `нет обложки: ${p.h1}`);
+  assert.ok(Object.keys(covers).length >= 23, `обложек: ${Object.keys(covers).length}`);
+  assert.match(t, /<img src="{{ ph }}{{ cover }}-wide\.webp" width="1200" height="450" alt="{{ alts\[cover\] }}" fetchpriority="high"/);
+});
+
+test('логотип и шапка: знак со световой линией, сетка без ячеек clearfix (регрессия замечания 02.12.2026)', () => {
+  const h = twig('header');
+  const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
+  // Градиент по линии нулевой высоты в objectBoundingBox не рисуется — только userSpaceOnUse.
+  const symbol = h.slice(h.indexOf('<symbol id="np-logo"'), h.indexOf('</symbol>', h.indexOf('<symbol id="np-logo"')));
+  assert.match(symbol, /<linearGradient id="np-logo-led"[^>]*gradientUnits="userSpaceOnUse"/);
+  assert.match(symbol, /stroke="url\(#np-logo-led\)"/);
+  assert.match(symbol, /filter="url\(#np-logo-glow\)"/);
+  assert.match(h, /<a class="np-logo"[^>]*>.*<use href="#np-logo"\/>/);
+  assert.match(twig('footer'), /<a class="np-footer__logo"[^>]*>.*<use href="#np-logo"\/>/);
+  assert.match(css, /\.np-header::after \{[^}]*var\(--led\)/, 'световая линия под шапкой');
+  // Bootstrap 3: .container::before/::after (clearfix) становились ячейками grid/flex — текст первого
+  // экрана уезжал во вторую колонку, форма — на следующую строку.
+  assert.match(css, /\.container\[class\*="np-"\]::before, \.container\[class\*="np-"\]::after \{ content: none; display: none; \}/);
+  // 1200–1299 px: телефон в шапке выталкивал кнопку за край.
+  assert.match(css, /@media \(max-width: 1299px\) \{\s*\.np-phone \{ display: none; \}/);
+});
+
 test('potolki-frame.sql: данные магазина — как на заглушке и в ТЗ 2.4; демо-модули сняты только с главной', () => {
   assert.equal(settingValue('config_telephone'), PHONE_SHOWN);
   assert.equal(settingValue('config_address'), cfg('address'));
