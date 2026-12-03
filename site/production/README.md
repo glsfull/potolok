@@ -227,7 +227,7 @@ SSH_CMD=… site/production/prototypes.sh             # выложить в /pro
 SSH_CMD=… REMOVE=1 site/production/prototypes.sh    # убрать перед запуском
 ```
 
-Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
+Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` (с фото шагов `photos/` для фото-режима по умолчанию, постерами и своей копией Three.js) в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
 
 ### Переход на отдельную базу (по желанию)
 
