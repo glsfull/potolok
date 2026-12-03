@@ -269,10 +269,24 @@ test('фото: все файлы на месте, свои (без внешни
     assert.ok(credits.includes(`href="${p.source.replace(/&/g, '&amp;')}"`), `credits.html: ${p.id}`);
     assert.ok(credits.includes(p.license), `credits.html: лицензия ${p.id}`);
   }
-  assert.match(credits, /иллюстрации из открытых фотобанков/);
+  assert.match(credits, /Авторы и лицензии фотографий/);
+  // Ссылка на авторов — обязательна по CC BY и CC BY-SA части фото.
   const footer = noComments(twig('footer'));
   assert.match(footer, /href="catalog\/view\/theme\/potolki\/image\/photo\/credits\.html">Источники фото</);
-  assert.match(footer, /Фото интерьеров — иллюстрации из открытых фотобанков, не наши объекты/, 'стоковое фото не выдаём за свою работу');
+});
+
+test('фото без подписи «иллюстрации из фотобанков, не наши объекты» (замечание заказчика 03.12.2026, п. 3)', () => {
+  // Подписи нет ни в подвале, ни на странице авторов, ни на 3D-странице, ни в генераторе credits.html.
+  const pages = {
+    footer: noComments(twig('footer')),
+    credits: readFileSync(join(PHOTO_DIR, 'credits.html'), 'utf8'),
+    'ceiling-3d': read('examples/ceiling-3d/index.html'),
+    build_photos: read('experiments/build_photos.py').replace(/^"""[\s\S]*?"""/, ''),
+  };
+  for (const [name, text] of Object.entries(pages)) {
+    assert.doesNotMatch(text, /иллюстрации из открытых фотобанков|не наши объекты|не объекты нашей бригады/, name);
+  }
+  assert.match(pages['ceiling-3d'], /<a href="\/catalog\/view\/theme\/potolki\/image\/photo\/credits\.html">авторы и лицензии<\/a>/);
 });
 
 test('фото: обложки страниц «Информации» — по H1 из pages.mjs, у документов обложки нет', () => {
@@ -354,6 +368,18 @@ test('десктоп как на заглушке (замечание заказ
   // 4–10. Колонки «текст + фото/форма» выровнены по верху; фото замера — на высоту колонки.
   assert.match(rule('.np-split'), /align-items: start/);
   assert.match(css, /@media \(min-width: 992px\) \{\s*\.np-sec--zamer \.np-split \{ align-items: stretch; \}/);
+  // «Свет и дополнительные работы», «3D-примерочная» (замечание 03.12.2026, 09:56, п. 1–2): фото того же
+  // размера, что соседний блок, — пара np-split--pair: колонки тянутся, фото лежит абсолютно и обрезается.
+  const t = noComments(twig('home'));
+  const sec = (id) => { const from = t.indexOf(`id="${id}"`); return t.slice(from, t.indexOf('</section>', from)); };
+  assert.match(sec('lighting'), /<div class="np-split np-split--pair">\s*<figure class="np-photo np-photo--fill">\s*<img [^>]+>\s*<\/figure>\s*<table class="np-table/,
+    'свет: фото и таблица цен — одна пара, без текста между ними');
+  assert.match(sec('lighting'), /<caption class="sr-only">/, 'подпись таблицы — для читалок: верх таблицы на одной линии с фото');
+  assert.match(sec('demo3d'), /<div class="container np-split np-split--pair">\s*<div>[\s\S]*<\/div>\s*<a class="np-demo-shot"/);
+  const pair = css.match(/@media \(min-width: 992px\) \{\n  \.np-split\.np-split--pair \{ align-items: stretch; \}([\s\S]*?)\n\}/);
+  assert.ok(pair, '.np-split.np-split--pair — выше по специфичности, чем .np-split { align-items: start }');
+  assert.match(pair[1], /\.np-split--pair > \.np-photo--fill img, \.np-split--pair > \.np-demo-shot img \{ position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; \}/);
+  assert.match(pair[1], /\.np-split--pair > \.np-table \{ align-self: start; \}/, 'высоту пары задаёт таблица');
   // 11. Подвал: «Натяжные потолки Natyazhnyye-potolki.ru» — с пробелом (при копировании и для читалок).
   assert.match(twig('footer'), /<b>Натяжные потолки<\/b> <span>Natyazhnyye-potolki\.ru<\/span>/);
   for (const name of ['header', 'footer', 'home']) {

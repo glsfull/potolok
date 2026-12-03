@@ -172,32 +172,33 @@
     </div>
   </section>
 
-  <section class="np-sec" id="lighting">
-    <div class="container np-split">
-      <div>
-        <h2>Свет и дополнительные работы</h2>
-        <figure class="np-photo np-photo--wide">
+  <section class="np-sec np-sec--lighting" id="lighting">
+    <div class="container">
+      <h2>Свет и дополнительные работы</h2>
+      <p class="np-sec__lead">Свет планируем на замере: где люстра, где точки, нужна ли подсветка. Закладные под светильники, карнизы и шкафы-купе ставим до натяжки полотна — потом ничего не придётся переделывать.</p>
+      {# Фото и таблица цен — одного размера: фото растягивается на высоту таблицы (замечание 03.12.2026). #}
+      <div class="np-split np-split--pair">
+        <figure class="np-photo np-photo--fill">
           <img src="{{ ph }}lighting-720.webp" srcset="{{ ph }}lighting-400.webp 400w, {{ ph }}lighting-720.webp 720w" sizes="(max-width: 991px) 92vw, 560px" width="720" height="540" alt="Криволинейный второй уровень потолка с тёплой подсветкой и точечными светильниками" loading="lazy" decoding="async">
         </figure>
-        <p>Свет планируем на замере: где люстра, где точки, нужна ли подсветка. Закладные под светильники, карнизы и шкафы-купе ставим до натяжки полотна — потом ничего не придётся переделывать.</p>
-        <div class="np-btns">
-          <a class="np-btn np-btn--outline" href="{{ info }}27">Освещение</a>
-          <a class="np-btn np-btn--outline" href="{{ info }}28">Все дополнительные работы</a>
-        </div>
+        <table class="np-table np-table--compact">
+          <caption class="sr-only">Цены — от, за единицу</caption>
+          <thead><tr><th scope="col">Работа</th><th scope="col">Цена</th></tr></thead>
+          <tbody>
+            <tr><td>Установка точечного светильника</td><td>от 520 ₽/шт.</td></tr>
+            <tr><td>Люстра (закладная под планку)</td><td>от 592 ₽/шт.</td></tr>
+            <tr><td>Обвод трубы</td><td>от 353 ₽/шт.</td></tr>
+            <tr><td>Скрытый карниз</td><td>от 450 ₽/пог. м</td></tr>
+            <tr><td>Гардина (потолочная шина)</td><td>от 532 ₽/пог. м</td></tr>
+            <tr><td>Светодиодная лента</td><td>от 400 ₽/пог. м</td></tr>
+            <tr><td>Демонтаж старого потолка</td><td>от 150 ₽/м²</td></tr>
+          </tbody>
+        </table>
       </div>
-      <table class="np-table np-table--compact">
-        <caption>Цены — от, за единицу</caption>
-        <thead><tr><th scope="col">Работа</th><th scope="col">Цена</th></tr></thead>
-        <tbody>
-          <tr><td>Установка точечного светильника</td><td>от 520 ₽/шт.</td></tr>
-          <tr><td>Люстра (закладная под планку)</td><td>от 592 ₽/шт.</td></tr>
-          <tr><td>Обвод трубы</td><td>от 353 ₽/шт.</td></tr>
-          <tr><td>Скрытый карниз</td><td>от 450 ₽/пог. м</td></tr>
-          <tr><td>Гардина (потолочная шина)</td><td>от 532 ₽/пог. м</td></tr>
-          <tr><td>Светодиодная лента</td><td>от 400 ₽/пог. м</td></tr>
-          <tr><td>Демонтаж старого потолка</td><td>от 150 ₽/м²</td></tr>
-        </tbody>
-      </table>
+      <div class="np-btns">
+        <a class="np-btn np-btn--outline" href="{{ info }}27">Освещение</a>
+        <a class="np-btn np-btn--outline" href="{{ info }}28">Все дополнительные работы</a>
+      </div>
     </div>
   </section>
 
@@ -238,7 +239,9 @@
   </section>
 
   <section class="np-sec np-sec--3d" id="demo3d">
-    <div class="container np-split">
+    {# Фото — на всю высоту колонки с текстом и шагами (замечание 03.12.2026: «изображение должно быть
+       равному размеру как и блок»), см. .np-split--pair в potolki.css. #}
+    <div class="container np-split np-split--pair">
       <div>
         <p class="np-eyebrow">Демо</p>
         <h2>3D-примерочная потолка</h2>
