@@ -1,9 +1,10 @@
 // Генерируемые куски страниц дизайн-системы этапа 3 (F3, задача #19) из site/design/tokens.json:
-// таблицы цветов, контрастов и шрифтовой шкалы в brendbuk.html и ui-kit.html.
+// общая шапка-навигация всех страниц, таблицы цветов, контрастов и шрифтовой шкалы, набор иконок
+// (он же пишется спрайтом assets/ikonki.svg для темы).
 // Куски стоят между метками <!-- gen:имя --> … <!-- /gen:имя -->, остальной текст страниц пишется руками.
 //   node site/design/build-sistema.mjs          # перегенерировать
 //   node site/design/build-sistema.mjs --check  # проверить, что страницы не отстали от tokens.json (npm test)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,25 +72,81 @@ ${rows.join('\n')}
 </table></div>`;
 }
 
-export const GEN = { colors: colorsHtml, contrast: contrastHtml, type: typeHtml };
-export const PAGES_WITH_GEN = ['brendbuk.html', 'ui-kit.html'];
+// Страницы дизайн-системы и пункты навигации (порядок = порядок в шапке)
+export const NAV = [
+  ['index.html', 'Этап 3'], ['brendbuk.html', 'Брендбук'], ['mudbord.html', 'Мудборд'], ['koncept.html', 'Концепт главной'],
+  ['ui-kit.html', 'UI-кит'], ['maketi/index.html', 'Макеты'], ['sostoyaniya.html', 'Состояния'], ['motion.html', 'Motion'],
+  ['3d-stil.html', '3D-стиль']
+];
+export const PAGES_WITH_GEN = NAV.map(([f]) => f).filter((f) => !f.includes('/'));
 
-export function fill(html) {
+export function navHtml(file) {
+  return `<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      ${NAV.map(([f, t]) => `<a href="${f}"${f === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}
+    </nav>
+  </div>
+</header>`;
+}
+
+// Иконки: 24×24, обводка 1.75, currentColor, скруглённые концы — в тон знаку (линии со скруглением)
+export const ICONS = {
+  phone: ['Телефон', '<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z"/>'],
+  chat: ['Написать', '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A2.5 2.5 0 0 1 4 14.5Z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>'],
+  ruler: ['Замер', '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/>'],
+  calc: ['Калькулятор', '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15v2.5M8.5 17.5h.01M12 17.5h.01"/>'],
+  ceiling: ['Потолок', '<path d="M3 5h18"/><path d="M5.5 9h13" stroke-width="2.5"/><path d="M8 13h8" opacity=".5"/><path d="M4 19h16"/>'],
+  light: ['Световая линия', '<path d="M3 9h18"/><path d="M6 13h12" stroke-width="2.5"/><path d="M8 17l-1 2M12 17v2.5M16 17l1 2"/>'],
+  spot: ['Светильник', '<path d="M3 6h18"/><path d="M8 6v2a4 4 0 0 0 8 0V6"/><path d="M12 15v2M7 14l-1.5 1.5M17 14l1.5 1.5"/>'],
+  drop: ['Слив воды', '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>'],
+  shield: ['Гарантия', '<path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/>'],
+  doc: ['Договор', '<path d="M7 3h7l4 4v12.5A1.5 1.5 0 0 1 16.5 21h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3Z"/><path d="M14 3v4h4M9 12h6M9 15.5h4"/>'],
+  clock: ['За 1 день', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  ruble: ['Цена', '<path d="M8 20V4h5a4 4 0 0 1 0 8H6M6 16h9"/>'],
+  pin: ['Адрес', '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/>'],
+  metro: ['Метро', '<path d="M4 18 8 6l4 8 4-8 4 12"/><path d="M3 18h4M17 18h4"/>'],
+  camera: ['Портфолио', '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="13" r="3.5"/>'],
+  cube: ['3D-примерка', '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>'],
+  star: ['Отзывы', '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>'],
+  check: ['Готово', '<path d="m5 12.5 4.5 4.5L19 7.5"/>'],
+  close: ['Закрыть', '<path d="M6 6l12 12M18 6 6 18"/>'],
+  arrow: ['Далее', '<path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/>'],
+  menu: ['Меню', '<path d="M4 7h16M4 12h16M4 17h10"/>'],
+  filter: ['Фильтры', '<path d="M4 6h16M7 12h10M10 18h4"/>']
+};
+const svgIcon = (name, attrs = '') => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${attrs}>${ICONS[name][1]}</svg>`;
+
+export function iconsHtml() {
+  const li = Object.entries(ICONS).map(([n, [t]]) => `  <li>${svgIcon(n, ' aria-hidden="true" focusable="false"')}<span>${t}<br><code>${n}</code></span></li>`).join('\n');
+  return `<ul class="ds-icons">\n${li}\n</ul>\n<ul class="ds-icons on-dark">\n${li}\n</ul>`;
+}
+export function spriteSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">\n<!-- Иконки дизайн-системы этапа 3: <svg class="ico"><use href="ikonki.svg#i-phone"/></svg>. Собирает site/design/build-sistema.mjs -->\n${
+    Object.entries(ICONS).map(([n, [t, body]]) => `<symbol id="i-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><title>${t}</title>${body}</symbol>`).join('\n')}\n</svg>\n`;
+}
+
+export const GEN = { colors: colorsHtml, contrast: contrastHtml, type: typeHtml, nav: navHtml, icons: iconsHtml };
+
+export function fill(html, file) {
   return html.replace(/(<!-- gen:([a-z]+) -->)[\s\S]*?(<!-- \/gen:\2 -->)/g, (m, open, name, close) => {
     if (!GEN[name]) throw new Error(`Нет генератора gen:${name}`);
-    return `${open}\n${GEN[name]()}\n${close}`;
+    return `${open}\n${GEN[name](file)}\n${close}`;
   });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check');
   const stale = [];
-  for (const f of PAGES_WITH_GEN) {
+  const outputs = PAGES_WITH_GEN.map((f) => [f, (src) => fill(src, f)]);
+  outputs.push(['assets/ikonki.svg', () => spriteSvg()]);
+  for (const [f, make] of outputs) {
     const p = join(HERE, f);
-    const src = readFileSync(p, 'utf8');
-    const out = fill(src);
+    const src = existsSync(p) ? readFileSync(p, 'utf8') : '';
+    const out = make(src);
     if (out !== src) { if (check) stale.push(f); else writeFileSync(p, out); }
   }
-  if (check && stale.length) { console.error(`Отстали от tokens.json: ${stale.join(', ')}. Запустите: node site/design/build-sistema.mjs`); process.exit(1); }
-  console.log(check ? 'Страницы дизайн-системы совпадают с tokens.json' : 'Готово');
+  if (check && stale.length) { console.error(`Отстали от генератора: ${stale.join(', ')}. Запустите: node site/design/build-sistema.mjs`); process.exit(1); }
+  console.log(check ? 'Страницы дизайн-системы совпадают с генератором' : 'Готово');
 }

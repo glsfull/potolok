@@ -137,3 +137,23 @@ body.ds { background: var(--paper); }
 .d3-swatch { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; }
 .d3-ball { width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, var(--spec, .6)) 0 calc(var(--hl, 10) * 1%), transparent calc(var(--hl, 10) * 1% + var(--soft, 20) * 1%)), radial-gradient(circle at 60% 65%, var(--c) 0 55%, color-mix(in srgb, var(--c) 55%, #000) 100%); box-shadow: inset -6px -8px 18px rgba(0, 0, 0, .18); }
 .d3-light { width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 20%, color-mix(in srgb, var(--c) 40%, transparent) 45%, transparent 70%); }
+
+/* UI-кит: «замороженные» состояния для витрины (на сайте их дают :hover / :focus-visible / :active) */
+.btn.ds-hover { transform: translateY(-2px); }
+.btn.ds-hover::after { opacity: 1; }
+.btn-accent.ds-hover { background: var(--cta-hover); border-color: var(--cta-hover); }
+.ds-focus { outline: 3px solid var(--cta); outline-offset: 2px; }
+.field input.ds-focus { outline: 3px solid rgba(242, 169, 59, .55); outline-offset: 0; border-color: var(--link); }
+.btn.ds-active { transform: scale(.98); }
+.ds-states { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; }
+.ds-states > div { display: grid; gap: 6px; justify-items: start; }
+.ds-inline .bottom-bar, .ds-inline .fab { position: static; display: grid; }
+.ds-inline .fab { display: flex; align-items: flex-start; }
+.ds-inline .bottom-bar { width: 100%; max-width: 360px; border-radius: 14px; overflow: hidden; }
+.ds-dialog-demo { max-width: 420px; background: var(--white); border-radius: var(--radius-lg); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .45); position: relative; }
+.ds-dialog-demo .dialog-close { position: absolute; top: 14px; right: 14px; border-radius: 50%; }
+.ds-check-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.ds-check-row label { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; }
+.ds-demo .calc-tabs { display: flex; } /* на сайте вкладки шагов — только на мобильном; в ките показываем всегда */
+.ds-states > div > .btn { white-space: nowrap; }
+@media (min-width: 900px) { .ds-states { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
