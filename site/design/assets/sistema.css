@@ -59,7 +59,7 @@ body.ds { background: var(--paper); }
 .ds-stage.on-dark { background: var(--graphite-900); color: var(--paper); }
 .ds-stage.on-paper { background: var(--paper); }
 .ds-stage.on-amber { background: var(--cta); }
-.ds-stage.on-photo { background: linear-gradient(rgba(11, 14, 18, .35), rgba(11, 14, 18, .35)), url(../../staging/theme/potolki/image/photo/hero-900.webp) center / cover; }
+.ds-stage.on-photo { background: linear-gradient(rgba(11, 14, 18, .62), rgba(11, 14, 18, .62)), url(../../staging/theme/potolki/image/photo/hero-900.webp) center / cover; }
 .ds-stage.is-bad { position: relative; }
 .ds-stage.is-bad::after { content: "✕"; position: absolute; top: 8px; right: 10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--err); color: #fff; font-weight: 800; font-size: 14px; }
 .ds-demo { overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: 14px; background: var(--white); padding: 20px; }
@@ -193,7 +193,7 @@ details.ds-note > summary { cursor: pointer; }
 .ds-cards a:hover { transform: translateY(-2px); box-shadow: var(--lift); }
 .ds-cards a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .ds-cards b { font-size: 18px; }
-.ds-cards b::after { content: " →"; color: var(--link); }
+.ds-cards b::after { content: "\00a0→"; color: var(--link); }
 .ds-cards span { font-size: 14px; color: var(--muted); }
 .ds-cards small { margin-top: auto; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--link); }
 .ds-code { margin: 0; padding: 16px; border-radius: 12px; background: var(--graphite-900); color: var(--paper); font-size: 13px; line-height: 1.6; overflow-x: auto; }
