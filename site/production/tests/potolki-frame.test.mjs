@@ -217,6 +217,15 @@ const webpSize = (file) => {
   return [1 + (b.readUInt32LE(21) & 0x3fff), 1 + ((b.readUInt32LE(21) >> 14) & 0x3fff)];
 };
 
+test('первый экран главной использует тексты и порядок выбранного макета этапа 3', () => {
+  const home = noComments(twig('home'));
+  const start = home.indexOf('<section class="np-hero">');
+  const hero = home.slice(start, home.indexOf('</section>', start));
+  assert.match(hero, /<h1>Натяжные потолки в Москве<\/h1>\s*<p class="np-hero__tagline">Натянем так, что жена будет довольна\.<\/p>/);
+  assert.match(hero, /<p class="np-lead">Под ключ за 1 день: своя бригада без субподряда, плёнка MSD, бесплатный замер с образцами, цена фиксируется в договоре\.<\/p>\s*<p class="np-price">от 319 ₽\/м²<\/p>/);
+  assert.match(hero, /при площади от 100 м²\. Монтаж и профиль — отдельно, см\. калькулятор\. Минимальный заказ \(выезд мастера или бригады\) — 15 000 ₽\.<\/p>\s*<ul class="np-ticks">/);
+});
+
 test('фото: главная как прототип — фото на первом экране, в карточках видов и помещений, в блоках замера, света и 3D', () => {
   const t = noComments(twig('home'));
   const hero = t.slice(t.indexOf('<section class="np-hero">'), t.indexOf('</section>', t.indexOf('<section class="np-hero">')));
