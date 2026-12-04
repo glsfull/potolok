@@ -5,6 +5,13 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('http://127.0.0.1:8765/');
+  const header = page.getByRole('banner');
+  const menu = header.getByRole('navigation', { name: 'Главное меню' });
+  check(await menu.isVisible(), 'На широком экране главное меню видно без раскрытия');
+  check(await header.getByRole('link', { name: 'Рассчитать', exact: true }).count() === 0, 'В шапке не должно быть дополнительной ссылки «Рассчитать»');
+  await menu.getByRole('link', { name: 'Цены', exact: true }).hover();
+  check(await menu.getByRole('link', { name: 'Калькулятор', exact: true }).isVisible(), 'Калькулятор доступен из меню «Цены»');
+
   const hero = page.locator('.np-hero');
   const image = hero.locator('img');
   await image.evaluate((img) => img.decode());
@@ -68,10 +75,12 @@ async (page) => {
   }
 
   const actions = page.getByRole('navigation', { name: 'Быстрые действия' });
+  const burger = header.getByRole('button', { name: 'Меню', exact: true });
   for (const width of [320, 360, 768, 991, 992, 1440]) {
     await page.setViewportSize({ width, height: 740 });
     check(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), `Горизонтальная прокрутка при ${width} px`);
     check(await actions.getByRole('link', { name: 'Позвонить' }).isVisible() === (width < 992), `Граница показа панели при ${width} px`);
+    check(await header.locator('.np-topbar').isVisible(), `Строка шоурума и мессенджеров видна при ${width} px`);
   }
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('http://127.0.0.1:8765/');
@@ -80,6 +89,22 @@ async (page) => {
   const price = await hero.locator('.np-price').boundingBox();
   const panel = await actions.boundingBox();
   check(price && panel && price.y + price.height <= panel.y, 'Цена должна быть видна над мобильной панелью');
+  const logo = await header.locator('.np-logo').boundingBox();
+  const burgerBox = await burger.boundingBox();
+  check(logo && burgerBox && Math.abs(logo.y + logo.height / 2 - burgerBox.y - burgerBox.height / 2) <= 1,
+    'На 360 px логотип и кнопка меню должны быть в одной строке');
+  for (const [width, height] of [[320, 568], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Telegram', 'WhatsApp']) {
+      check(await header.getByRole('link', { name, exact: true }).isVisible(), `У значка ${name} должно быть доступное имя`);
+    }
+    check(!(await menu.isVisible()), 'На телефоне меню свёрнуто до нажатия кнопки');
+    await burger.click();
+    await menu.getByRole('link', { name: 'Контакты', exact: true }).click({ trial: true });
+    await page.keyboard.press('Escape');
+    check(!(await menu.isVisible()) && await burger.getAttribute('aria-expanded') === 'false', 'Escape должен закрывать главное меню');
+    check(await burger.evaluate((button) => document.activeElement === button), 'После Escape фокус возвращается на кнопку меню');
+  }
   check(await actions.getByRole('link', { name: 'Позвонить' }).getAttribute('href') === 'tel:+79969771843', 'Телефон должен открывать набор номера');
   const write = actions.getByText('Написать', { exact: true });
   await write.click();
@@ -94,5 +119,5 @@ async (page) => {
   await page.keyboard.press('Escape');
   check(!(await page.getByRole('dialog').isVisible()), 'Окно замерщика должно закрываться по Escape');
   await page.waitForFunction(() => document.activeElement?.textContent === 'Замерщик');
-  return 'Первый экран, калькулятор, повторная заявка и мобильная панель прошли проверку';
+  return 'Шапка, первый экран, калькулятор, повторная заявка и мобильная панель прошли проверку';
 }
