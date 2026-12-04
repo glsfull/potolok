@@ -60,11 +60,19 @@ test('шапка: логотип «Натяжные потолки», телеф
   assert.match(h, /{% if link\.rel != 'icon' %}/, 'иконка демо-магазина (config_icon) не выводится');
 });
 
-test('этап 3: единая шапка с калькулятором на компьютере и контактами в мобильном меню', () => {
+test('этап 3: мессенджеры в верхней строке мобильной шапки, меню справа', () => {
   const header = noComments(twig('header'));
   const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
   assert.match(header, /<a class="np-nav__link"[^>]*>Цены<\/a>\s*<ul class="np-drop">\s*<li>[^\n]*\n\s*<li><a href="{{ home }}#calc">Калькулятор<\/a><\/li>/);
   assert.match(header, /<a class="np-topbar__calc" href="{{ home }}#calc">Рассчитать<\/a>/);
+  const [bar] = header.split('<nav class="np-nav"');
+  assert.match(bar, /class="np-logo"[\s\S]*class="np-bar__contacts"[\s\S]*{{ header_messengers }}\s*<\/div>\s*<button class="np-burger"/);
+  const messengers = header.match(/{% set header_messengers %}([\s\S]*?){% endset %}/)?.[1];
+  assert.ok(messengers);
+  for (const [service, icon, key] of [['Telegram', 'tg', 'telegram'], ['WhatsApp', 'wa', 'whatsapp']]) {
+    assert.ok(messengers.includes(`href="${cfg(key)}"`));
+    assert.ok(messengers.includes(`<use href="#np-i-${icon}"/></svg><span>${service}</span>`));
+  }
   assert.match(header, /<nav[^>]*id="np-nav"[^>]*>\s*<div class="np-nav__contacts">\s*{% if telephone %}<a class="np-nav__phone" href="tel:{{ telephone_href }}">{{ telephone }}<\/a>{% endif %}\s*{{ header_contacts }}/);
   assert.match(css, /@media \(max-width: 991px\)\s*{\s*\.np-topbar\s*{\s*display:\s*none;/);
   assert.doesNotMatch(css, /:has\(\.np-home\)[^{]*\.(?:np-topbar|np-bar|np-logo|np-nav|np-phone|np-burger)\b/);

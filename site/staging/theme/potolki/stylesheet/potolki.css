@@ -122,6 +122,7 @@ img { max-width: 100%; height: auto; }
 .np-topbar__calc { padding: 4px 12px; border: 1px solid #747D8A; border-radius: 8px; color: var(--paper); font-weight: 700; }
 .np-topbar__calc:hover, .np-topbar__calc:focus { color: var(--led); }
 .np-bar__in { display: flex; align-items: center; gap: 20px; min-height: 72px; }
+.np-bar__contacts { display: none; }
 .np-logo { display: inline-flex; align-items: center; gap: 12px; color: #F6F4F0; text-decoration: none; flex: none; }
 .np-logo:hover, .np-logo:focus { color: #F6F4F0; text-decoration: none; }
 /* Логотип — как на заглушке (site/stub/public_html/assets/css/site.css: .logo, .logo__name, .logo__domain):
@@ -514,20 +515,19 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 @media (max-width: 991px) {
   .np-topbar { display: none; }
   .np-bar__in { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 64px; column-gap: 12px; min-height: 64px; }
-  .np-logo { justify-self: start; }
+  .np-logo { justify-self: start; white-space: nowrap; }
+  .np-bar__contacts { display: flex; align-items: center; }
+  .np-bar__contacts .np-topbar__msg { margin-left: 0; gap: 0; }
+  .np-bar__contacts .np-msg { justify-content: center; width: 44px; min-height: 44px; padding: 0; background: transparent; }
+  .np-bar__contacts .np-msg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .np-burger { display: inline-flex; margin-left: 0; }
-  .np-bar__actions { grid-column: 3; grid-row: 1; }
-  .np-bar__actions:not(:has(.np-phone)) { display: none; }
-  .np-bar__actions .np-btn { display: none; }
-  .np-bar__actions .np-phone { display: inline-flex; justify-content: center; min-width: 44px; min-height: 44px; }
+  .np-bar__actions { display: none; }
   .np-nav { grid-column: 1 / -1; grid-row: 2; display: none; padding-bottom: 14px; align-self: start; }
   .np-js .np-nav.is-open, html:not(.np-js) .np-nav { display: block; }
   .np-js .np-nav.is-open { max-height: calc(100dvh - 64px); overflow-y: auto; }
   html:not(.np-js) .np-header { position: static; }
   html:not(.np-js) .np-burger { display: none; }
   .np-nav__contacts { display: grid; justify-items: start; gap: 8px; padding: 8px 6px 12px; font-size: 14px; color: #D6DAE0; }
-  .np-nav__contacts .np-topbar__msg { margin-left: 0; }
-  .np-nav__contacts .np-msg { color: var(--graphite-900); }
   .np-nav__phone { color: #fff; font-weight: 800; }
   .np-nav__phone:hover, .np-nav__phone:focus { color: var(--cta-hover); }
   .np-nav__list { flex-direction: column; gap: 0; }
@@ -576,21 +576,25 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-bar__in { padding-inline: 8px; column-gap: 4px; }
   .np-logo { gap: 8px; }
   .np-burger { justify-content: center; gap: 6px; min-width: 44px; padding-inline: 8px; }
-  .np-bar__actions .np-phone { font-size: 13px; }
 }
 @media (max-width: 479px) {
   .np-calc__row { grid-template-columns: minmax(0, 1fr); }
   .np-calc__canvases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-steps, .np-footer__grid, .np-drop { grid-template-columns: minmax(0, 1fr); }
 }
-@media (min-width: 440px) and (max-width: 549px) {
-  .np-bar__actions .np-phone svg { display: none; }
+@media (min-width: 440px) and (max-width: 991px) {
+  .np-bar__contacts .np-phone { display: inline-flex; justify-content: center; min-width: 44px; min-height: 44px; }
 }
-@media (max-width: 439px) {
-  .np-phone__number { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 629px) {
+  .np-bar__contacts .np-phone__number { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 399px) {
+  .np-burger__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 359px) {
-  .np-burger__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .np-logo { gap: 6px; }
+  .np-logo__text b { font-size: 14px; }
+  .np-bar__contacts .np-msg { width: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
