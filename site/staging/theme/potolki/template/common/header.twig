@@ -88,23 +88,32 @@
   <symbol id="np-i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 <a class="np-skip" href="#content">К содержимому</a>
+{% set header_contacts %}
+  <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-pin"/></svg>Шоурум: Люблинская, 141 (м. Люблино)</span>
+  <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg>Пн–Пт 9:00–18:00</span>
+  <span class="np-topbar__msg">
+    <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
+    <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+  </span>
+{% endset %}
+{% if telephone %}{% set telephone_href = telephone|replace({' ': '', '(': '', ')': '', '-': ''}) %}{% endif %}
 <header class="np-header">
   {# Световая линия под шапкой — как на заглушке (.hero__light): янтарная полоса со свечением. #}
   <div class="np-topbar">
     <div class="container np-topbar__in">
-      <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-pin"/></svg>Шоурум: Люблинская, 141 (м. Люблино)</span>
-      <span class="np-topbar__item"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg>Пн–Пт 9:00–18:00</span>
-      <span class="np-topbar__msg">
-        <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
-        <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
-      </span>
+      {{ header_contacts }}
+      <a class="np-topbar__calc" href="{{ home }}#calc">Рассчитать</a>
     </div>
   </div>
   <div class="np-bar">
     <div class="container np-bar__in">
       <a class="np-logo" href="{{ home }}"><svg class="np-logo__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#np-logo"/></svg><span class="np-logo__text"><b>Натяжные потолки</b> <small>Natyazhnyye-potolki.ru</small></span></a>
-      <button class="np-burger" type="button" aria-expanded="false" aria-controls="np-nav"><span class="np-burger__lines" aria-hidden="true"></span>Меню</button>
+      <button class="np-burger" type="button" aria-expanded="false" aria-controls="np-nav"><span class="np-burger__lines" aria-hidden="true"></span><span class="np-burger__text">Меню</span></button>
       <nav class="np-nav" id="np-nav" aria-label="Главное меню">
+        <div class="np-nav__contacts">
+          {% if telephone %}<a class="np-nav__phone" href="tel:{{ telephone_href }}">{{ telephone }}</a>{% endif %}
+          {{ header_contacts }}
+        </div>
         <ul class="np-nav__list">
           <li class="np-nav__item np-nav__item--drop"><a class="np-nav__link" href="{{ info }}10">Виды потолков</a>
             <ul class="np-drop">
@@ -151,7 +160,7 @@
         </ul>
       </nav>
       <div class="np-bar__actions">
-        {% if telephone %}<a class="np-phone" href="tel:{{ telephone|replace({' ': '', '(': '', ')': '', '-': ''}) }}"><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-phone"/></svg>{{ telephone }}</a>{% endif %}
+        {% if telephone %}<a class="np-phone" href="tel:{{ telephone_href }}"><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-phone"/></svg><span class="np-phone__number">{{ telephone }}</span></a>{% endif %}
         <a class="np-btn np-btn--cta np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
       </div>
     </div>

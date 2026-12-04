@@ -44,7 +44,8 @@ test('шапка: логотип «Натяжные потолки», телеф
   assert.match(body, /Натяжные потолки/);
   assert.match(body, /Natyazhnyye-potolki\.ru/);
   assert.match(h, /<script type="module" src="catalog\/view\/theme\/potolki\/javascript\/potolki\.js/, 'скрипт темы — модулем');
-  assert.match(body, /href="tel:{{ telephone\|replace\(/, 'телефон — из config_telephone, ссылка tel: без пробелов и скобок');
+  assert.match(body, /{% set telephone_href = telephone\|replace\(/, 'телефон — из config_telephone, ссылка tel: без пробелов и скобок');
+  assert.match(body, /class="np-phone" href="tel:{{ telephone_href }}"/);
   assert.ok(body.includes(`href="${cfg('telegram')}"`) && body.includes(`href="${cfg('whatsapp')}"`));
   assert.match(body, /Люблинская, 141/);
   assert.match(body, /Пн–Пт 9:00–18:00/);
@@ -59,11 +60,13 @@ test('шапка: логотип «Натяжные потолки», телеф
   assert.match(h, /{% if link\.rel != 'icon' %}/, 'иконка демо-магазина (config_icon) не выводится');
 });
 
-test('этап 3: главная использует общую шапку, калькулятор доступен из меню «Цены»', () => {
+test('этап 3: единая шапка с калькулятором на компьютере и контактами в мобильном меню', () => {
   const header = noComments(twig('header'));
   const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
   assert.match(header, /<a class="np-nav__link"[^>]*>Цены<\/a>\s*<ul class="np-drop">\s*<li>[^\n]*\n\s*<li><a href="{{ home }}#calc">Калькулятор<\/a><\/li>/);
-  assert.doesNotMatch(header, /np-topbar__calc/);
+  assert.match(header, /<a class="np-topbar__calc" href="{{ home }}#calc">Рассчитать<\/a>/);
+  assert.match(header, /<nav[^>]*id="np-nav"[^>]*>\s*<div class="np-nav__contacts">\s*{% if telephone %}<a class="np-nav__phone" href="tel:{{ telephone_href }}">{{ telephone }}<\/a>{% endif %}\s*{{ header_contacts }}/);
+  assert.match(css, /@media \(max-width: 991px\)\s*{\s*\.np-topbar\s*{\s*display:\s*none;/);
   assert.doesNotMatch(css, /:has\(\.np-home\)[^{]*\.(?:np-topbar|np-bar|np-logo|np-nav|np-phone|np-burger)\b/);
 });
 
