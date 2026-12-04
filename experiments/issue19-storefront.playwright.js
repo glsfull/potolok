@@ -118,7 +118,18 @@ async (page) => {
     check(await menu.getByRole('link', { name: '+7 (996) 977-18-43', exact: true }).isVisible(), 'Полный номер телефона виден в меню');
     check(await menu.getByText('Шоурум: Люблинская, 141 (м. Люблино)').isVisible(), 'Адрес шоурума виден в меню');
     for (const name of ['Telegram', 'WhatsApp']) {
-      check(await menu.getByRole('link', { name, exact: true }).isVisible(), `В меню должна быть ссылка ${name}`);
+      const link = menu.getByRole('link', { name, exact: true });
+      check(await link.isVisible(), `В меню должна быть ссылка ${name}`);
+      const contrast = await link.evaluate((element) => {
+        const { color, backgroundColor } = getComputedStyle(element);
+        const luminance = (rgb) => rgb.match(/\d+/g).slice(0, 3).map((value) => {
+          const channel = Number(value) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+        const [low, high] = [luminance(color), luminance(backgroundColor)].sort((a, b) => a - b);
+        return (high + .05) / (low + .05);
+      });
+      check(contrast >= 4.5, `Контраст подписи ${name} в мобильном меню ниже 4,5:1`);
     }
     await menu.getByRole('link', { name: 'Контакты', exact: true }).click({ trial: true });
     await page.keyboard.press('Escape');

@@ -527,6 +527,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   html:not(.np-js) .np-burger { display: none; }
   .np-nav__contacts { display: grid; justify-items: start; gap: 8px; padding: 8px 6px 12px; font-size: 14px; color: #D6DAE0; }
   .np-nav__contacts .np-topbar__msg { margin-left: 0; }
+  .np-nav__contacts .np-msg { color: var(--graphite-900); }
   .np-nav__phone { color: #fff; font-weight: 800; }
   .np-nav__phone:hover, .np-nav__phone:focus { color: var(--cta-hover); }
   .np-nav__list { flex-direction: column; gap: 0; }
