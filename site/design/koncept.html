@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Концепт главной: десктоп и мобайл — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Дизайн-концепция главной (F3, задача #19), ТЗ 2.6.12 «Процесс дизайна», шаг 2: «Главная (десктоп и мобайл)
+     + UI-кит: цвета, типографика, кнопки, формы, карточки, иконки; 2 итерации правок». Живой макет — maketi/glavnaya.html,
+     картинки — experiments/koncept_shots.mjs (снимаются с того же макета, WebP). UI-кит — ui-kit.html. -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html" aria-current="page">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.6.12, шаг 2 · 2.7.1 · дизайн-концепция</span>
+    <h1>Концепт главной: десктоп 1440 и мобайл 360</h1>
+    <p class="lead">Главная в направлении A «Свет на графите» из <a href="mudbord.html">мудборда</a>: первый экран — фото потолка на весь экран, ниже 3D-сцена, примерка цвета, калькулятор со счётчиком и доверие. Все 19 блоков — на одной странице, кнопки «Рассчитать» и «Вызвать замерщика» видны на каждом экране. Цвета, шрифт, кнопки, формы, карточки и иконки — в <a href="ui-kit.html">UI-ките</a>.</p>
+    <p><span class="ds-status is-wait">Итерация 1 из 2 · ждёт замечаний заказчика (F3 п. 2)</span></p>
+    <div class="ds-note">
+      <p><b>Как смотреть.</b> Картинки ниже — снимки живого макета <a href="maketi/glavnaya.html">maketi/glavnaya.html</a>. Откройте его и сузьте окно до телефона — это тот же файл. Свои замечания пишите прямо по номерам блоков из карты ниже («блок 7: …»): так вторая итерация пройдёт быстрее.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="pervyj-ekran">
+  <div class="container">
+    <h2>Первый экран</h2>
+    <p>Потолок — герой (принцип 1): фото на весь экран, заголовок, шутка 1 и кнопки поверх фото на графитовой подложке. Под шапкой — световая линия M1, фото чуть уходит при прокрутке (параллакс M9, не больше 10 %).</p>
+    <div class="ds-concept">
+      <figure class="ds-frame" style="margin:0">
+        <div class="ds-frame-bar"><i></i><i></i><i></i><span>Компьютер · 1440 × 900</span></div>
+        <img src="koncept/glavnaya-1440.webp" width="1440" height="900" alt="Первый экран главной на компьютере: тёмная шапка с кнопками «Рассчитать» и «Вызвать замерщика», фото гостиной с натяжным потолком на весь экран, слева заголовок «Натяжные потолки в Москве», цена от 319 ₽/м² и кнопки">
+      </figure>
+      <figure class="ds-frame" style="margin:0;max-width:360px">
+        <div class="ds-frame-bar"><i></i><i></i><i></i><span>Телефон · 360 × 780</span></div>
+        <img src="koncept/glavnaya-360.webp" width="360" height="780" alt="Первый экран главной на телефоне: фото потолка вверху, под ним заголовок, шутка, цена и нижняя панель «Позвонить, Написать, Рассчитать, Замерщик»">
+      </figure>
+    </div>
+    <details class="ds-note" style="margin-top:16px">
+      <summary><b>Живой макет на ширине телефона</b> (загружается по нажатию)</summary>
+      <div class="ds-frame" style="margin-top:12px;width:362px;max-width:100%">
+        <div class="ds-frame-bar"><i></i><i></i><i></i><span>maketi/glavnaya.html · 360</span></div>
+        <iframe src="about:blank" data-src="maketi/glavnaya.html" width="360" height="780" title="Живой макет главной на ширине 360 px" loading="lazy" style="width:360px;height:780px"></iframe>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="ds-sec" id="principy">
+  <div class="container">
+    <h2>Шесть принципов «вау» — где они на главной</h2>
+    <p>Принципы ТЗ 2.6.12 и то, чем каждый сделан в концепте. Номера блоков — по <a href="#karta">карте страницы</a>, движение — по <a href="motion.html">спецификации M1–M13</a>.</p>
+    <div class="ds-scroll"><table class="ds-table">
+      <thead><tr><th>Принцип ТЗ</th><th>Как сделано</th><th>Блоки</th><th>Движение</th></tr></thead>
+      <tbody>
+        <tr><td><b>1. Потолок — герой</b><br><span class="small muted">фото или видео на весь первый экран, заголовок и CTA поверх, ниже 3D</span></td><td>Фото на весь экран, графитовая подложка слева (на телефоне — снизу) держит контраст текста ≥ 4,5:1 на любом фото. Видео ≤ 6 с без звука — тот же слой, постер = фото (быстрый LCP). 3D-сцена — сразу после преимуществ</td><td class="num">1, 3</td><td><a href="motion.html#m1">M1</a>, <a href="motion.html#m9">M9</a>, <a href="motion.html#m11">M11</a></td></tr>
+        <tr><td><b>2. Свет как фирменный приём</b></td><td>Тёмные секции (первый экран, 3D, подвал) со световыми линиями; янтарь LED — акцент кнопок и линий; один шрифт Manrope, 3 начертания, свой файл на сайте</td><td class="num">1, 3, подвал</td><td><a href="motion.html#m1">M1</a></td></tr>
+        <tr><td><b>3. Интерактив, который помогает выбрать</b></td><td>Примерка цвета на 6 интерьерах; фактуры мат/сатин/глянец с бликом за курсором (страница вида потолка); счётчик цены в калькуляторе; слайдер «до/после» (страница проекта)</td><td class="num">5, 7</td><td><a href="motion.html#m10">M10</a>, <a href="motion.html#m6">M6</a>, <a href="motion.html#m5">M5</a>, <a href="motion.html#m7">M7</a></td></tr>
+        <tr><td><b>4. Движение по скроллу</b></td><td>Блоки появляются за 400 мс, только <code>transform</code> и <code>opacity</code>; параллакс фото ≤ 10 %; при настройке «уменьшить движение» всё выключено</td><td class="num">все</td><td><a href="motion.html#m2">M2</a>, <a href="motion.html#m9">M9</a></td></tr>
+        <tr><td><b>5. Доверие</b></td><td>Таймлапс «монтаж за 1 день» в «Как мы работаем»; сертификаты MSD; отзывы с фото потолка и отметкой «Проверенный клиент»; виджет рейтинга Яндекс Карт. Фото бригады и объектов — от заказчика (вопрос 22), до тех пор — свободные фото и честные заглушки</td><td class="num">8, 12, 16</td><td>—</td></tr>
+        <tr><td><b>6. Конверсия не страдает</b></td><td>«Рассчитать» и «Вызвать замерщика» на каждом экране: на компьютере — в липкой шапке, на телефоне и планшете — в нижней панели «Позвонить · Написать · Рассчитать · Замерщик»; «Написать» открывает мессенджеры. Проверено скриптом на 13 макетах и 5 ширинах</td><td class="num">шапка, нижняя панель</td><td><a href="motion.html#m4">M4</a>, <a href="motion.html#m8">M8</a></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="ds-sec" id="karta">
+  <div class="container">
+    <h2>Карта страницы: 19 блоков</h2>
+    <p>Порядок — от «вау» к расчёту и доверию: первые три экрана продают идею, середина помогает выбрать и посчитать, низ снимает страхи и ведёт к замеру. Справа — вся главная на компьютере в уменьшенном виде.</p>
+    <div class="ds-concept">
+      <div class="ds-scroll"><table class="ds-table">
+        <thead><tr><th class="num">№</th><th>Блок</th><th>Зачем</th><th>«Вау» и шутки</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><td><b>Первый экран</b></td><td>Цена «от», 3 причины, кнопки</td><td>фото на весь экран, M1, M9 · шутка 1</td></tr>
+          <tr><td class="num">2</td><td><b>Почему выбирают нас</b></td><td>6 преимуществ</td><td>подъём карточек M3 · шутка 4</td></tr>
+          <tr><td class="num">3</td><td><b>Потолок в разрезе</b></td><td>3D: комната → полотно → багет → парящий → ниша</td><td>3D-сцена M11</td></tr>
+          <tr><td class="num">4</td><td><b>Виды потолков</b></td><td>Матовый, глянец, сатин, парящий…</td><td>фото, M3</td></tr>
+          <tr><td class="num">5</td><td><b>Примерьте цвет</b></td><td>Цвет полотна на 6 интерьерах</td><td>примерка M10</td></tr>
+          <tr><td class="num">6</td><td><b>Для любой комнаты</b></td><td>Ссылки на посадочные помещений</td><td>фото, M3</td></tr>
+          <tr><td class="num">7</td><td><b>Калькулятор</b></td><td>Цена за 1 минуту, форма «Отправить расчёт»</td><td>счётчик M5 · шутка 3</td></tr>
+          <tr><td class="num">8</td><td><b>Как мы работаем</b></td><td>5 шагов и таймлапс монтажа</td><td>таймлапс · шутка 2</td></tr>
+          <tr><td class="num">9</td><td><b>Наши работы</b></td><td>Портфолио</td><td>фото, M3</td></tr>
+          <tr><td class="num">10</td><td><b>Цены</b></td><td>Цены «от», минимальный заказ 15 000 ₽</td><td>—</td></tr>
+          <tr><td class="num">11</td><td><b>Гарантии и договор</b></td><td>Что в договоре</td><td>шутка 7</td></tr>
+          <tr><td class="num">12</td><td><b>Материалы MSD</b></td><td>Сертификаты, характеристики</td><td>—</td></tr>
+          <tr><td class="num">13</td><td><b>Освещение</b></td><td>Световые линии, споты, подсветка</td><td>фото</td></tr>
+          <tr><td class="num">14</td><td><b>О компании</b></td><td>SEO-текст главной</td><td>—</td></tr>
+          <tr><td class="num">15</td><td><b>Вопросы и ответы</b></td><td>FAQ (разметка FAQPage)</td><td>раскрытие M13</td></tr>
+          <tr><td class="num">16</td><td><b>Отзывы</b></td><td>Отзывы с фото, рейтинг Яндекс Карт</td><td>шутка 8</td></tr>
+          <tr><td class="num">17</td><td><b>Районы</b></td><td>Москва и Подмосковье, метро</td><td>—</td></tr>
+          <tr><td class="num">18</td><td><b>Блог</b></td><td>3 статьи</td><td>M3</td></tr>
+          <tr><td class="num">19</td><td><b>Вызвать замерщика</b></td><td>Форма замера</td><td>состояния формы M13</td></tr>
+        </tbody>
+      </table></div>
+      <figure class="ds-frame" style="margin:0">
+        <div class="ds-frame-bar"><i></i><i></i><i></i><span>Вся главная · 1440</span></div>
+        <div class="ds-karta"><img src="koncept/glavnaya-karta.webp" width="480" height="5117" loading="lazy" alt="Вся главная страница на компьютере в уменьшенном виде, сверху вниз 19 блоков из таблицы рядом"></div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="shutki">
+  <div class="container">
+    <h2>Шутки на главной</h2>
+    <p>Шесть из восьми шуток ТЗ 2.1.3 — в своих блоках, не больше одной на экран, ни одной в шапке и формах (вопрос 20). Шутка 5 — на странице «Слив воды», шутка 6 — на «Спасибо» и 404. Расстояние между шутками проверяет <code>experiments/check_jokes_per_screen.mjs</code>: на главной не меньше 923 px при экране 900 и 842 px при экране 780.</p>
+    <div class="ds-scroll"><table class="ds-table">
+      <thead><tr><th class="num">№</th><th>Шутка</th><th>Где</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>Натянем так, что жена будет довольна.</td><td>первый экран, под заголовком</td></tr>
+        <tr><td class="num">4</td><td>Пылесос можно не доставать: монтаж без пыли и грязи.</td><td>конец блока преимуществ</td></tr>
+        <tr><td class="num">3</td><td>Цены не натягиваем — только потолки.</td><td>итог калькулятора, вне формы</td></tr>
+        <tr><td class="num">2</td><td>Натягиваем потолки, а не сроки.</td><td>«Как мы работаем»</td></tr>
+        <tr><td class="num">7</td><td>Потолок — не предел. Предел — наш гарантийный срок.</td><td>«Гарантии и договор»</td></tr>
+        <tr><td class="num">8</td><td>Тёща придирчиво посмотрела наверх… и промолчала.</td><td>«Отзывы»</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted" style="margin-top:12px">Тексты шуток утверждает заказчик (F3 п. 8) — их можно поменять в одном месте, <code>JOKES</code> в <code>build-maketi.mjs</code>.</p>
+  </div>
+</section>
+
+<section class="ds-sec" id="iteracii">
+  <div class="container">
+    <h2>Итерации</h2>
+    <div class="ds-scroll"><table class="ds-table">
+      <thead><tr><th>Итерация</th><th>Что изменилось</th><th>Статус</th></tr></thead>
+      <tbody>
+        <tr><td><b>0 — самопроверка по ТЗ</b></td><td>Перед показом макет сверен с ТЗ 2.6.12 и 2.1.3, найдено и исправлено:<br>— фото первого экрана было карточкой справа, на телефоне его не было → фото на весь экран, текст поверх (принцип 1);<br>— главная кнопка первого экрана на посадочных была серой и терялась на графите → янтарная;<br>— в липкой шапке была только «Заказать звонок», в нижней панели не было замерщика → «Рассчитать» и «Вызвать замерщика» на каждом экране (принцип 6, проверка V8);<br>— шутки 1 и 4 попадали на один экран → шутка 4 в конце блока преимуществ (вопрос 20);<br>— не было таймлапса монтажа и фото в отзывах → добавлены (принцип 5);<br>— на телефоне кнопка «Написать» дублировала нижнюю панель и закрывала текст → убрана, мессенджеры открываются из панели</td><td><span class="ds-status is-ok">сделано</span></td></tr>
+        <tr><td><b>1 — показ заказчику</b></td><td>Эта страница, макеты и UI-кит</td><td><span class="ds-status is-wait">ждёт замечаний</span></td></tr>
+        <tr><td><b>2 — правки</b></td><td>По замечаниям итерации 1; после неё — подпись F3</td><td><span class="ds-status">впереди</span></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="ds-sec" id="foto">
+  <div class="container">
+    <h2>Фото: что в концепте и что нужно для сайта</h2>
+    <div class="ds-note">
+      <p><b>Сейчас</b> — свободные фото (CC0, <a href="../staging/theme/potolki/image/photo/credits.html">источники</a>) шириной до 1024 px. На первом экране компьютера они растянуты и чуть мягче, чем нужно; это видно на снимке 1440.</p>
+      <p><b>Для сайта нужны</b> фото объектов бригады (вопрос 22 анкеты): первый экран — 1920 × 1080 и больше, горизонтальное, потолок с включённой подсветкой, без людей в кадре, светлая часть — справа (слева ляжет текст); остальные блоки — от 1200 px по длинной стороне. Таймлапс — 40 с из дня монтажа, камера на штативе в углу. Стоковые фото «как у всех» на сайт не идут — ТЗ 2.6.12, принцип 5.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · концепт главной · ТЗ 2.6.12 шаг 2. Страница служебная (noindex).</div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+<script>
+  // Живой макет грузится только при раскрытии — не тянем 2 МБ страницы ради картинки сверху.
+  document.querySelectorAll('details').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      var f = d.querySelector('iframe[data-src]');
+      if (d.open && f && f.getAttribute('src') === 'about:blank') f.src = f.getAttribute('data-src');
+    });
+  });
+</script>
+</body>
+</html>

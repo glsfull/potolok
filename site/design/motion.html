@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Спецификация движения (motion) — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Спецификация движения этапа 3 (F3 п. 3, задача #19), ТЗ 2.6.12 «Процесс дизайна», шаг 5:
+     «длительности, кривые, триггеры; видео-превью ключевых анимаций». Код движения — assets/design.css и
+     assets/design.js; site/design/tests/design.test.mjs проверяет, что в нём только transform/opacity и ≤ 400 мс. -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html" aria-current="page">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.6.12 · 2.7.1 · motion</span>
+    <h1>Спецификация движения</h1>
+    <p class="lead">Движение показывает свет и отвечает на действие человека. Оно не задерживает чтение и не отвлекает от формы. Здесь 13 анимаций сайта: что движется, по какому событию, сколько длится, по какой кривой и что остаётся при «уменьшить движение».</p>
+    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком (F3 п. 3)</span></p>
+  </div>
+</section>
+
+<section class="ds-sec" id="rules">
+  <div class="container">
+    <h2>Правила</h2>
+    <div class="ds-grid-2">
+      <ol class="usp-list" style="margin:0;padding-left:0;list-style:none">
+        <li><b>Только <code>transform</code> и <code>opacity</code>.</b> Тени, цвет и размеры не анимируются: тень карточки — отдельный слой, у него меняется только прозрачность. Так анимация идёт на видеокарте и не двигает вёрстку (CLS 0).</li>
+        <li><b>Не дольше 400 мс.</b> Ступенька в группе — 40 мс, не больше 3 шагов: последняя карточка заканчивает за 320 + 80 = 400 мс.</li>
+        <li><b>Один раз.</b> Появление при прокрутке срабатывает один раз; обратно блоки не прячутся.</li>
+        <li><b>Параллакс ≤ 10 %.</b> Только фото первого экрана: слой фото сдвигается внутри рамки, рамка и текст стоят.</li>
+        <li><b>Повторяется по кругу только индикатор:</b> вращение «Отправляем…» и пульс точек 3D-сцены. Пульс — раз в 2,4 с; сама вспышка короче 400 мс по заметности.</li>
+      </ol>
+      <ol class="usp-list" start="6" style="margin:0;padding-left:0;list-style:none">
+        <li><b>«Уменьшить движение».</b> При <code>prefers-reduced-motion: reduce</code> анимации и переходы — 1 мс, пульс точек скрыт, блоки сразу видимы, параллакса нет, вместо 3D — 2D-шаги (ТЗ 2.6.11, V3).</li>
+        <li><b>Ввод не ждёт анимацию.</b> Кнопку можно нажать во время перехода. Пока цена «докручивается», блок итога помечен <code>aria-busy</code>: экранный диктор прочитает только итоговую цену, без промежуточных чисел.</li>
+        <li><b>Первый экран не прячется.</b> Заголовок, цена и CTA первого экрана видны без анимации (LCP); движется только световая линия.</li>
+        <li><b>Без библиотек.</b> CSS-переходы, <code>IntersectionObserver</code> и <code>requestAnimationFrame</code> (ТЗ 2.6.11); 3D — Three.js только в «острове» сцены.</li>
+        <li><b>Мобайл.</b> Те же правила; наведения нет — подъём карточки срабатывает на фокус и касание.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="tokens">
+  <div class="container">
+    <h2>Токены движения</h2>
+    <p class="muted">Те же значения — в <code>tokens.json</code> → <code>motion</code> и в переменных <code>--dur-*</code>, <code>--ease-*</code> файла <code>design.css</code>; совпадение проверяет тест.</p>
+    <div class="ds-grid-2">
+      <div class="ds-scroll"><table class="ds-table">
+        <thead><tr><th>Длительность</th><th>мс</th><th>Для чего</th></tr></thead>
+        <tbody>
+          <tr><td><code>--dur-instant</code></td><td class="num">120</td><td>нажатие кнопки (сжатие 0,98)</td></tr>
+          <tr><td><code>--dur-fast</code></td><td class="num">200</td><td>наведение, раскрытие FAQ, подсказка точки, статус формы</td></tr>
+          <tr><td><code>--dur-base</code></td><td class="num">320</td><td>появление блоков, подъём карточки, диалог, смена фактуры</td></tr>
+          <tr><td><code>--dur-slow</code></td><td class="num">400</td><td>световая линия, счётчик цены — верхняя граница</td></tr>
+        </tbody>
+      </table></div>
+      <div class="ds-scroll"><table class="ds-table">
+        <thead><tr><th>Кривая</th><th>Значение</th><th>Для чего</th></tr></thead>
+        <tbody>
+          <tr><td><code>--ease-out</code></td><td><code>cubic-bezier(.2, .8, .2, 1)</code></td><td>вход и отклик: быстро начинается, мягко садится</td></tr>
+          <tr><td><code>--ease-in-out</code></td><td><code>cubic-bezier(.65, 0, .35, 1)</code></td><td>смена состояния на месте</td></tr>
+          <tr><td><code>--ease-light</code></td><td><code>cubic-bezier(.3, 0, .1, 1)</code></td><td>световая линия: «загорается» и долго дотягивается, как LED-лента</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="catalog">
+  <div class="container">
+    <h2>Каталог анимаций M1–M13</h2>
+    <div class="ds-scroll"><table class="ds-table mo-table">
+      <thead><tr><th>ID</th><th>Что</th><th>Триггер</th><th>Свойства</th><th>Время · кривая</th><th>Где</th><th>«Уменьшить движение»</th></tr></thead>
+      <tbody>
+        <tr id="m1"><td>M1</td><td>Световая линия: проявляется слева направо</td><td>загрузка страницы</td><td><code>transform: scaleX(0→1)</code>, <code>opacity</code></td><td class="num">400 мс · light, задержка 150</td><td>фото первого экрана, шапка, 404 / «Спасибо»</td><td>линия сразу на месте</td></tr>
+        <tr id="m2"><td>M2</td><td>Появление блока при прокрутке</td><td>блок вошёл в экран на 8 % (<code>IntersectionObserver</code>), один раз</td><td><code>translateY(16px→0)</code>, <code>opacity</code></td><td class="num">320 мс · out, ступенька 40 мс × ≤ 2 — итог ≤ 400 мс</td><td>заголовки секций, карточки, шаги, FAQ</td><td>блоки видимы сразу</td></tr>
+        <tr id="m3"><td>M3</td><td>Подъём карточки и янтарная рамка</td><td>наведение, фокус, активная</td><td><code>translateY(−4px)</code>; тень — <code>opacity</code> слоя</td><td class="num">320 мс · out</td><td>карточки, отзывы, прайс, гарантии, станции</td><td>рамка без подъёма</td></tr>
+        <tr id="m4"><td>M4</td><td>Кнопка: подъём, свечение, нажатие, «Отправляем…»</td><td>наведение / фокус; нажатие; отправка</td><td><code>translateY(−2px)</code>, свечение — <code>opacity</code>; <code>scale(.98)</code>; спиннер <code>rotate</code></td><td class="num">200 · 120 мс · out; спиннер 800 мс по кругу</td><td>все кнопки; спиннер — формы</td><td>без подъёма; спиннера нет — кнопка блокируется, ответ пишет статус формы</td></tr>
+        <tr id="m5"><td>M5</td><td>Счётчик цены «докручивается», цена вспыхивает</td><td>любое изменение калькулятора</td><td>число — текст (rAF); <code>scale(1→1.04→1)</code></td><td class="num">400 мс · cubic-out</td><td>калькулятор, мини-калькулятор, липкая плашка</td><td>итог сразу, без вспышки</td></tr>
+        <tr id="m6"><td>M6</td><td>Блик на фактуре следует за курсором; смена мат / сатин / глянец</td><td>движение мыши; выбор фактуры</td><td>блик — <code>translate</code>; отражение — <code>opacity</code></td><td class="num">за курсором без задержки; 320 мс · out</td><td>вид потолка, главная</td><td>блик стоит в центре</td></tr>
+        <tr id="m7"><td>M7</td><td>До / после</td><td>ползунок (палец, мышь, стрелки)</td><td><code>clip-path</code> по положению ползунка, без анимации</td><td class="num">без времени — за пальцем</td><td>проект портфолио</td><td>так же</td></tr>
+        <tr id="m8"><td>M8</td><td>Диалог и панель мессенджеров</td><td>кнопка «Вызвать замерщика», «Написать»</td><td><code>translateY(16px) scale(.98)→none</code>, <code>opacity</code></td><td class="num">320 мс · out; панель 200 мс</td><td>все шаблоны</td><td>открывается сразу</td></tr>
+        <tr id="m9"><td>M9</td><td>Параллакс фото первого экрана</td><td>прокрутка (rAF)</td><td><code>translate3d</code> слоя фото, ≤ 10 % высоты рамки</td><td class="num">за прокруткой</td><td>главная, посадочные с фото</td><td>нет</td></tr>
+        <tr id="m10"><td>M10</td><td>Примерка цвета: смена комнаты, цвета, фактуры</td><td>выбор образца</td><td>блик глянца и сатина — <code>opacity</code>; цвет — мгновенно</td><td class="num">320 мс · out</td><td>главная, вид потолка</td><td>без плавности</td></tr>
+        <tr id="m11"><td>M11</td><td>3D-сцена: шаги, точки, подсказка</td><td>прокрутка секции; нажатие точки</td><td>камера — за прокруткой; полоса шага — <code>opacity</code>; пульс точки — <code>scale</code>, <code>opacity</code>; подсказка — M13</td><td class="num">шаг 200 мс; пульс 2,4 с по кругу; камера догоняет с постоянной 0,18 с</td><td>главная, вид потолка, услуга</td><td>2D-шаги вместо сцены; пульса нет</td></tr>
+        <tr id="m12"><td>M12</td><td>Подчёркивание меню, чипы станций</td><td>наведение, текущая страница</td><td><code>scaleX(0→1)</code> линии; <code>translateY</code> чипа</td><td class="num">200 мс · out</td><td>шапка ≥ 1200, метро</td><td>линия без роста</td></tr>
+        <tr id="m13"><td>M13</td><td>Раскрытие ответа FAQ, статус формы, подсказка точки</td><td>открытие <code>details</code>; ответ сервера</td><td><code>translateY(8px→0)</code>, <code>opacity</code>; «+» → «×» <code>rotate</code></td><td class="num">200 мс · out</td><td>FAQ всех посадочных, формы</td><td>сразу</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">M7 использует <code>clip-path</code>: это не анимация, а положение ползунка — у него нет длительности, и вёрстка не двигается. Камера 3D-сцены (M11) — WebGL, правило «≤ 400 мс» к ней не применяется: она следует за прокруткой, а не играет ролик.</p>
+  </div>
+</section>
+
+<section class="ds-sec" id="demo">
+  <div class="container">
+    <h2>Живые примеры</h2>
+    <p class="muted">Те же ключевые кадры, что на сайте. Кнопка «Повторить» проигрывает анимацию ещё раз; наведите мышь на кнопку и карточку.</p>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage mo-stage" id="d-m1"><span class="mo-line"></span><span class="small" style="color:var(--muted-dark)">потолок</span></div><figcaption><b>M1 · световая линия</b>400 мс · light <button class="btn btn-sm btn-ghost" type="button" data-replay="#d-m1" style="margin-top:8px">Повторить</button></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage on-paper" id="d-m2"><div class="mo-row"><span class="mo-obj mo-reveal">1</span><span class="mo-obj mo-reveal">2</span><span class="mo-obj mo-reveal">3</span></div></div><figcaption><b>M2 · появление, ступенька 40 мс</b>320 мс · out <button class="btn btn-sm btn-ghost" type="button" data-replay="#d-m2" style="margin-top:8px">Повторить</button></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage on-paper"><div class="card" style="width:200px"><b>Парящий потолок</b><span class="small muted">наведите</span></div></div><figcaption><b>M3 · подъём карточки</b>−4 px, рамка — прозрачность слоя</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage on-paper"><div class="ds-row"><button class="btn btn-accent" type="button">Вызвать замерщика</button><button class="btn btn-accent is-loading" type="button" aria-label="Отправляем…">Отправляем</button></div></div><figcaption><b>M4 · кнопка</b>наведение 200 мс, нажатие 120 мс, спиннер 800 мс</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage" id="d-m5"><span class="mo-pulse price" style="font-size:34px;font-weight:800;color:var(--led)" data-mo-price>≈ 27 040 ₽</span></div><figcaption><b>M5 · счётчик цены</b>400 мс · cubic-out <button class="btn btn-sm btn-ghost" type="button" data-replay="#d-m5" data-mo-count style="margin-top:8px">Повторить</button></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage" id="d-m8"><div class="mo-card mo-dialog"><b>Вызвать замерщика</b><br><span class="small muted">Перезвоним за 15 минут</span></div></div><figcaption><b>M8 · диалог</b>320 мс · out <button class="btn btn-sm btn-ghost" type="button" data-replay="#d-m8" style="margin-top:8px">Повторить</button></figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage"><div class="ds-row" style="gap:28px"><span class="mo-ping"></span><span class="mo-ping"></span><span class="mo-ping"></span></div></div><figcaption><b>M11 · пульс точек 3D-сцены</b>2,4 с по кругу; при «уменьшить движение» — нет</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage mo-stage on-paper" id="d-m13"><div class="mo-card mo-fade">Монтаж — за 1 день: утром замер, вечером потолок.</div></div><figcaption><b>M13 · ответ FAQ, статус</b>200 мс · out <button class="btn btn-sm btn-ghost" type="button" data-replay="#d-m13" style="margin-top:8px">Повторить</button></figcaption></figure>
+    </div>
+    <p class="small muted" style="margin-top:12px">M6, M7, M9, M10 и M11 целиком — в макетах: <a href="maketi/vid-potolka.html#ceiling3d">фактура с бликом</a>, <a href="maketi/proekt.html">до / после</a>, <a href="maketi/glavnaya.html">параллакс, примерка и 3D-шаги на главной</a>.</p>
+  </div>
+</section>
+
+<section class="ds-sec" id="video">
+  <div class="container">
+    <h2>Видео-превью ключевых анимаций</h2>
+    <p class="muted">Записаны с макетов в Chromium (Playwright) скриптом <code>experiments/record_motion.mjs</code> — то, что увидит посетитель, без монтажа. WebM, без звука.</p>
+    <!-- gen:videos -->
+<div class="ds-videos">
+  <figure id="v-m1-m2-m9-pervyj-ekran">
+    <video class="mo-video" src="video/m1-m2-m9-pervyj-ekran.webm" poster="video/m1-m2-m9-pervyj-ekran.webp" width="960" height="600" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>M1 · M2 · M9 — первый экран и прокрутка</b>световая линия у потолка и в шапке, параллакс фото ≤ 10 %, появление блоков по ступенькам. Макет: <a href="maketi/glavnaya.html">glavnaya.html</a>, 960×600, 269 КБ.</figcaption>
+  </figure>
+  <figure id="v-m3-m4-m12-navedenie">
+    <video class="mo-video" src="video/m3-m4-m12-navedenie.webm" poster="video/m3-m4-m12-navedenie.webp" width="960" height="600" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>M3 · M4 · M12 — наведение</b>подъём карточки с янтарной рамкой, свечение кнопки, подчёркивание меню. Макет: <a href="maketi/glavnaya.html">glavnaya.html</a>, 960×600, 559 КБ.</figcaption>
+  </figure>
+  <figure id="v-m5-kalkulyator">
+    <video class="mo-video" src="video/m5-kalkulyator.webm" poster="video/m5-kalkulyator.webp" width="960" height="600" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>M5 — счётчик цены в калькуляторе</b>площадь, полотно, высота > 3 м: число «докручивается» за 400 мс, цена вспыхивает. Макет: <a href="maketi/kalkulyator.html">kalkulyator.html</a>, 960×600, 205 КБ.</figcaption>
+  </figure>
+  <figure id="v-m6-m11-faktura-3d">
+    <video class="mo-video" src="video/m6-m11-faktura-3d.webm" poster="video/m6-m11-faktura-3d.webp" width="960" height="600" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>M6 · M11 — фактура с бликом и шаги 3D-сцены</b>мат → сатин → глянец, блик идёт за курсором; шаги сцены и подсказка точки. Макет: <a href="maketi/vid-potolka.html">vid-potolka.html</a>, 960×600, 335 КБ.</figcaption>
+  </figure>
+  <figure id="v-m8-m13-dialog-faq">
+    <video class="mo-video" src="video/m8-m13-dialog-faq.webm" poster="video/m8-m13-dialog-faq.webp" width="960" height="600" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>M8 · M13 — диалог и FAQ</b>ответ FAQ проявляется, «+» поворачивается в «×»; диалог «Вызвать замерщика» въезжает за 320 мс. Макет: <a href="maketi/usluga.html">usluga.html</a>, 960×600, 282 КБ.</figcaption>
+  </figure>
+  <figure id="v-mobile-360">
+    <video class="mo-video" src="video/mobile-360.webm" poster="video/mobile-360.webp" width="360" height="740" controls muted loop playsinline preload="metadata"></video>
+    <figcaption><b>Мобайл 360 — главная</b>те же правила на телефоне: линия, появление блоков, нижняя панель и кнопка «Написать». Макет: <a href="maketi/glavnaya.html">glavnaya.html</a>, 360×740, 170 КБ.</figcaption>
+  </figure>
+</div>
+<!-- /gen:videos -->
+  </div>
+</section>
+
+<section class="ds-sec" id="check">
+  <div class="container">
+    <h2>Как проверяется</h2>
+    <ul>
+      <li><code>npm test</code> → <code>site/design/tests/design.test.mjs</code>: в <code>transition</code> и <code>@keyframes</code> файла <code>design.css</code> — только <code>transform</code> и <code>opacity</code>; все длительности ≤ 400 мс, кроме спиннера и пульса точек (по кругу); есть блок <code>prefers-reduced-motion</code>; токены совпадают с <code>tokens.json</code>.</li>
+      <li><code>experiments/check_parallax.mjs</code>: сдвиг фото первого экрана ≤ 10 % высоты рамки и 0 при «уменьшить движение».</li>
+      <li>На этапе 7 — Lighthouse (CLS ≤ 0,1) и ручная проверка V8 из ТЗ 2.11.</li>
+    </ul>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · критерий F3 п. 3 · код — <code>assets/design.css</code>, <code>assets/design.js</code></div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+<script>
+// M5 на витрине: та же «докрутка», что в design.js (там она привязана к калькулятору).
+(function () {
+  var b = document.querySelector('[data-mo-count]');
+  var el = document.querySelector('[data-mo-price]');
+  if (!b || !el || !window.npDesign) return;
+  b.addEventListener('click', function () {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var from = 23510, to = 27040, t0 = performance.now(), D = window.npDesign.MAX_MS;
+    requestAnimationFrame(function step(t) {
+      var k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = window.npDesign.fmt(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>UI-кит «Свет на графите» — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- UI-кит этапа 3 (F3, задача #19), ТЗ 2.7.1 п. 4. Компоненты — те же классы, что на макетах (design.css поверх proto.css):
+     то, что здесь показано, и есть код для темы. Цвета, шкала и иконки — между метками gen: (site/design/build-sistema.mjs). -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html" aria-current="page">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.7.1 · пункт 4 · компоненты и состояния</span>
+    <h1>UI-кит</h1>
+    <p class="lead">Кнопки, поля, переключатели, карточки, таблицы, навигация, плавающие элементы и диалог — с состояниями. Наведите курсор и пройдите клавишей Tab: состояния на странице живые; «замороженные» копии рядом нужны для снимков и согласования.</p>
+    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком</span></p>
+  </div>
+</section>
+
+<section class="ds-sec" id="buttons">
+  <div class="container">
+    <h2>Кнопки</h2>
+    <p>Высота 48 px (малая — 40 px), радиус 12 px, текст 16/700. Янтарная — одна на экран, для главного действия («Вызвать замерщика», «Рассчитать»). Наведение — подъём на 2 px и тень (M4), нажатие — 0,98. Заблокированная кнопка формы становится активной после галочки согласия.</p>
+    <div class="ds-demo">
+      <span class="ds-label">Главная (янтарная)</span>
+      <div class="ds-states">
+        <div><button class="btn btn-accent" type="button">Вызвать замерщика</button><span class="small muted">обычная</span></div>
+        <div><button class="btn btn-accent ds-hover" type="button" tabindex="-1">Вызвать замерщика</button><span class="small muted">наведение</span></div>
+        <div><button class="btn btn-accent ds-focus" type="button" tabindex="-1">Вызвать замерщика</button><span class="small muted">фокус с клавиатуры</span></div>
+        <div><button class="btn btn-accent ds-active" type="button" tabindex="-1">Вызвать замерщика</button><span class="small muted">нажатие</span></div>
+        <div><button class="btn btn-accent is-loading" type="button" tabindex="-1" aria-busy="true">Вызвать замерщика</button><span class="small muted">отправка</span></div>
+        <div><button class="btn btn-accent" type="button" disabled>Вызвать замерщика</button><span class="small muted">нет согласия</span></div>
+      </div>
+      <span class="ds-label" style="margin-top:20px">Основная (графит) и контурная</span>
+      <div class="ds-states">
+        <div><button class="btn" type="button">Перезвоните мне</button><span class="small muted">обычная</span></div>
+        <div><button class="btn ds-hover" type="button" tabindex="-1">Перезвоните мне</button><span class="small muted">наведение</span></div>
+        <div><button class="btn btn-ghost" type="button">Смотреть цены</button><span class="small muted">контурная</span></div>
+        <div><button class="btn btn-ghost ds-focus" type="button" tabindex="-1">Смотреть цены</button><span class="small muted">контурная, фокус</span></div>
+        <div><button class="btn btn-sm" type="button">Заказать звонок</button><span class="small muted">малая, шапка</span></div>
+        <div><button class="btn" type="button" disabled>Отправить</button><span class="small muted">заблокирована</span></div>
+      </div>
+    </div>
+    <div class="ds-demo on-dark sec-dark" style="margin-top:16px">
+      <span class="ds-label">На графите</span>
+      <div class="ds-states">
+        <div><button class="btn btn-accent" type="button">Рассчитать цену</button><span class="small">янтарная</span></div>
+        <div><button class="btn btn-light" type="button">Портфолио</button><span class="small">светлая</span></div>
+        <div><button class="btn btn-ghost" type="button">Подробнее</button><span class="small">контурная</span></div>
+        <div><button class="btn btn-accent ds-hover" type="button" tabindex="-1">Рассчитать цену</button><span class="small">наведение — свечение</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="fields">
+  <div class="container">
+    <h2>Поля ввода</h2>
+    <p>Высота 48 px, рамка 1,5 px <code>field-border</code> (контраст 3,56 : 1), текст 16 px — iOS не увеличивает страницу. Подпись всегда над полем, не в placeholder. Ошибка — под полем, красным, с «!», появляется после ухода из поля.</p>
+    <div class="ds-grid">
+      <div class="ds-demo"><div class="field"><label for="u-1">Имя</label><input type="text" id="u-1" placeholder="Как к вам обращаться"></div><p class="small muted">пустое</p></div>
+      <div class="ds-demo"><div class="field"><label for="u-2">Имя</label><input type="text" id="u-2" class="ds-focus" value="Ири" tabindex="-1"></div><p class="small muted">фокус</p></div>
+      <div class="ds-demo"><div class="field is-ok"><label for="u-3">Телефон</label><input type="tel" id="u-3" value="+7 (999) 123-45-67"></div><p class="small muted">заполнено верно</p></div>
+      <div class="ds-demo"><div class="field is-error"><label for="u-4">Телефон <span class="req">*</span></label><input type="tel" id="u-4" value="+7 (999) 123-45" aria-invalid="true" aria-describedby="u-4-err"><p class="field-error" id="u-4-err">Проверьте номер: в нём 10 цифр после +7</p></div><p class="small muted">ошибка</p></div>
+      <div class="ds-demo"><div class="field"><label for="u-5">Удобное время</label><select id="u-5"><option>Сегодня</option><option>Завтра</option><option>Выбрать дату…</option></select></div><p class="small muted">список</p></div>
+      <div class="ds-demo"><div class="field"><label for="u-6">Комментарий</label><textarea id="u-6" rows="2" maxlength="1000">Нужен слив воды после соседей</textarea><span class="field-hint">31 / 1000</span></div><p class="small muted">текст со счётчиком</p></div>
+    </div>
+    <h3>Переключатели</h3>
+    <div class="ds-grid-2">
+      <div class="ds-demo">
+        <fieldset class="field radio-row"><legend>Материал стен</legend><label><input type="radio" name="u-wall" checked> Бетон / кирпич</label><label><input type="radio" name="u-wall"> ГКЛ</label><label><input type="radio" name="u-wall"> Кафель</label><label><input type="radio" name="u-wall" disabled> Дерево (нет в прайсе)</label></fieldset>
+      </div>
+      <div class="ds-demo">
+        <div class="ds-check-row"><label><input type="checkbox" checked> Световые линии</label><label><input type="checkbox"> Карниз</label><label><input type="checkbox" disabled> Демонтаж (недоступно)</label></div>
+        <label class="consent" style="margin-top:12px"><input type="checkbox"><span>Даю <a href="#">согласие на обработку персональных данных</a> и принимаю <a href="#">политику конфиденциальности</a> <span class="req">*</span></span></label>
+      </div>
+    </div>
+    <h3>Чипы и вкладки</h3>
+    <div class="ds-grid-2">
+      <div class="ds-demo"><span class="ds-label">Фильтр (aria-pressed)</span><div class="chips" role="group" aria-label="Фактура"><button class="chip" type="button" aria-pressed="true">Матовые</button><button class="chip" type="button" aria-pressed="false">Глянцевые</button><button class="chip" type="button" aria-pressed="false">Сатиновые</button><button class="chip" type="button" aria-pressed="false" disabled>Тканевые · 0</button></div></div>
+      <div class="ds-demo"><span class="ds-label">Шаги калькулятора (role=tab, на сайте — до 1200 px)</span><div class="calc-tabs" role="tablist" aria-label="Шаги"><button type="button" role="tab" aria-selected="false">1. Помещение</button><button type="button" role="tab" aria-selected="true">2. Полотно</button><button type="button" role="tab" aria-selected="false">3. Профиль</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="cards">
+  <div class="container">
+    <h2>Карточки, цены, метки</h2>
+    <div class="grid grid-2 grid-3">
+      <a class="card" href="maketi/proekt.html"><div class="ph has-img" style="--img:url(../../staging/theme/potolki/image/photo/living-720.webp)" role="img" aria-label="Фото 4:3"><span>Фото 4:3</span></div><h3>Парящий потолок — гостиная</h3><span class="meta">ЖК «Люблинский парк» · 24 м² · 58 400 ₽ · 1 день</span><span><span class="tag">Парящий</span> <span class="tag">Гостиная</span></span></a>
+      <div class="price-card"><h3>Комната 20 м²</h3><span class="price-from">от <b>17 200 ₽</b></span><span class="small muted">матовое MSD, багет, 4 угла, без светильников</span></div>
+      <article class="review"><div class="stars" aria-label="Оценка 5 из 5">★★★★★</div><p><b>Ирина</b> · <span class="muted small">кухня 12 м², Марьино</span> <span class="badge-verified">Проверенный клиент</span></p><p>Замерщик приехал на следующий день, цену из сметы записали в договор — она не поменялась.</p></article>
+    </div>
+    <h3>Таблица цен</h3>
+    <div class="table-wrap"><table class="price-table"><thead><tr><th>Полотно, ₽/м²</th><th>от 100 м²</th><th>от 40 м²</th><th>от 15 м²</th><th>от 5 м²</th></tr></thead><tbody><tr><td>Матовое</td><td>от 319 ₽</td><td>от 365 ₽</td><td>от 438 ₽</td><td>от 487 ₽</td></tr><tr><td>Глянцевое</td><td>от 397 ₽</td><td>от 430 ₽</td><td>от 516 ₽</td><td>от 573 ₽</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="ds-sec" id="icons">
+  <div class="container">
+    <h2>Иконки</h2>
+    <p>Свой набор: сетка 24 px, линия 1,75 px, скруглённые концы — как линии знака. Цвет берётся из текста (<code>currentColor</code>), на графите — янтарь <code>led</code>. Спрайт для темы — <a href="assets/ikonki.svg">assets/ikonki.svg</a>, подключение: <code>&lt;svg class="ico"&gt;&lt;use href="ikonki.svg#i-phone"/&gt;&lt;/svg&gt;</code>. Значки мессенджеров — фирменные, без перекраски.</p>
+<!-- gen:icons -->
+<ul class="ds-icons">
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z"/></svg><span>Телефон<br><code>phone</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A2.5 2.5 0 0 1 4 14.5Z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg><span>Написать<br><code>chat</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg><span>Замер<br><code>ruler</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15v2.5M8.5 17.5h.01M12 17.5h.01"/></svg><span>Калькулятор<br><code>calc</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18"/><path d="M5.5 9h13" stroke-width="2.5"/><path d="M8 13h8" opacity=".5"/><path d="M4 19h16"/></svg><span>Потолок<br><code>ceiling</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9h18"/><path d="M6 13h12" stroke-width="2.5"/><path d="M8 17l-1 2M12 17v2.5M16 17l1 2"/></svg><span>Световая линия<br><code>light</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6v2a4 4 0 0 0 8 0V6"/><path d="M12 15v2M7 14l-1.5 1.5M17 14l1.5 1.5"/></svg><span>Светильник<br><code>spot</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg><span>Слив воды<br><code>drop</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>Гарантия<br><code>shield</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v12.5A1.5 1.5 0 0 1 16.5 21h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3Z"/><path d="M14 3v4h4M9 12h6M9 15.5h4"/></svg><span>Договор<br><code>doc</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>За 1 день<br><code>clock</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 20V4h5a4 4 0 0 1 0 8H6M6 16h9"/></svg><span>Цена<br><code>ruble</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Адрес<br><code>pin</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18 8 6l4 8 4-8 4 12"/><path d="M3 18h4M17 18h4"/></svg><span>Метро<br><code>metro</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Портфолио<br><code>camera</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D-примерка<br><code>cube</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg><span>Отзывы<br><code>star</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Готово<br><code>check</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Закрыть<br><code>close</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg><span>Далее<br><code>arrow</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Меню<br><code>menu</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Фильтры<br><code>filter</code></span></li>
+</ul>
+<ul class="ds-icons on-dark">
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z"/></svg><span>Телефон<br><code>phone</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A2.5 2.5 0 0 1 4 14.5Z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg><span>Написать<br><code>chat</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg><span>Замер<br><code>ruler</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15v2.5M8.5 17.5h.01M12 17.5h.01"/></svg><span>Калькулятор<br><code>calc</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18"/><path d="M5.5 9h13" stroke-width="2.5"/><path d="M8 13h8" opacity=".5"/><path d="M4 19h16"/></svg><span>Потолок<br><code>ceiling</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9h18"/><path d="M6 13h12" stroke-width="2.5"/><path d="M8 17l-1 2M12 17v2.5M16 17l1 2"/></svg><span>Световая линия<br><code>light</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6v2a4 4 0 0 0 8 0V6"/><path d="M12 15v2M7 14l-1.5 1.5M17 14l1.5 1.5"/></svg><span>Светильник<br><code>spot</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg><span>Слив воды<br><code>drop</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>Гарантия<br><code>shield</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v12.5A1.5 1.5 0 0 1 16.5 21h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3Z"/><path d="M14 3v4h4M9 12h6M9 15.5h4"/></svg><span>Договор<br><code>doc</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>За 1 день<br><code>clock</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 20V4h5a4 4 0 0 1 0 8H6M6 16h9"/></svg><span>Цена<br><code>ruble</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Адрес<br><code>pin</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18 8 6l4 8 4-8 4 12"/><path d="M3 18h4M17 18h4"/></svg><span>Метро<br><code>metro</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Портфолио<br><code>camera</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D-примерка<br><code>cube</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg><span>Отзывы<br><code>star</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Готово<br><code>check</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Закрыть<br><code>close</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg><span>Далее<br><code>arrow</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Меню<br><code>menu</code></span></li>
+  <li><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Фильтры<br><code>filter</code></span></li>
+</ul>
+<!-- /gen:icons -->
+  </div>
+</section>
+
+<section class="ds-sec" id="nav">
+  <div class="container">
+    <h2>Навигация и связь</h2>
+    <div class="ds-grid-2">
+      <div class="ds-demo"><span class="ds-label">Хлебные крошки</span><nav class="breadcrumbs" aria-label="Хлебные крошки (образец)"><ol><li><a href="#">Главная</a></li><li><a href="#">Услуги</a></li><li aria-current="page">Слив воды с натяжного потолка</li></ol></nav></div>
+      <div class="ds-demo"><span class="ds-label">Мессенджеры</span><div class="msg-row"><a class="msg-link msg-wa" href="#" data-goal="click_wa"><svg class="ico" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(4.6 4.4) scale(.62)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg><span class="sr-only">WhatsApp</span></a><a class="msg-link msg-tg" href="#" data-goal="click_tg"><svg class="ico" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path fill="#fff" d="M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg><span class="sr-only">Telegram</span></a><a class="msg-link msg-max" href="#" data-goal="click_max">MAX</a></div></div>
+    </div>
+    <div class="ds-grid-2 ds-inline" style="margin-top:16px">
+      <div class="ds-demo"><span class="ds-label">Нижняя панель (экраны уже 1200 px, 4 действия: телефон, мессенджеры, расчёт, замерщик — ТЗ 2.6.12, принцип 6)</span><nav class="bottom-bar" aria-label="Быстрые действия (образец)"><a href="#">Позвонить</a><button type="button">Написать</button><a href="#">Рассчитать</a><a href="#">Замерщик</a></nav></div>
+      <div class="ds-demo"><span class="ds-label">Плавающая кнопка «Написать» (открыта)</span><div class="fab"><div class="fab-panel"><a href="#">Telegram</a><a href="#">WhatsApp</a><a href="#">MAX</a><button type="button">Заказать звонок</button></div><button class="fab-btn" type="button" aria-expanded="true">Написать</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="faq">
+  <div class="container">
+    <h2>Вопросы и ответы, диалог</h2>
+    <div class="ds-grid-2">
+      <div class="faq"><details open><summary>Сколько стоит замер?</summary><p>Замер бесплатный по Москве и ближнему Подмосковью. Замерщик привозит образцы полотен и считает смету на месте.</p></details><details><summary>Сколько длится монтаж?</summary><p>Обычная комната — 3–5 часов, квартира — 1 день.</p></details></div>
+      <div>
+        <div class="ds-dialog-demo"><div class="dialog-body"><button class="dialog-close" type="button" aria-label="Закрыть (образец)">×</button><h2 style="margin-top:0">Перезвоним за 15 минут</h2><p class="muted small">В рабочее время (пн–пт 9:00–18:00).</p><div class="field"><label for="u-7">Телефон <span class="req">*</span></label><input type="tel" id="u-7" placeholder="+7 (___) ___-__-__"></div><button class="btn btn-block" type="button" style="margin-top:12px">Перезвоните мне</button></div></div>
+        <p style="margin-top:16px"><button class="btn btn-ghost btn-sm" type="button" data-open="dlg-demo">Открыть настоящий диалог (M10)</button></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="colors">
+  <div class="container">
+    <h2>Цвета</h2>
+    <p>Полная таблица контрастов — в <a href="brendbuk.html#contrast">брендбуке</a>.</p>
+<!-- gen:colors -->
+<h3>Графит — фон и глубина</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#0B0E12">Аа</span><b>graphite-950</b><code>#0B0E12</code><span class="small muted">Затемнение поверх фото первого экрана, тени</span><code class="small">var(--graphite-950)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#111418">Аа</span><b>graphite-900</b><code>#111418</code><span class="small muted">Фон тёмных секций и первого экрана, текст на янтарной кнопке</span><code class="small">var(--graphite-900)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#1A1F26">Аа</span><b>graphite-800</b><code>#1A1F26</code><span class="small muted">Подвал, карточки на тёмном, плитка логотипа</span><code class="small">var(--graphite-800)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#262D36">Аа</span><b>graphite-700</b><code>#262D36</code><span class="small muted">Разделители и поля на тёмном</span><code class="small">var(--graphite-700)</code></li>
+</ul>
+<h3>Бумага — светлые фоны</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip" style="background:#F6F4F0">Аа</span><b>paper</b><code>#F6F4F0</code><span class="small muted">Основной светлый фон («тёплая бумага»), текст на тёмном</span><code class="small">var(--paper)</code></li>
+  <li><span class="ds-chip" style="background:#EFEBE4">Аа</span><b>paper-2</b><code>#EFEBE4</code><span class="small muted">Чередование светлых секций, подложки таблиц</span><code class="small">var(--paper-2)</code></li>
+  <li><span class="ds-chip" style="background:#FFFFFF">Аа</span><b>white</b><code>#FFFFFF</code><span class="small muted">Карточки, формы, поля ввода</span><code class="small">var(--white)</code></li>
+  <li><span class="ds-chip" style="background:#DDD8CF">Аа</span><b>border</b><code>#DDD8CF</code><span class="small muted">Рамки карточек и разделители (декоративные)</span><code class="small">var(--border)</code></li>
+</ul>
+<h3>Текст</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#161A20">Аа</span><b>ink</b><code>#161A20</code><span class="small muted">Основной текст на светлом</span><code class="small">var(--ink)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#5A6270">Аа</span><b>muted</b><code>#5A6270</code><span class="small muted">Вторичный текст на светлом: подписи, подсказки</span><code class="small">var(--muted)</code></li>
+  <li><span class="ds-chip" style="background:#A9B0BB">Аа</span><b>muted-dark</b><code>#A9B0BB</code><span class="small muted">Вторичный текст на тёмном</span><code class="small">var(--muted-dark)</code></li>
+  <li><span class="ds-chip" style="background:#8E877B">Аа</span><b>field-border</b><code>#8E877B</code><span class="small muted">Рамка поля ввода: контраст ≥ 3:1 к белому (WCAG 1.4.11)</span><code class="small">var(--field-border)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#8A4F00">Аа</span><b>link</b><code>#8A4F00</code><span class="small muted">Ссылки и янтарный текст на светлом (янтарь #F2A93B на светлом нечитаем)</span><code class="small">var(--link)</code></li>
+</ul>
+<h3>Свет — янтарь и LED</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip" style="background:#F2A93B">Аа</span><b>cta</b><code>#F2A93B</code><span class="small muted">Янтарный акцент: главная кнопка, бейдж цены, световая линия</span><code class="small">var(--cta)</code></li>
+  <li><span class="ds-chip" style="background:#FFB952">Аа</span><b>cta-hover</b><code>#FFB952</code><span class="small muted">Кнопка при наведении</span><code class="small">var(--cta-hover)</code></li>
+  <li><span class="ds-chip" style="background:#FFC76A">Аа</span><b>led</b><code>#FFC76A</code><span class="small muted">Свечение LED: световые линии, ореол, средняя линия знака</span><code class="small">var(--led)</code></li>
+  <li><span class="ds-chip" style="background:#FFF4DF">Аа</span><b>led-soft</b><code>#FFF4DF</code><span class="small muted">Подсветка строк и подсказок на светлом</span><code class="small">var(--led-soft)</code></li>
+</ul>
+<h3>Состояния и мессенджеры</h3>
+<ul class="ds-swatches">
+  <li><span class="ds-chip is-dark" style="background:#1E7F4F">Аа</span><b>ok</b><code>#1E7F4F</code><span class="small muted">Успех: поле заполнено, заявка отправлена</span><code class="small">var(--ok)</code></li>
+  <li><span class="ds-chip" style="background:#7CE0A6">Аа</span><b>ok-dark</b><code>#7CE0A6</code><span class="small muted">Успех на тёмном</span><code class="small">var(--ok-dark)</code></li>
+  <li><span class="ds-chip is-dark" style="background:#B3261E">Аа</span><b>err</b><code>#B3261E</code><span class="small muted">Ошибка поля и формы на светлом</span><code class="small">var(--err)</code></li>
+  <li><span class="ds-chip" style="background:#FF8A80">Аа</span><b>err-dark</b><code>#FF8A80</code><span class="small muted">Ошибка на тёмном</span><code class="small">var(--err-dark)</code></li>
+  <li><span class="ds-chip" style="background:#25D366">Аа</span><b>wa</b><code>#25D366</code><span class="small muted">WhatsApp — только значок мессенджера</span><code class="small">var(--wa)</code></li>
+  <li><span class="ds-chip" style="background:#2AABEE">Аа</span><b>tg</b><code>#2AABEE</code><span class="small muted">Telegram — только значок мессенджера</span><code class="small">var(--tg)</code></li>
+</ul>
+<!-- /gen:colors -->
+  </div>
+</section>
+
+<section class="ds-sec" id="type">
+  <div class="container">
+    <h2>Шрифтовая шкала</h2>
+<!-- gen:type -->
+<div class="table-wrap"><table class="ds-table">
+  <thead><tr><th>Образец (1440)</th><th>Стиль</th><th>360 / 1440</th><th>Начертание</th><th>Интерлиньяж</th><th>Трекинг</th><th>Где</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ds-type" style="font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-0.03em">Свет на графите</span></td><td><code>display</code></td><td>34 / 64 px</td><td>800</td><td>1,05</td><td>-0.03em</td><td>H1 первого экрана</td></tr>
+    <tr><td><span class="ds-type" style="font-size:48px;font-weight:800;line-height:1.1;letter-spacing:-0.02em">Свет на графите</span></td><td><code>h1</code></td><td>30 / 48 px</td><td>800</td><td>1,1</td><td>-0.02em</td><td>H1 внутренних страниц</td></tr>
+    <tr><td><span class="ds-type" style="font-size:36px;font-weight:800;line-height:1.15;letter-spacing:-0.02em">Свет на графите</span></td><td><code>h2</code></td><td>24 / 36 px</td><td>800</td><td>1,15</td><td>-0.02em</td><td>Заголовок секции</td></tr>
+    <tr><td><span class="ds-type" style="font-size:21px;font-weight:700;line-height:1.25;letter-spacing:-0.01em">Свет на графите</span></td><td><code>h3</code></td><td>19 / 21 px</td><td>700</td><td>1,25</td><td>-0.01em</td><td>Карточка, шаг</td></tr>
+    <tr><td><span class="ds-type" style="font-size:20px;font-weight:400;line-height:1.5;letter-spacing:0">Свет на графите</span></td><td><code>lead</code></td><td>17 / 20 px</td><td>400</td><td>1,5</td><td>0</td><td>Подзаголовок, УТП</td></tr>
+    <tr><td><span class="ds-type" style="font-size:17px;font-weight:400;line-height:1.6;letter-spacing:0">Свет на графите</span></td><td><code>body</code></td><td>16 / 17 px</td><td>400</td><td>1,6</td><td>0</td><td>Текст</td></tr>
+    <tr><td><span class="ds-type" style="font-size:14px;font-weight:400;line-height:1.45;letter-spacing:0">Свет на графите</span></td><td><code>small</code></td><td>14 / 14 px</td><td>400</td><td>1,45</td><td>0</td><td>Подписи, подсказки, крошки</td></tr>
+    <tr><td><span class="ds-type" style="font-size:13px;font-weight:800;line-height:1.3;letter-spacing:0.12em">ЭТАП 2 ИЗ 5</span></td><td><code>eyebrow</code></td><td>12 / 13 px</td><td>800</td><td>1,3</td><td>0.12em</td><td>Надзаголовок прописными</td></tr>
+    <tr><td><span class="ds-type" style="font-size:40px;font-weight:800;line-height:1;letter-spacing:-0.02em">12 480 ₽</span></td><td><code>price</code></td><td>28 / 40 px</td><td>800</td><td>1</td><td>-0.02em</td><td>Цена и счётчик калькулятора (tabular-nums)</td></tr>
+  </tbody>
+</table></div>
+<!-- /gen:type -->
+  </div>
+</section>
+</main>
+<dialog class="dialog" id="dlg-demo" aria-labelledby="dlg-demo-title">
+  <div class="dialog-body">
+    <button class="dialog-close" type="button" data-close aria-label="Закрыть">×</button>
+    <h2 id="dlg-demo-title">Перезвоним за 15 минут</h2>
+    <p class="muted small">Появление — 320 мс, масштаб 0,96 → 1 и прозрачность (M10). Esc и крестик закрывают окно.</p>
+    <button class="btn btn-block" type="button" data-close>Понятно</button>
+  </div>
+</dialog>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · критерий F3 · компоненты — <a href="assets/design.css">design.css</a> поверх <a href="../prototypes/assets/proto.css">proto.css</a></div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+</body>
+</html>

@@ -48,7 +48,7 @@
 Оба вида воспроизводятся подменой стилей: `experiments/stale_css_repro.mjs` и `OLD_CSS=… experiments/shot_3d_step.mjs`.
 
 **Исправление.**
-1. **Версии статики** — `stamp-assets.mjs`. `theme.sh` и `prototypes.sh` перед отправкой на сервер дописывают `?v=ХЕШ` к ссылкам на свои CSS, JS, модули и иконки. Хеш — по содержимому всех файлов. Изменился файл — изменился адрес, и браузер берёт свежую версию; пока файлы те же, кэш работает как раньше.
+1. **Версии статики** — `stamp-assets.mjs`. `theme.sh`, `prototypes.sh` и `dizajn.sh` перед отправкой на сервер дописывают `?v=ХЕШ` к ссылкам на свои CSS, JS, модули и иконки. Хеш — по содержимому всех файлов. Изменился файл — изменился адрес, и браузер берёт свежую версию; пока файлы те же, кэш работает как раньше.
 2. **Страницы `/prototip/*.html`** отдаются с `Cache-Control: no-cache`, поэтому ссылки с новой версией видны сразу.
 3. **По пунктам замечания** (`potolki.css`, шаблоны):
    - меню в одну строку на всех ширинах от 992 до 2560 px, на 992–1199 — компактное;
@@ -206,7 +206,7 @@
    3. Дальше действуйте по инструкции Unishop2: включите тему в «Расширения → Расширения → Шаблоны» и выберите её в поле «Шаблон» на вкладке «Общие» в «Система → Настройки → (магазин) → Редактировать».
    4. Обязательно установите модуль «Расширения → Расширения → Модули → UniShop2 - Настройки шаблона» и нажмите в нём «Применить (сохранить) настройки». Без него витрина с темой Unishop2 отвечает 500.
 6. ✅ **SSL и https** — сертификат выпущен, редирект на https включён заказчиком, адреса в `config.php` и «Использовать SSL» переведены исполнителем (`https.sh`, 02.12.2026). Редирект с HTTP на HTTPS в Beget оставьте включённым.
-7. **Перед запуском** удалите демо-товары ocStore, уберите прототипы (`REMOVE=1 site/production/prototypes.sh`) и верните штатный `robots.txt`.
+7. **Перед запуском** удалите демо-товары ocStore, уберите прототипы (`REMOVE=1 site/production/prototypes.sh`) и дизайн-систему (`REMOVE=1 site/production/dizajn.sh`), верните штатный `robots.txt`.
 
 ### Переход на https после выпуска SSL
 
@@ -283,6 +283,34 @@ SSH_CMD=… REMOVE=1 site/production/prototypes.sh    # убрать перед 
 
 Выкладывает `site/prototypes` (без тестов) и 3D-сцену `examples/ceiling-3d` (с фото шагов `photos/` для фото-режима по умолчанию, постерами и своей копией Three.js) в `public_html/prototip/`, прошлую версию — в `system/storage/backup-prototip/`. В каждой странице `noindex, nofollow`, в `.htaccess` — заголовок `X-Robots-Tag: noindex, nofollow`, запрет листинга и тип `text/javascript` для `.mjs` (без него Beget отдаёт модули сцены без `Content-Type`, и браузер их не запускает). Страницы `.html` — с `Cache-Control: no-cache`, а ссылки на стили, скрипты, модули сцены и иконки — с версией `?v=ХЕШ` (`stamp-assets.mjs`): после выкладки браузер не берёт из кэша старый `style.css` 3D-сцены. Формы прототипов ничего не отправляют: `proto.js` отменяет отправку. После выкладки скрипт проверяет `/prototip/`, `/prototip/crm/` и 3D-сцену снаружи.
 
+### Дизайн-система и макеты этапа 3 на боевом домене: `dizajn.sh`
+
+```bash
+SSH_CMD=… site/production/dizajn.sh             # выложить в /dizajn/ → https://natyazhnyye-potolki.ru/dizajn/
+SSH_CMD=… REMOVE=1 site/production/dizajn.sh    # убрать перед запуском
+```
+
+Нужен, чтобы заказчик утверждал брендбук, UI-кит, макеты, motion и стиль 3D по ссылке, а респонденты юзабилити-теста открывали макеты без сервера на своём компьютере (флажок F3, [`docs/stage-3/README.md`](../../docs/stage-3/README.md#7-как-показать-заказчику-и-респондентам)).
+
+**Что выкладывается.** Страницы `site/design` ссылаются на соседние каталоги репозитория:
+- шрифт и фото темы `potolki`;
+- серые прототипы;
+- 3D-сцену;
+- отчёты этапа.
+
+Поэтому в `public_html/dizajn/` повторяется нужный кусок дерева с теми же относительными путями (без генераторов и тестов), а `/dizajn/` ведёт на входную страницу этапа.
+
+**Как устроено.** Всё остальное — как у `prototypes.sh`:
+- `noindex` и `X-Robots-Tag`;
+- типы для `.mjs`, `.webm` и `.md`;
+- версии статики `?v=ХЕШ`;
+- проверка `config.php`;
+- прошлая версия — в `system/storage/backup-dizajn/`.
+
+**Проверки.**
+- Тест `tests/dizajn.test.mjs`: каждая локальная ссылка страниц, стилей и модулей ведёт на файл внутри выкладки.
+- `experiments/crawl_dizajn.mjs`: в Chromium открывается каждая страница на 1440 и 360 px, ответов ≥ 400 и ошибок JS нет.
+
 ### Переход на отдельную базу (по желанию)
 
 Сайт может работать в общей базе со старым сайтом и staging, префиксы разные. Отдельная база всё же надёжнее: её проще бэкапить и восстанавливать, а ошибка в одном сайте не заденет другой.
@@ -306,7 +334,8 @@ site/production/
 ├── theme.sh                   тема витрины: Unishop2 или default + potolki, PHP-оверлей заявок (локально, по ssh)
 ├── sql.sh                     SQL из репозитория в базу сайта с копией таблиц и сменой префикса (локально, по ssh)
 ├── prototypes.sh              прототипы этапа 2 и 3D-сцена в /prototip/ (локально, по ssh)
-├── stamp-assets.mjs           версии статики ?v=ХЕШ в ссылках на CSS/JS/модули/иконки (вызывают theme.sh, prototypes.sh)
+├── dizajn.sh                  дизайн-система и макеты этапа 3 в /dizajn/ (локально, по ssh)
+├── stamp-assets.mjs           версии статики ?v=ХЕШ в ссылках на CSS/JS/модули/иконки (вызывают theme.sh, prototypes.sh, dizajn.sh)
 ├── sql/potolki-frame.sql      данные магазина и макет «Главная» темы potolki
 ├── sql/potolki-3d-hotspots.sql  38 точек 3D-сцены (собирается: node experiments/ceiling3d_seed_sql.mjs --refresh)
 ├── sql/potolki-pages.sql      28 страниц «Информации» (собирается из pages/: node site/production/pages/build-sql.mjs)
@@ -325,7 +354,8 @@ site/production/
 ├── tests/potolki-pages.test.mjs   node:test: страницы «Информации» и их SQL (npm test)
 ├── tests/lead.test.mjs        node:test: приём заявок api/np/lead — проверка полей, антиспам, 405/403/422/429, письмо (npm test, нужен php)
 ├── tests/stamp-assets.test.mjs  node:test: версии статики — что переписывается, что нет, повторный запуск (npm test)
-└── tests/prototypes.test.mjs  node:test: prototypes.sh, noindex и отсутствие внешних хостов в прототипах (npm test)
+├── tests/prototypes.test.mjs  node:test: prototypes.sh, noindex и отсутствие внешних хостов в прототипах (npm test)
+└── tests/dizajn.test.mjs      node:test: dizajn.sh — выкладка самодостаточна (нет битых ссылок), noindex, без генераторов (npm test)
 ```
 
 Обёртка CLI-установщика общая со staging: `site/staging/server/files/install/np-cli-install.php`. Для боевого сайта доступ к MySQL она берёт из переменных `DB_USER`, `DB_PASSWORD` и `DB_HOST`: FTP-аккаунт сайта не может создать `~/.np-my.cnf` вне веб-каталога.

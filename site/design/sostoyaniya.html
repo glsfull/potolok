@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Состояния: формы, калькулятор, фильтры, 404 — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Состояния интерфейса этапа 3 (F3, задача #19), ТЗ 2.7.1: «ошибки форм, пустые фильтры, 404, Thank-you».
+     Тексты ошибок — в docs/stage-3/mikrokopirajting.md; в ошибках шуток нет (ТЗ 2.1.3). -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html" aria-current="page">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.7.1 · состояния</span>
+    <h1>Состояния: формы, калькулятор, фильтры, 404, «Спасибо»</h1>
+    <p class="lead">Что видит человек, когда что-то пошло не так или когда всё получилось. Правило: сказать, что случилось, и дать следующий шаг. Ошибки — без шуток; шутка 6 — только на 404 и «Спасибо».</p>
+    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком</span></p>
+  </div>
+</section>
+
+<section class="ds-sec" id="form">
+  <div class="container">
+    <h2>Форма заявки — 6 состояний</h2>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field"><label for="s1-phone">Телефон <span class="req">*</span></label><input type="tel" id="s1-phone" placeholder="+7 (___) ___-__-__"></div>
+        <label class="consent"><input type="checkbox"><span>Даю <a href="#">согласие на обработку персональных данных</a> <span class="req">*</span></span></label>
+        <button class="btn btn-accent btn-block" type="button" disabled>Вызвать замерщика</button>
+      </div></div><figcaption><b>1. Пусто</b>кнопка ждёт галочку согласия (152-ФЗ)</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field"><label for="s2-phone">Телефон <span class="req">*</span></label><input type="tel" id="s2-phone" class="ds-focus" value="+7 (999) 12" tabindex="-1"></div>
+        <label class="consent"><input type="checkbox" checked><span>Даю <a href="#">согласие на обработку персональных данных</a> <span class="req">*</span></span></label>
+        <button class="btn btn-accent btn-block" type="button">Вызвать замерщика</button>
+      </div></div><figcaption><b>2. Ввод</b>маска +7, янтарная рамка фокуса, ошибка ещё не показана</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field is-error"><label for="s3-phone">Телефон <span class="req">*</span></label><input type="tel" id="s3-phone" value="+7 (999) 12" aria-invalid="true" aria-describedby="s3-err"><p class="field-error" id="s3-err">Проверьте номер: в нём 10 цифр после +7</p></div>
+        <label class="consent"><input type="checkbox" checked><span>Даю <a href="#">согласие на обработку персональных данных</a> <span class="req">*</span></span></label>
+        <button class="btn btn-accent btn-block" type="button">Вызвать замерщика</button>
+      </div></div><figcaption><b>3. Ошибка поля</b>после ухода из поля или отправки; фокус переходит на первое поле с ошибкой</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field is-ok"><label for="s4-phone">Телефон <span class="req">*</span></label><input type="tel" id="s4-phone" value="+7 (999) 123-45-67" readonly></div>
+        <label class="consent"><input type="checkbox" checked><span>Даю <a href="#">согласие на обработку персональных данных</a> <span class="req">*</span></span></label>
+        <button class="btn btn-accent btn-block is-loading" type="button" aria-busy="true">Вызвать замерщика</button>
+      </div></div><figcaption><b>4. Отправка</b>вращение в кнопке (np-spin), повторное нажатие заблокировано</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field is-ok"><label for="s5-phone">Телефон <span class="req">*</span></label><input type="tel" id="s5-phone" value="+7 (999) 123-45-67" readonly></div>
+        <p class="form-status" role="status">Заявка принята. Перезвоним за 15 минут в рабочее время — номер 8 (996) 977-18-43.</p>
+      </div></div><figcaption><b>5. Успех</b>в форме — коротко; затем переход на «Спасибо» (цель Метрики lead_*)</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field is-ok"><label for="s6-phone">Телефон <span class="req">*</span></label><input type="tel" id="s6-phone" value="+7 (999) 123-45-67" readonly></div>
+        <button class="btn btn-accent btn-block" type="button">Отправить ещё раз</button>
+        <p class="form-status is-error" role="alert">Не получилось отправить — нет связи с сервером. Данные сохранены в форме: нажмите «Отправить ещё раз» или позвоните 8 (996) 977-18-43.</p>
+      </div></div><figcaption><b>6. Ошибка сервера</b>данные не теряются, есть телефон и повтор; лид дублируется в Telegram (ТЗ 2.6.7)</figcaption></figure>
+    </div>
+    <h3>Живая форма</h3>
+    <p>Проверьте сами: кнопка включится после галочки, ошибка телефона появится после ухода из поля.</p>
+    <div style="max-width:440px">
+    <form class="form" data-form="demo" method="post" action="#" novalidate>
+      <div class="field"><label for="f-demo-phone">Телефон <span class="req">*</span></label><input type="tel" id="f-demo-phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" required aria-describedby="f-demo-phone-err"><p class="field-error" id="f-demo-phone-err" aria-live="polite"></p></div>
+      <label class="consent" for="f-demo-consent"><input type="checkbox" id="f-demo-consent" name="consent" value="1" required><span>Даю <a href="#">согласие на обработку персональных данных</a> <span class="req">*</span></span></label>
+      <div class="hp" aria-hidden="true"><label for="f-demo-website">Сайт</label><input type="text" id="f-demo-website" name="website" tabindex="-1" autocomplete="off"></div>
+      <button class="btn btn-accent btn-block" type="submit">Вызвать замерщика</button>
+      <p class="form-status" role="status" aria-live="polite"></p>
+    </form>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="calc">
+  <div class="container">
+    <h2>Калькулятор — 3 состояния</h2>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><aside class="calc-result">
+        <p class="small muted">Предварительный расчёт · 8 м², матовое</p>
+        <p class="calc-total">15 000 ₽</p>
+        <p class="calc-min is-applied">Применён минимальный заказ — 15 000 ₽ (по расчёту ≈ 9 840 ₽)</p>
+        <p class="small muted">Минимальный заказ покрывает выезд мастера или бригады. Добавьте ещё комнату — цена за м² станет ниже.</p>
+      </aside></div><figcaption><b>Минимальный заказ</b>расчёт меньше 15 000 ₽ — плашка становится янтарной (ТЗ 2.6.9)</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><div class="form" style="box-shadow:none">
+        <div class="field is-error"><label for="s7-area">Площадь, м² <span class="req">*</span></label><input type="number" id="s7-area" value="0" aria-invalid="true" aria-describedby="s7-err"><p class="field-error" id="s7-err">Укажите площадь от 1 до 500 м². Не знаете точно — замерщик посчитает бесплатно</p></div>
+        <div class="field"><label for="s7-per">Периметр, м</label><input type="number" id="s7-per" value="18"><span class="field-hint">Не знаете — посчитаем по площади</span></div>
+        <p class="small muted" style="margin:0">Итог не пересчитывается, пока площадь неверна; прошлый итог серый.</p>
+      </div></div><figcaption><b>Неверный ввод</b>подсказка, как исправить, и путь к замеру</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="place-items:stretch"><aside class="calc-result">
+        <label class="consent" style="color:var(--paper)"><input type="checkbox" checked><span>Высота более 3 м</span></label>
+        <p class="calc-total is-counting">≈ 27 040 ₽</p>
+        <p class="small">Работы × 1,15 за высоту: <b>+3 530 ₽</b>. Нужны леса или вышка-тура — замерщик уточнит на месте.</p>
+      </aside></div><figcaption><b>Коэффициент высоты</b>галочка → итог пересчитан с подсветкой цены (M5), строка в детализации</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="filters">
+  <div class="container">
+    <h2>Пустые фильтры</h2>
+    <div class="ds-grid-2">
+      <div class="st-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 9h12" stroke="var(--cta)" stroke-width="2"/><path d="M9 13h6" opacity=".5"/><path d="m15 17 4 4M19 17l-4 4"/></svg>
+        <h3>По этим фильтрам проектов пока нет</h3>
+        <p class="muted">Парящие · ванная · до 10 м² · Печатники. Уберите один фильтр или посмотрите похожие.</p>
+        <div class="chips" style="justify-content:center;margin:12px 0"><button class="chip" type="button" aria-pressed="true">Парящие ×</button><button class="chip" type="button" aria-pressed="true">Ванная ×</button><button class="chip" type="button" aria-pressed="true">до 10 м² ×</button><button class="chip" type="button" aria-pressed="true">Печатники ×</button></div>
+        <p class="btn-row" style="justify-content:center"><button class="btn btn-accent" type="button">Сбросить фильтры</button> <a class="btn btn-ghost" href="maketi/portfolio.html">Похожие: парящие в ванной — 6</a></p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Правила</h3>
+        <ul>
+          <li>Пустой результат не тупик: сброс, снятие по одному фильтру, ближайшие совпадения.</li>
+          <li>Счётчик «Найдено N» обновляется сразу; у чипа без результатов — «· 0» и он неактивен.</li>
+          <li>Фильтры — в адресе (<code>?type=floating&amp;room=bath</code>), но такие страницы закрыты от индексации: <code>noindex, follow</code> и canonical на раздел (ТЗ 2.5).</li>
+          <li>Поиск по сайту без результатов — тот же блок: «Ничего не нашли по „…“» и ссылки на калькулятор и каталог.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="pages">
+  <div class="container">
+    <h2>Страницы 404 и «Спасибо за заявку»</h2>
+    <p>Полные макеты (шапка, подвал, обе ширины) — в разделе макетов. Здесь шутка 6 из ТЗ 2.1.3 — единственная на экране.</p>
+    <div class="ds-grid-2">
+      <div class="ds-frame"><div class="ds-frame-bar"><i></i><i></i><i></i> /несуществующая-страница/ — 404</div><iframe src="maketi/404.html" title="Макет страницы 404" height="560"></iframe></div>
+      <div class="ds-frame"><div class="ds-frame-bar"><i></i><i></i><i></i> /spasibo/</div><iframe src="maketi/spasibo.html" title="Макет страницы «Спасибо за заявку»" height="560"></iframe></div>
+    </div>
+    <p class="btn-row"><a class="btn" href="maketi/404.html">Открыть 404</a> <a class="btn btn-ghost" href="maketi/spasibo.html">Открыть «Спасибо»</a></p>
+  </div>
+</section>
+
+<section class="ds-sec" id="other">
+  <div class="container">
+    <h2>Прочие состояния</h2>
+    <div class="ds-grid">
+      <figure class="ds-tile"><div class="ds-stage on-paper" style="padding:0;place-items:stretch"><div class="ph ph-169 has-img is-poster" style="--img:url(../../../examples/ceiling-3d/posters/room.webp);border-radius:0" role="img" aria-label="Постер 3D-сцены"><span>Постер</span></div></div><figcaption><b>3D без WebGL или на слабом телефоне</b>постер WebP и 2D-шаги вместо сцены; кнопка «Показать в 3D» не показывается</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-paper"><p class="form-status is-error" style="margin:0">Карта не загрузилась. Адрес: Москва, ул. Люблинская, д. 141 · м. Люблино — <a href="#">открыть в Яндекс Картах</a></p></div><figcaption><b>Внешний виджет не загрузился</b>карта, отзывы, видео — текстовая замена и ссылка</figcaption></figure>
+      <figure class="ds-tile"><div class="ds-stage on-dark"><p style="margin:0;text-align:center">Мы на связи пн–пт 9:00–18:00.<br><b style="color:var(--led)">Оставьте номер — перезвоним утром</b></p></div><figcaption><b>Нерабочее время</b>вместо «перезвоним за 15 минут» — честный срок</figcaption></figure>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · критерий F3 · тексты состояний — <a href="../../docs/stage-3/mikrokopirajting.md">микрокопирайтинг</a></div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+</body>
+</html>

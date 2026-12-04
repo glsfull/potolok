@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Стиль 3D-сцены: материалы MSD, свет, палитра — этап 3</title>
+<link rel="icon" href="../staging/theme/potolki/image/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../staging/theme/potolki/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../prototypes/assets/proto.css">
+<link rel="stylesheet" href="assets/design.css">
+<link rel="stylesheet" href="assets/sistema.css">
+</head>
+<body class="ds">
+<!-- Стиль 3D-сцены «Потолок в разрезе» (F3 п. 4, задача #19; ТЗ 2.6.11, 2.7.1). Таблицы между метками gen:* собирает
+     build-sistema.mjs из 3d-stil.json; совпадение значений с прототипом examples/ceiling-3d проверяет tests/design.test.mjs. -->
+<!-- gen:nav -->
+<header class="ds-top">
+  <div class="container">
+    <a class="ds-brand" href="index.html"><img src="logo/logo-mark.svg" width="32" height="32" alt=""><span>Дизайн-система<small>этап 3 · F3</small></span></a>
+    <nav class="ds-nav" aria-label="Материалы этапа 3">
+      <a href="index.html">Этап 3</a><a href="brendbuk.html">Брендбук</a><a href="mudbord.html">Мудборд</a><a href="koncept.html">Концепт главной</a><a href="ui-kit.html">UI-кит</a><a href="maketi/index.html">Макеты</a><a href="sostoyaniya.html">Состояния</a><a href="motion.html">Motion</a><a href="3d-stil.html" aria-current="page">3D-стиль</a>
+    </nav>
+  </div>
+</header>
+<!-- /gen:nav -->
+<main id="main">
+<section class="ds-head">
+  <div class="container">
+    <span class="ds-eyebrow">ТЗ 2.6.11 · 2.7.1 · F3 п. 4</span>
+    <h1>Стиль 3D-сцены «Потолок в разрезе»</h1>
+    <p class="lead">Как выглядит сцена: материалы плёнки MSD и узлов, свет, палитра и точки, на которые нажимают. Правило одно: сцена — продолжение сайта «Свет на графите». Тёплый свет LED, янтарные точки, графитовая секция — и реалистичная комната, а не схема.</p>
+    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком (F3 п. 4)</span></p>
+    <div class="ds-note">
+      <p><b>Режимы сцены.</b> После комментария заказчика 02.12.2026 («немного тормозит при прокручивании, нужно реалистичное фото комнаты») по умолчанию сцена показывает <b>фото</b> шагов с точками. <b>3D</b> — «схема узла» на шагах «багет», «парящий», «ниша» и по ссылке, <b>2D</b> — постеры той же 3D-сцены, если нет WebGL или включено «уменьшить движение». Стиль ниже общий для всех трёх. Живой прототип — <a href="../../examples/ceiling-3d/">фото</a>, <a href="../../examples/ceiling-3d/?mode=3d">3D</a>, <a href="../../examples/ceiling-3d/?mode=2d">2D</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="kadry">
+  <div class="container">
+    <h2>Пять шагов в 3D</h2>
+    <p>Кадры 3D-сцены — они же постеры до загрузки и 2D-вариант. Комната тёплая и обжитая: дерево, ткань, вечерний свет из окна; узлы в разрезе — на светлом фоне, как на техническом рисунке.</p>
+    <div class="ds-grid">
+      <figure class="ds-tile" style="margin:0"><img src="../../examples/ceiling-3d/posters/room.webp" width="1280" height="800" loading="lazy" style="width:100%;height:auto;border-radius:10px" alt="3D-гостиная с натяжным потолком: точечные светильники, световая линия, люстра над столом, шторы из ниши"><figcaption><b>1. Комната</b> — готовый потолок, свет включён</figcaption></figure>
+      <figure class="ds-tile" style="margin:0"><img src="../../examples/ceiling-3d/posters/canvas.webp" width="1280" height="800" loading="lazy" style="width:100%;height:auto;border-radius:10px" alt="Полотно опущено вниз и полупрозрачно: над ним видны плита, закладные и проводка"><figcaption><b>2. Полотно MSD</b> — опускается, видно, что над ним</figcaption></figure>
+      <figure class="ds-tile" style="margin:0"><img src="../../examples/ceiling-3d/posters/baguette.webp" width="1280" height="800" loading="lazy" style="width:100%;height:auto;border-radius:10px" alt="Разрез у стены: пластиковый багет, гарпун полотна и маскировочная вставка"><figcaption><b>3. Багет</b> — разрез у стены</figcaption></figure>
+      <figure class="ds-tile" style="margin:0"><img src="../../examples/ceiling-3d/posters/floating.webp" width="1280" height="800" loading="lazy" style="width:100%;height:auto;border-radius:10px" alt="Разрез парящего потолка: алюминиевый профиль со светящейся светодиодной лентой"><figcaption><b>4. Парящий</b> — алюминий и тёплая LED-лента</figcaption></figure>
+      <figure class="ds-tile" style="margin:0"><img src="../../examples/ceiling-3d/posters/niche.webp" width="1280" height="800" loading="lazy" style="width:100%;height:auto;border-radius:10px" alt="Разрез у окна: ниша в потолке со скрытым карнизом, шторы выходят из ниши"><figcaption><b>5. Ниша</b> — скрытый карниз и шторы</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="ds-sec" id="faktury">
+  <div class="container">
+    <h2>Плёнка MSD: три фактуры</h2>
+    <p>Переключатель «мат / сатин / глянец» на шаге 2. В 3D фактура — это шероховатость и лак (<code>MeshPhysicalMaterial</code>); у глянца — настоящее отражение комнаты. В фото-режиме — фото-пример каждой фактуры.</p>
+<!-- gen:finishes -->
+<div class="ds-grid ds-grid-3">
+  <figure class="ds-tile" style="margin:0">
+    <img src="../../examples/ceiling-3d/photos/matte.webp" alt="Матовый натяжной потолок — пример в комнате" loading="lazy" width="400" height="300" style="width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px">
+    <figcaption><b>Матовый</b> · <code>roughness 0,92</code>, <code>clearcoat 0</code><br><span class="small muted">Как побелённый потолок: без бликов, свет рассеивается ровно</span></figcaption>
+  </figure>
+  <figure class="ds-tile" style="margin:0">
+    <img src="../../examples/ceiling-3d/photos/satin.webp" alt="Сатиновый натяжной потолок — пример в комнате" loading="lazy" width="400" height="300" style="width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px">
+    <figcaption><b>Сатиновый</b> · <code>roughness 0,42</code>, <code>clearcoat 0,15</code><br><span class="small muted">Мягкий перламутровый блеск, светильники дают размытый блик</span></figcaption>
+  </figure>
+  <figure class="ds-tile" style="margin:0">
+    <img src="../../examples/ceiling-3d/photos/glossy.webp" alt="Глянцевый натяжной потолок — пример в комнате" loading="lazy" width="400" height="300" style="width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px">
+    <figcaption><b>Глянцевый</b> · <code>roughness 0,08</code>, <code>clearcoat 1</code><br><span class="small muted">Зеркальное отражение комнаты (Reflector), визуально выше потолок</span></figcaption>
+  </figure>
+</div>
+<!-- /gen:finishes -->
+  </div>
+</section>
+
+<section class="ds-sec" id="materialy">
+  <div class="container">
+    <h2>Материалы</h2>
+    <p>PBR-материалы: цвет, шероховатость, металл. Цвета приглушённые и тёплые — на их фоне полотно читается самым светлым и ровным. Блестят только алюминий профиля и латунь люстры.</p>
+<!-- gen:materials -->
+<div class="ds-scroll"><table class="ds-table">
+  <thead><tr><th>Цвет</th><th>Материал</th><th>Цвет (hex)</th><th class="num">Шероховатость</th><th class="num">Металл</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#f5f5f2"></span></td><td><b>Полотно MSD</b> — фактура по выбору выше</td><td><code>#f5f5f2</code></td><td class="num">0,92 / 0,42 / 0,08</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#f7f7f4"></span></td><td>Пластиковый багет и вставка</td><td><code>#f7f7f4</code></td><td class="num">0,35</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm is-dark" style="background:#5c6166"></span></td><td>Гарпун полотна</td><td><code>#5c6166</code></td><td class="num">0,6</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#c3c7cc"></span></td><td>Алюминиевый профиль парящего потолка</td><td><code>#c3c7cc</code></td><td class="num">0,32</td><td class="num">0,85</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ece7df"></span></td><td>Стены (штукатурка)</td><td><code>#ece7df</code></td><td class="num">0,92</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ffffff"></span></td><td>Плита перекрытия</td><td><code>#ffffff</code></td><td class="num">0,95</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#f1dcc0"></span></td><td>Брус-закладная</td><td><code>#f1dcc0</code></td><td class="num">0,8</td><td class="num">0</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm is-dark" style="background:#1d1e20"></span></td><td>Светильники, трек</td><td><code>#1d1e20</code></td><td class="num">0,45</td><td class="num">0,3</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#c8a46a"></span></td><td>Акценты люстры</td><td><code>#c8a46a</code></td><td class="num">0,28</td><td class="num">1</td></tr>
+  </tbody>
+</table></div>
+<!-- /gen:materials -->
+  </div>
+</section>
+
+<section class="ds-sec" id="svet">
+  <div class="container">
+    <h2>Свет</h2>
+    <p>Тёплый свет внутри (2700–4000 K — как у светильников, которые ставит бригада) и холодные сумерки из окна: контраст делает подсветку заметной. Цвета светодиодов в сцене — родня фирменного янтаря LED <code>#FFC76A</code>. Тонмаппинг ACES, экспозиция 0,9, лёгкое свечение (bloom 0,35) только у самых ярких источников.</p>
+<!-- gen:lights -->
+<div class="ds-scroll"><table class="ds-table">
+  <thead><tr><th>Цвет</th><th>Источник</th><th>Роль</th><th>Цвет (hex)</th><th>Температура</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#f3ece2"></span></td><td><code>HemisphereLight</code> · 0,4</td><td>Заполняющий свет комнаты</td><td><code>#f3ece2</code></td><td>—</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ffe2bf"></span></td><td><code>SpotLight</code> · 9</td><td>Общий тёплый свет с мягкими тенями</td><td><code>#ffe2bf</code></td><td>≈ 3500 K</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#9db3dc"></span></td><td><code>DirectionalLight</code> · 0,9</td><td>Сумерки из окна — холодный контраст к тёплому свету</td><td><code>#9db3dc</code></td><td>холодный</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ffd6a3"></span></td><td><code>SpotLight</code></td><td>Точечные светильники GX53</td><td><code>#ffd6a3</code></td><td>≈ 3000 K</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#fff1dc"></span></td><td><code>glow</code></td><td>Световая линия</td><td><code>#fff1dc</code></td><td>≈ 4000 K</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ffcf96"></span></td><td><code>glow</code></td><td>LED-лента парящего потолка и ниши</td><td><code>#ffcf96</code></td><td>≈ 2700 K</td></tr>
+    <tr><td><span class="ds-chip ds-chip-sm" style="background:#ffd9a8"></span></td><td><code>glow</code></td><td>Люстра, подвесы</td><td><code>#ffd9a8</code></td><td>≈ 2700–3000 K</td></tr>
+  </tbody>
+</table></div>
+<!-- /gen:lights -->
+  </div>
+</section>
+
+<section class="ds-sec" id="tochki">
+  <div class="container">
+    <h2>Точки (hotspots) в цветах бренда</h2>
+    <p>Четыре вида точек — по смыслу карточки. Было в прототипе этапа 2: коралловые и синие точки, чужие для бренда. Стало: янтарь, бумага и графит из <a href="brendbuk.html">брендбука</a>; прототип перекрашен (<code>examples/ceiling-3d/style.css</code>).</p>
+<!-- gen:hotspots -->
+<ul class="ds-hs-list">
+  <li><span class="ds-hs ds-hs--light" style="--fill:#F2A93B;--mark:#111418" aria-hidden="true"><i></i></span><b>Свет</b><code>#F2A93B</code><span class="small muted">знак «точка» цвета <code>#111418</code></span></li>
+  <li><span class="ds-hs ds-hs--node" style="--fill:#F2A93B;--mark:#111418" aria-hidden="true">+</span><b>Узел</b><code>#F2A93B</code><span class="small muted">знак «+» цвета <code>#111418</code></span></li>
+  <li><span class="ds-hs ds-hs--mount" style="--fill:#F6F4F0;--mark:#161A20" aria-hidden="true">+</span><b>Закладная</b><code>#F6F4F0</code><span class="small muted">знак «+» цвета <code>#161A20</code></span></li>
+  <li><span class="ds-hs ds-hs--material" style="--fill:#111418;--mark:#FFC76A" aria-hidden="true"><i></i></span><b>Материал</b><code>#111418</code><span class="small muted">знак «точка» цвета <code>#FFC76A</code></span></li>
+</ul>
+<p class="small muted">Точка 26 px, зона нажатия 44 px, обводка 2 px — белая, у закладной графитовая (на белом потолке иначе не видна); пульс — тем же цветом, 2,2 с, выключен при «уменьшить движение»; фокус с клавиатуры — обводка <code>#8A4F00</code> 3 px.</p>
+<!-- /gen:hotspots -->
+    <figure class="ds-frame" style="margin:16px 0 0">
+      <div class="ds-frame-bar"><i></i><i></i><i></i><span>Фото-режим, шаг 1 · точки в цветах бренда</span></div>
+      <img src="../../docs/screenshots/stage-3-3d-stil-tochki.png" width="1440" height="900" loading="lazy" alt="Фото-режим сцены: гостиная, на потолке янтарные точки светильников и светлая точка гардины, слева карточка шага «Готовый потолок за 1 день»">
+    </figure>
+  </div>
+</section>
+
+<section class="ds-sec" id="palitra">
+  <div class="container">
+    <h2>Палитра сцены и секции</h2>
+    <div class="ds-scroll"><table class="ds-table">
+      <thead><tr><th>Где</th><th>Цвет</th><th>Почему</th></tr></thead>
+      <tbody>
+        <tr><td>Секция сцены на сайте</td><td><code>#111418</code> graphite-900</td><td>Тёмная секция — свет LED виден лучше всего; текст шагов — бумага, активный шаг — светлая карточка с янтарной линией</td></tr>
+        <tr><td>Фон в разрезе</td><td><code>#d8d4cd</code></td><td>Светлый тёплый, как у макета в разрезе: узел читается контуром</td></tr>
+        <tr><td>Свечение и пульс точек</td><td><code>#FFC76A</code> led</td><td>Тот же янтарь, что у световых линий сайта (M1)</td></tr>
+        <tr><td>Кнопки сцены</td><td><code>#F2A93B</code> cta, текст <code>#111418</code></td><td>Как главная кнопка сайта; «Рассчитать мой потолок» и «Вызвать замерщика» после шага 5</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="ds-sec" id="proizvodstvo">
+  <div class="container">
+    <h2>Для 3D-художника: бюджет и правила</h2>
+    <p>Прототип собран из примитивов Three.js, чтобы согласовать стиль и сценарий. Финальную сцену моделирует 3D-художник (ТЗ 2.6.11) — в этом стиле и в этих рамках:</p>
+    <div class="ds-scroll"><table class="ds-table">
+      <tbody>
+        <tr><th>Формат</th><td>GLB, сжатие Draco, текстуры KTX2 (запасной вариант — WebP)</td></tr>
+        <tr><th>Бюджет</th><td>≤ 60 тыс. треугольников, GLB ≤ 1,5 МБ, текстуры ≤ 1 МБ, код с Three.js ≤ 250 КБ gzip</td></tr>
+        <tr><th>Свет</th><td>Запечённый (baked lightmaps), без динамических теней. В прототипе тени считаются один раз при загрузке (<code>shadowMap.autoUpdate = false</code>) — на это в финале уйдёт запекание</td></tr>
+        <tr><th>Скорость</th><td>≥ 50 FPS на iPhone 12 и Samsung Galaxy A52, ≥ 30 FPS на Redmi 9; <code>devicePixelRatio</code> ≤ 2 (в прототипе — 1,75)</td></tr>
+        <tr><th>Источник</th><td>Фото реальных узлов бригады и образцы плёнки MSD (мат, сатин, глянец) — от заказчика, вопрос 22 анкеты. Исходники Blender передаются заказчику</td></tr>
+        <tr><th>Фото-режим</th><td>Фото комнат бригады 1920 px и больше, потолок с включённым светом; у каждого шага — кадрирование и точки в процентах фото (<code>photo.spots</code>)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted" style="margin-top:12px">Все значения — в <a href="3d-stil.json"><code>3d-stil.json</code></a>; автотест сверяет их с кодом прототипа, чтобы страница и сцена не разошлись.</p>
+  </div>
+</section>
+</main>
+<footer class="ds-sec"><div class="container small muted">Этап 3 · стиль 3D-сцены · ТЗ 2.6.11, F3 п. 4. Страница служебная (noindex).</div></footer>
+<script src="../prototypes/assets/proto.js"></script>
+<script src="assets/design.js"></script>
+</body>
+</html>
