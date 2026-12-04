@@ -52,6 +52,7 @@ if [ "$REMOVE" = 0 ]; then
   cp "$ROOT"/docs/stage-3/*.md "$D/docs/stage-3/"
   cp "$ROOT/docs/stage-1/logotip.md" "$D/docs/stage-1/"
   cp "$ROOT/docs/screenshots/stage-3-3d-stil-tochki.png" "$D/docs/screenshots/"
+  cp "$ROOT"/docs/screenshots/issue-19-*.webp "$D/docs/screenshots/"
   cat > "$D/index.html" <<'HTML'
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
