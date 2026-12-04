@@ -107,10 +107,21 @@ test('главная — длинная лента: калькулятор с ф
   assert.ok(forms.some((f) => /form_id: 'question'/.test(f)), 'форма обратной связи');
   const uids = forms.map((f) => f.match(/uid: '([a-z]+)'/)[1]);
   assert.equal(new Set(uids).size, uids.length, 'uid форм разные — id полей не повторяются');
-  // Калькулятор: «Периметр» в одной строке с «Площадью», подсказка — под строкой (замечание заказчика).
+  // Калькулятор и его форма используют одни и те же поля расчёта.
   assert.match(t, /<form class="np-calc[^"]*"[^>]*data-np-calc/);
-  for (const f of ['area', 'perimeter', 'corners', 'canvas', 'profile', 'spotLight', 'chandelier', 'pipe']) assert.match(t, new RegExp(`name="${f}"`), `поле ${f}`);
+  for (const f of ['area', 'perimeter', 'corners', 'canvas', 'profile', 'wall', 'heightOver3m', 'spotLight', 'chandelier', 'pipe']) assert.match(t, new RegExp(`name="${f}"`), `поле ${f}`);
   assert.doesNotMatch(t, /★|Отзывы|Акция|в подарок|рассрочк/i, 'отзывы, акции и рассрочка — только реальные, после согласования');
+});
+
+test('этап 3: калькулятор сохраняет все полотна и даёт прямой путь к заявке', () => {
+  const home = noComments(twig('home'));
+  const canvases = [...home.matchAll(/\{code: '([^']+)', title: '[^']+'(?:, photo: '[^']+')?, price: '([\d ]+)'\}/g)];
+  assert.deepEqual(Object.fromEntries(canvases.map(([, code, price]) => [code, Number(price.replaceAll(' ', ''))])),
+    Object.fromEntries(Object.entries(DEFAULT_PRICING.canvas).map(([code, { tiers }]) => [code, tiers[0]])));
+  assert.match(home, /<input class="np-calc__range" type="range" min="1" max="500" step="0\.5"[^>]+hidden>/);
+  assert.match(home, /href="#np-calc-phone"/);
+  assert.match(home, /<nav class="np-home-actions"[\s\S]*href="#calc"[\s\S]*data-form="zamer"/);
+  assert.match(twig('header'), /class="np-topbar__calc" href="{{ home }}#calc"/);
 });
 
 test('форма заявки: телефон обязателен, комментарий, без e-mail; приём — api/np/lead из оверлея ocStore', () => {
@@ -210,7 +221,8 @@ test('фото: главная как прототип — фото на пер�
   const t = noComments(twig('home'));
   const hero = t.slice(t.indexOf('<section class="np-hero">'), t.indexOf('</section>', t.indexOf('<section class="np-hero">')));
   const heroImg = hero.match(/<figure class="np-hero__photo">\s*<img ([^>]+)>/);
-  assert.ok(heroImg, 'на первом экране — фото справа от текста, как в prototip/glavnaya.html');
+  assert.ok(heroImg, 'на первом экране — отдельное отзывчивое фото под текстом');
+  assert.match(heroImg[1], /sizes="100vw"/, 'фото на всю ширину');
   assert.match(heroImg[1], /fetchpriority="high"/, 'фото первого экрана — LCP: без lazy, с приоритетом');
   assert.doesNotMatch(heroImg[1], /loading="lazy"/);
   assert.match(heroImg[1], /width="\d+" height="\d+"/, 'размеры заданы — без сдвига вёрстки (CLS)');

@@ -79,7 +79,11 @@ test('NpLeadForm::validate: формы, калькулятор, метки ви�
     calc_corners: '4', calc_lights: '6', calc_chandeliers: '1', calc_pipes: '1', calc_estimate: '23456', calc_evil: '1',
   });
   assert.deepEqual(calc.lead.calc, { area: 18.5, perimeter: 17.2, corners: 4, pipes: 1, lights: 6, chandeliers: 1, estimate: 23456, type: 'coldstretch', profile: 'floating' });
-  const calcBad = validate({ ...GOOD, form_id: 'calc', calc_type: 'coldStretch; DROP', calc_area: '9999' });
+  assert.deepEqual(validate({ ...GOOD, form_id: 'calc', calc_wall: 'tile', calc_height_over_3m: '1' }).lead.calc,
+    { wall: 'tile', height_over_3m: true });
+  assert.deepEqual(validate({ ...GOOD, form_id: 'calc', calc_wall: 'concrete', calc_height_over_3m: '0' }).lead.calc,
+    { wall: 'concrete', height_over_3m: false });
+  const calcBad = validate({ ...GOOD, form_id: 'calc', calc_type: 'coldStretch; DROP', calc_area: '9999', calc_wall: ['tile'], calc_height_over_3m: '1.0' });
   assert.deepEqual(calcBad.lead.calc, [], 'коды и числа вне правил не сохраняются (пустой массив PHP)');
 
   const meta = validate({ ...GOOD, page_url: 'https://natyazhnyye-potolki.ru/', utm_source: 'yandex', other: 'x' });
@@ -93,13 +97,14 @@ test('NpLeadForm::validate: формы, калькулятор, метки ви�
 
 test('NpLeadForm::mail: письмо менеджеру — телефон, комментарий, расчёт калькулятора', { skip }, () => {
   const r = php(`require ${JSON.stringify(LIB)};
-$v = NpLeadForm::validate(array('form_id' => 'calc', 'phone' => '9161234567', 'comment' => 'Зал', 'consent' => '1', 'calc_area' => '20', 'calc_type' => 'matte'), 1000);
+$v = NpLeadForm::validate(array('form_id' => 'calc', 'phone' => '9161234567', 'comment' => 'Зал', 'consent' => '1', 'calc_area' => '20', 'calc_type' => 'matte', 'calc_wall' => 'tile', 'calc_height_over_3m' => '1'), 1000);
 echo json_encode(NpLeadForm::mail($v['lead'], 7, 'natyazhnyye-potolki.ru'), JSON_UNESCAPED_UNICODE);`);
   assert.equal(r.subject, 'Расчёт по калькулятору: +7 (916) 123-45-67 — natyazhnyye-potolki.ru');
   assert.match(r.text, /^Заявка №7 с сайта natyazhnyye-potolki\.ru/);
   assert.match(r.text, /Комментарий: Зал/);
   assert.match(r.text, /Площадь, м²: 20/);
   assert.match(r.text, /Полотно: matte/);
+  assert.match(r.text, /Материал стен: Кафель\n  Высота более 3 м: да/);
   assert.match(r.text, /Согласие на обработку персональных данных: да, версия 2026-12-01\./);
 });
 
