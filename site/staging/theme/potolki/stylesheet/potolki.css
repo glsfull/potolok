@@ -206,23 +206,28 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 /* ---------- главная: секции ---------- */
 .np-eyebrow { margin: 0 0 10px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--cta); }
 .np-lead { font-size: clamp(17px, 2vw, 20px); color: #D6DAE0; max-width: 620px; }
-.np-hero { position: relative; overflow: hidden; padding: clamp(48px, 5vw, 80px) 0 64px; color: #fff; background: var(--graphite-900); }
+.np-hero { position: relative; overflow: hidden; padding: clamp(48px, 5.625vw, 72px) 0 64px; color: #fff; background: var(--graphite-900); }
 /* низ первого экрана — та же яркая световая линия, что под шапкой (п. 3 замечаний 03.12.2026) */
 .np-hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, transparent 0%, var(--led) 20%, #FFE7BD 50%, var(--led) 80%, transparent 100%); box-shadow: 0 0 18px 2px rgba(255, 199, 106, .75), 0 0 60px 8px rgba(255, 199, 106, .3); }
+.np-hero__inner { width: min(100%, 1240px); padding-inline: clamp(20px, 2.5vw, 32px); }
 .np-hero__text { position: relative; max-width: min(45vw, 520px); }
-.np-hero h1 { max-width: 13ch; color: #fff; font-size: clamp(34px, 5vw, 64px); line-height: 1.05; }
-.np-hero__tagline { color: var(--led); font-weight: 700; }
-.np-price { display: inline-block; margin: 6px 0; padding: 7px 16px; border-radius: 12px; background: var(--cta); color: var(--graphite-900); font-size: clamp(24px, 2.8vw, 34px); font-weight: 800; }
-.np-hero__note { font-size: 14px; color: #D6DAE0; }
+.np-hero h1 { max-width: 12ch; margin-bottom: 12px; color: #fff; font-size: clamp(34px, 3.4vw + 22px, 64px); line-height: 1.05; letter-spacing: -.03em; }
+.np-hero__tagline { margin-bottom: 16px; color: var(--led); font-weight: 700; }
+.np-hero .np-lead { font-size: clamp(17px, .3vw + 16px, 20px); line-height: 1.5; }
+.np-price { display: inline-block; margin: 6px 0; padding: 10px 16px; border-radius: 12px; background: var(--cta); color: var(--graphite-900); font-size: clamp(22px, 1vw + 18px, 30px); font-weight: 800; letter-spacing: -.02em; }
+.np-hero__note { font-size: 13px; color: #D6DAE0; }
 .np-ticks { display: grid; gap: 6px; margin: 16px 0 20px; padding: 0; list-style: none; color: #D6DAE0; }
 .np-ticks li { display: flex; align-items: center; gap: 10px; }
-.np-ticks li::before { content: ""; flex: 0 0 15px; height: 2px; background: var(--led); border-radius: 2px; }
+.np-ticks li::before { content: ""; flex: 0 0 18px; height: 3px; background: var(--led); border-radius: 3px; box-shadow: 0 0 10px rgba(255, 199, 106, .8); }
 
 /* Фото (комментарий заказчика 02.12.2026: «как прототип ... нужны реалистичные фото»). Иллюстрации из
    открытых фотобанков, свои WebP в image/photo; сверху — световая линия, как у логотипа и шапки. */
 .np-hero__photo { position: absolute; inset: 0; margin: 0; }
-.np-hero__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
-.np-hero__photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(17, 20, 24, .96), rgba(17, 20, 24, .9) 42%, rgba(17, 20, 24, .38) 67%, rgba(17, 20, 24, .08)); }
+.np-hero__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 47%; }
+.np-hero__photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(17, 20, 24, .94), rgba(17, 20, 24, .9) 52%, rgba(17, 20, 24, .4) 74%, rgba(17, 20, 24, .12)); }
+@media (min-width: 1200px) {
+  .np-hero__photo::after { background: linear-gradient(90deg, rgba(17, 20, 24, .94), rgba(17, 20, 24, .9) 44%, rgba(17, 20, 24, .35) 66%, rgba(17, 20, 24, .08)); }
+}
 .np-hero__photo::before, .np-photo--glow::before { content: ""; position: absolute; z-index: 1; left: 10%; right: 10%; top: -2px; height: 3px; border-radius: 3px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--led), #FFE7BD, var(--led), transparent); box-shadow: 0 0 18px 4px rgba(255, 199, 106, .5); }
 .np-photo { position: relative; margin: 0; }
 .np-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--paper-2); box-shadow: var(--shadow-up); }
@@ -546,11 +551,12 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-js body:has(.np-home) .np-nav.is-open { max-height: calc(100dvh - 130px); overflow-y: auto; }
   html:not(.np-js) .np-header { position: static; }
   html:not(.np-js) .np-burger { display: none; }
-  .np-hero { padding: 156px 0 48px; }
-  .np-hero__photo { bottom: auto; height: 295px; }
+  .np-hero { padding: clamp(140px, 46.667vw, 168px) 0 48px; }
+  .np-hero__photo { bottom: auto; height: 300px; }
   .np-hero__photo img { object-position: center top; }
-  .np-hero__photo::after { background: linear-gradient(180deg, rgba(17, 20, 24, .12), rgba(17, 20, 24, .30) 28%, rgba(17, 20, 24, .88) 54%, var(--graphite-900)); }
+  .np-hero__photo::after { background: linear-gradient(180deg, rgba(17, 20, 24, .15), rgba(17, 20, 24, .3) 34%, rgba(17, 20, 24, .85) 56%, var(--graphite-900) 85%); }
   .np-hero__text, .np-hero h1 { max-width: 540px; }
+  .np-hero h1 { font-size: clamp(30px, 10vw - 2px, 48px); }
   .np-page__cover img { aspect-ratio: 16 / 10; border-radius: 14px; }
   .np-sec { padding: 48px 0; }
   .np-facts { grid-template-columns: repeat(2, 1fr); }

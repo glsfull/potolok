@@ -7,7 +7,16 @@ async (page) => {
   await page.goto('http://127.0.0.1:8765/');
   const hero = page.locator('.np-hero');
   const image = hero.locator('img');
-  check(await image.evaluate((img) => img.complete && img.naturalWidth > 0 && img.clientWidth === innerWidth), 'Фото должно занимать всю ширину первого экрана');
+  await image.evaluate((img) => img.decode());
+  await page.evaluate(() => document.fonts.ready);
+  check(await hero.locator('.np-hero__tagline').innerText() === 'Натянем так, что жена будет довольна.', 'Подзаголовок должен совпадать с выбранным макетом');
+  const titleLines = () => hero.getByRole('heading', { level: 1 }).evaluate((heading) => {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    return range.getClientRects().length;
+  });
+  check(await titleLines() === 3, 'На 1440 px заголовок макета занимает три строки');
+  check(await image.evaluate((img) => img.clientWidth === innerWidth), 'Фото должно занимать всю ширину первого экрана');
   await hero.getByRole('link', { name: 'Рассчитать стоимость' }).click();
   check(page.url().endsWith('#calc'), 'Кнопка первого экрана должна вести к калькулятору');
 
@@ -66,6 +75,11 @@ async (page) => {
   }
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(() => document.fonts.ready);
+  check(await titleLines() === 2, 'На 360 px заголовок макета занимает две строки');
+  const price = await hero.locator('.np-price').boundingBox();
+  const panel = await actions.boundingBox();
+  check(price && panel && price.y + price.height <= panel.y, 'Цена должна быть видна над мобильной панелью');
   check(await actions.getByRole('link', { name: 'Позвонить' }).getAttribute('href') === 'tel:+79969771843', 'Телефон должен открывать набор номера');
   const write = actions.getByText('Написать', { exact: true });
   await write.click();
