@@ -459,14 +459,15 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
 
 /* ---------- Примерка цвета на интерьерах (ТЗ 2.6.12) ---------- */
 .tryon { display: grid; gap: 20px; grid-template-columns: 1fr; }
-.tryon-stage { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--graphite-800); aspect-ratio: 16 / 10; }
-.tryon-stage svg { width: 100%; height: 100%; display: block; }
-.tryon-stage .tr-ceiling { fill: var(--tc, #F5F5F2); transition: opacity var(--dur-base) var(--ease-out); }
-.tryon-stage .tr-sheen { opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
-.tryon-stage[data-texture="satin"] .tr-sheen { opacity: .35; }
-.tryon-stage[data-texture="glossy"] .tr-sheen { opacity: .8; }
-.tryon-stage .tr-room { display: none; }
-.tryon-stage .tr-room.is-active { display: inline; }
+.tryon-stage { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--graphite-800); aspect-ratio: 4 / 3; }
+.tr-room { display: none; position: absolute; inset: 0; isolation: isolate; }
+.tr-room.is-active { display: block; }
+.tr-room img { display: block; width: 100%; height: 100%; }
+.tr-room::before, .tr-room::after { content: ""; position: absolute; inset: 0; clip-path: var(--ceiling); }
+.tr-room::before { background: var(--tc, #F5F5F2); mix-blend-mode: multiply; }
+.tr-room::after { background: linear-gradient(116deg, transparent 22%, rgba(255, 255, 255, .45) 50%, transparent 65%); opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.tryon-stage[data-texture="satin"] .tr-room::after { opacity: .35; }
+.tryon-stage[data-texture="glossy"] .tr-room::after { opacity: .8; }
 .tryon-panel { display: grid; gap: 16px; align-content: start; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .swatch { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1.5px var(--field-border); background: var(--sw); cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }

@@ -111,15 +111,14 @@ const TEXTURE_DEMO = `<div class="texture-demo" data-texture="matte" role="img" 
           <div class="td-surface"></div><div class="td-reflect"></div><div class="td-glare"></div><span class="td-label">Мат</span>
         </div>`;
 
-// Примерка цвета полотна: 6 интерьеров в перспективе (SVG). На сайте — фото объектов бригады с маской
-// потолка (решение по фото Q22); здесь иллюстрации, чтобы оценить механику и цвета.
+// Контуры потолка в процентах от размера каждого фото 4:3. Источники фотографий — photo/credits.html.
 const ROOMS = [
-  ['living', 'Гостиная', '#E4DCD0', '#B79F84', '<rect x="250" y="300" width="300" height="70" rx="14" fill="#5B6573"/><rect x="262" y="276" width="276" height="40" rx="12" fill="#6C7787"/><rect x="420" y="190" width="110" height="70" fill="#2B3038"/><circle cx="210" cy="300" r="18" fill="#7E9A6E"/><rect x="204" y="316" width="12" height="62" fill="#8A6F55"/>'],
-  ['kitchen', 'Кухня', '#E9E4DA', '#A8927A', '<rect x="170" y="250" width="300" height="120" fill="#F1EEE8"/><rect x="170" y="240" width="300" height="14" fill="#7B6A58"/><rect x="170" y="150" width="300" height="60" fill="#DCD6CC"/><rect x="520" y="200" width="110" height="170" fill="#C9CED4"/><rect x="300" y="390" width="200" height="16" rx="6" fill="#6E5A47"/>'],
-  ['bedroom', 'Спальня', '#DCE1E6', '#9C8B78', '<rect x="250" y="290" width="300" height="80" rx="10" fill="#EDEFF2"/><rect x="250" y="230" width="300" height="70" rx="10" fill="#6B7C8F"/><rect x="290" y="270" width="90" height="34" rx="10" fill="#FFFFFF"/><rect x="420" y="270" width="90" height="34" rx="10" fill="#FFFFFF"/><rect x="190" y="320" width="44" height="50" fill="#8A7360"/>'],
-  ['kids', 'Детская', '#E6EEDF', '#B59F86', '<rect x="190" y="300" width="200" height="70" rx="10" fill="#F4C46A"/><rect x="190" y="280" width="200" height="30" rx="10" fill="#FFFFFF"/><rect x="440" y="230" width="140" height="140" fill="#8FB3D9"/><circle cx="510" cy="210" r="24" fill="#E77F67"/><rect x="250" y="170" width="90" height="60" fill="#FFFFFF" stroke="#C9D3DB" stroke-width="6"/>'],
-  ['bath', 'Ванная', '#E3ECEF', '#C7CDD1', '<rect x="200" y="300" width="260" height="70" rx="34" fill="#FFFFFF" stroke="#C3CCD2" stroke-width="4"/><rect x="500" y="250" width="90" height="120" fill="#D9E1E6"/><rect x="510" y="170" width="70" height="70" rx="35" fill="#BFD6E6"/><path d="M160 130h480v6H160z" fill="#C3CCD2"/>'],
-  ['corridor', 'Коридор', '#E2DCD2', '#9A8571', '<rect x="340" y="170" width="120" height="210" fill="#6B5B4C"/><circle cx="445" cy="280" r="5" fill="#D9C7A7"/><rect x="190" y="200" width="70" height="170" fill="#C9C2B6"/><rect x="540" y="230" width="60" height="140" fill="#8E877B"/>']
+  ['living', 'Гостиная', 'living', '0 0, 100% 0, 50% 29%, 0 22%'],
+  ['kitchen', 'Кухня', 'seamless', '0 0, 63% 0, 66% 6%, 45% 21%, 42% 25%, 32% 26%, 27% 30%, 21% 28%, 0 21%'],
+  ['bedroom', 'Спальня', 'bedroom', '0 0, 100% 0, 89% 13%, 11% 13%, 0 5%'],
+  ['dining', 'Столовая', 'float', '0 0, 100% 0, 100% 8%, 81% 16%, 76% 18%, 76% 16%, 0 10%'],
+  ['bath', 'Ванная', 'bath', '18% 0, 91% 0, 77% 24%, 53% 29%'],
+  ['corridor', 'Коридор', 'corridor', '39% 0, 62% 0, 81% 11%, 52% 12%, 51% 2%, 49% 2%, 47% 12%, 19% 12%']
 ];
 export const TRYON_COLORS = [
   ['Белый', '#F5F5F2'], ['Слоновая кость', '#EFE6D2'], ['Бежевый', '#D9C7A7'], ['Капучино', '#B59A7E'],
@@ -127,14 +126,10 @@ export const TRYON_COLORS = [
 ];
 
 export function tryonSection() {
-  const rooms = ROOMS.map(([id, , wall, floor, furniture], i) => `
-          <g class="tr-room${i === 0 ? ' is-active' : ''}" data-room-id="${id}">
-            <polygon points="0,0 160,130 160,380 0,500" fill="${wall}" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="${wall}" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="${wall}"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="${floor}"/>
-            ${furniture}
-          </g>`).join('');
+  const rooms = ROOMS.map(([id, name, photo, ceiling], i) => `
+        <div class="tr-room${i === 0 ? ' is-active' : ''}" data-room-id="${id}" style="--ceiling:polygon(${ceiling})">
+          <img src="${photoUrl(photo)}" width="720" height="540" alt="${name} с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>`).join('');
   const tabs = ROOMS.map(([id, name], i) => `<button class="chip" type="button" data-room="${id}" aria-pressed="${i === 0}">${name}</button>`).join('');
   const sw = TRYON_COLORS.map(([name, hex], i) => `<li><button class="swatch" type="button" style="--sw:${hex}" data-color="${hex}" aria-label="${name}" aria-pressed="${i === 0}"></button></li>`).join('');
   return `<section class="sec" id="tryon">
@@ -143,18 +138,7 @@ export function tryonSection() {
     <h2>Примерьте цвет потолка в своей комнате</h2>
     <p class="muted">Выберите комнату, цвет и фактуру — потолок перекрасится сразу. Образцы всех цветов привезёт замерщик.</p>
     <div class="tryon" data-tryon>
-      <div class="tryon-stage" data-texture="matte">
-        <svg viewBox="0 0 800 500" role="img" aria-label="Комната с натяжным потолком выбранного цвета" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="tr-sheen-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".45" stop-color="#fff" stop-opacity=".85"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
-            <filter id="tr-shade-l"><feComponentTransfer><feFuncR type="linear" slope=".9"/><feFuncG type="linear" slope=".9"/><feFuncB type="linear" slope=".9"/></feComponentTransfer></filter>
-            <filter id="tr-shade-r"><feComponentTransfer><feFuncR type="linear" slope=".84"/><feFuncG type="linear" slope=".84"/><feFuncB type="linear" slope=".84"/></feComponentTransfer></filter>
-          </defs>${rooms}
-          <polygon class="tr-ceiling" points="0,0 800,0 640,130 160,130"/>
-          <polygon class="tr-sheen" points="120,0 420,0 330,130 220,130" fill="url(#tr-sheen-g)"/>
-          <polyline points="6,4 794,4 636,128 164,128 6,4" fill="none" stroke="#FFC76A" stroke-width="3" stroke-opacity=".9"/>
-          <g fill="#FFF4DF"><circle cx="300" cy="64" r="7"/><circle cx="500" cy="64" r="7"/><circle cx="400" cy="100" r="7"/></g>
-        </svg>
+      <div class="tryon-stage" data-texture="matte">${rooms}
       </div>
       <div class="tryon-panel">
         <div><p class="small muted">Комната</p><div class="room-tabs" role="group" aria-label="Комната">${tabs}</div></div>
@@ -256,6 +240,7 @@ export function buildPage(page) {
     html = html.replace(/(\n\s*)(<div class="texture-switch")/, `$1${TEXTURE_DEMO}$1$2`);
   }
   if (page === 'glavnaya') {
+    html = html.replace('href="#zamer">Вызвать замерщика</a>', 'href="#zamer" data-open="dlg-zamer" data-goal="click_zamer">Вызвать замерщика</a>');
     html = html.replace(/(<section class="sec sec-gray" id="rooms">)/, `${tryonSection()}$1`);
     html = html.replace(/(<section class="sec " id="process">[\s\S]*?<\/ol>)/, `$1\n    ${TIMELAPSE}`);
   }

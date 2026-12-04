@@ -55,7 +55,7 @@
         <div class="price-badge">от 319 ₽/м²</div>
         <p class="price-note">полотно, при площади от 100 м²; монтаж и профиль — отдельно, см. калькулятор. Минимальный заказ (выезд мастера или бригады) — 15 000 ₽</p>
         <ul class="usp-list"><li>Монтаж за 1 день, без пыли</li><li>Цена из сметы — в договоре</li><li>Шоурум на Люблинской, 141</li></ul>
-        <div class="btn-row"><a class="btn btn-accent" href="#calc">Рассчитать стоимость</a><a class="btn btn-ghost" href="#zamer">Вызвать замерщика</a><button class="btn btn-ghost" type="button" data-open="dlg-callback">Перезвоните мне</button></div>
+        <div class="btn-row"><a class="btn btn-accent" href="#calc">Рассчитать стоимость</a><a class="btn btn-ghost" href="#zamer" data-open="dlg-zamer" data-goal="click_zamer">Вызвать замерщика</a><button class="btn btn-ghost" type="button" data-open="dlg-callback">Перезвоните мне</button></div>
       </div>
       <div class="ph ph-hero has-img" style="--img:url(../../staging/theme/potolki/image/photo/hero-900.webp)" role="img" aria-label="Фото/видео на весь первый экран (≤ 6 с, без звука) · реальный потолок бригады с подсветкой · LCP"><span>Фото/видео на весь первый экран (≤ 6 с, без звука) · реальный потолок бригады с подсветкой · LCP</span></div>
     </div>
@@ -119,62 +119,27 @@
     <p class="muted">Выберите комнату, цвет и фактуру — потолок перекрасится сразу. Образцы всех цветов привезёт замерщик.</p>
     <div class="tryon" data-tryon>
       <div class="tryon-stage" data-texture="matte">
-        <svg viewBox="0 0 800 500" role="img" aria-label="Комната с натяжным потолком выбранного цвета" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="tr-sheen-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".45" stop-color="#fff" stop-opacity=".85"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
-            <filter id="tr-shade-l"><feComponentTransfer><feFuncR type="linear" slope=".9"/><feFuncG type="linear" slope=".9"/><feFuncB type="linear" slope=".9"/></feComponentTransfer></filter>
-            <filter id="tr-shade-r"><feComponentTransfer><feFuncR type="linear" slope=".84"/><feFuncG type="linear" slope=".84"/><feFuncB type="linear" slope=".84"/></feComponentTransfer></filter>
-          </defs>
-          <g class="tr-room is-active" data-room-id="living">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#E4DCD0" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#E4DCD0" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#E4DCD0"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#B79F84"/>
-            <rect x="250" y="300" width="300" height="70" rx="14" fill="#5B6573"/><rect x="262" y="276" width="276" height="40" rx="12" fill="#6C7787"/><rect x="420" y="190" width="110" height="70" fill="#2B3038"/><circle cx="210" cy="300" r="18" fill="#7E9A6E"/><rect x="204" y="316" width="12" height="62" fill="#8A6F55"/>
-          </g>
-          <g class="tr-room" data-room-id="kitchen">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#E9E4DA" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#E9E4DA" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#E9E4DA"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#A8927A"/>
-            <rect x="170" y="250" width="300" height="120" fill="#F1EEE8"/><rect x="170" y="240" width="300" height="14" fill="#7B6A58"/><rect x="170" y="150" width="300" height="60" fill="#DCD6CC"/><rect x="520" y="200" width="110" height="170" fill="#C9CED4"/><rect x="300" y="390" width="200" height="16" rx="6" fill="#6E5A47"/>
-          </g>
-          <g class="tr-room" data-room-id="bedroom">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#DCE1E6" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#DCE1E6" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#DCE1E6"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#9C8B78"/>
-            <rect x="250" y="290" width="300" height="80" rx="10" fill="#EDEFF2"/><rect x="250" y="230" width="300" height="70" rx="10" fill="#6B7C8F"/><rect x="290" y="270" width="90" height="34" rx="10" fill="#FFFFFF"/><rect x="420" y="270" width="90" height="34" rx="10" fill="#FFFFFF"/><rect x="190" y="320" width="44" height="50" fill="#8A7360"/>
-          </g>
-          <g class="tr-room" data-room-id="kids">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#E6EEDF" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#E6EEDF" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#E6EEDF"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#B59F86"/>
-            <rect x="190" y="300" width="200" height="70" rx="10" fill="#F4C46A"/><rect x="190" y="280" width="200" height="30" rx="10" fill="#FFFFFF"/><rect x="440" y="230" width="140" height="140" fill="#8FB3D9"/><circle cx="510" cy="210" r="24" fill="#E77F67"/><rect x="250" y="170" width="90" height="60" fill="#FFFFFF" stroke="#C9D3DB" stroke-width="6"/>
-          </g>
-          <g class="tr-room" data-room-id="bath">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#E3ECEF" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#E3ECEF" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#E3ECEF"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#C7CDD1"/>
-            <rect x="200" y="300" width="260" height="70" rx="34" fill="#FFFFFF" stroke="#C3CCD2" stroke-width="4"/><rect x="500" y="250" width="90" height="120" fill="#D9E1E6"/><rect x="510" y="170" width="70" height="70" rx="35" fill="#BFD6E6"/><path d="M160 130h480v6H160z" fill="#C3CCD2"/>
-          </g>
-          <g class="tr-room" data-room-id="corridor">
-            <polygon points="0,0 160,130 160,380 0,500" fill="#E2DCD2" filter="url(#tr-shade-l)"/>
-            <polygon points="800,0 640,130 640,380 800,500" fill="#E2DCD2" filter="url(#tr-shade-r)"/>
-            <rect x="160" y="130" width="480" height="250" fill="#E2DCD2"/>
-            <polygon points="0,500 160,380 640,380 800,500" fill="#9A8571"/>
-            <rect x="340" y="170" width="120" height="210" fill="#6B5B4C"/><circle cx="445" cy="280" r="5" fill="#D9C7A7"/><rect x="190" y="200" width="70" height="170" fill="#C9C2B6"/><rect x="540" y="230" width="60" height="140" fill="#8E877B"/>
-          </g>
-          <polygon class="tr-ceiling" points="0,0 800,0 640,130 160,130"/>
-          <polygon class="tr-sheen" points="120,0 420,0 330,130 220,130" fill="url(#tr-sheen-g)"/>
-          <polyline points="6,4 794,4 636,128 164,128 6,4" fill="none" stroke="#FFC76A" stroke-width="3" stroke-opacity=".9"/>
-          <g fill="#FFF4DF"><circle cx="300" cy="64" r="7"/><circle cx="500" cy="64" r="7"/><circle cx="400" cy="100" r="7"/></g>
-        </svg>
+        <div class="tr-room is-active" data-room-id="living" style="--ceiling:polygon(0 0, 100% 0, 50% 29%, 0 22%)">
+          <img src="../../staging/theme/potolki/image/photo/living-720.webp" width="720" height="540" alt="Гостиная с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
+        <div class="tr-room" data-room-id="kitchen" style="--ceiling:polygon(0 0, 63% 0, 66% 6%, 45% 21%, 42% 25%, 32% 26%, 27% 30%, 21% 28%, 0 21%)">
+          <img src="../../staging/theme/potolki/image/photo/seamless-720.webp" width="720" height="540" alt="Кухня с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
+        <div class="tr-room" data-room-id="bedroom" style="--ceiling:polygon(0 0, 100% 0, 89% 13%, 11% 13%, 0 5%)">
+          <img src="../../staging/theme/potolki/image/photo/bedroom-720.webp" width="720" height="540" alt="Спальня с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
+        <div class="tr-room" data-room-id="dining" style="--ceiling:polygon(0 0, 100% 0, 100% 8%, 81% 16%, 76% 18%, 76% 16%, 0 10%)">
+          <img src="../../staging/theme/potolki/image/photo/float-720.webp" width="720" height="540" alt="Столовая с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
+        <div class="tr-room" data-room-id="bath" style="--ceiling:polygon(18% 0, 91% 0, 77% 24%, 53% 29%)">
+          <img src="../../staging/theme/potolki/image/photo/bath-720.webp" width="720" height="540" alt="Ванная с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
+        <div class="tr-room" data-room-id="corridor" style="--ceiling:polygon(39% 0, 62% 0, 81% 11%, 52% 12%, 51% 2%, 49% 2%, 47% 12%, 19% 12%)">
+          <img src="../../staging/theme/potolki/image/photo/corridor-720.webp" width="720" height="540" alt="Коридор с потолком выбранного цвета" loading="lazy" decoding="async">
+        </div>
       </div>
       <div class="tryon-panel">
-        <div><p class="small muted">Комната</p><div class="room-tabs" role="group" aria-label="Комната"><button class="chip" type="button" data-room="living" aria-pressed="true">Гостиная</button><button class="chip" type="button" data-room="kitchen" aria-pressed="false">Кухня</button><button class="chip" type="button" data-room="bedroom" aria-pressed="false">Спальня</button><button class="chip" type="button" data-room="kids" aria-pressed="false">Детская</button><button class="chip" type="button" data-room="bath" aria-pressed="false">Ванная</button><button class="chip" type="button" data-room="corridor" aria-pressed="false">Коридор</button></div></div>
+        <div><p class="small muted">Комната</p><div class="room-tabs" role="group" aria-label="Комната"><button class="chip" type="button" data-room="living" aria-pressed="true">Гостиная</button><button class="chip" type="button" data-room="kitchen" aria-pressed="false">Кухня</button><button class="chip" type="button" data-room="bedroom" aria-pressed="false">Спальня</button><button class="chip" type="button" data-room="dining" aria-pressed="false">Столовая</button><button class="chip" type="button" data-room="bath" aria-pressed="false">Ванная</button><button class="chip" type="button" data-room="corridor" aria-pressed="false">Коридор</button></div></div>
         <div><p class="small muted">Цвет полотна</p><ul class="swatches" role="group" aria-label="Цвет полотна"><li><button class="swatch" type="button" style="--sw:#F5F5F2" data-color="#F5F5F2" aria-label="Белый" aria-pressed="true"></button></li><li><button class="swatch" type="button" style="--sw:#EFE6D2" data-color="#EFE6D2" aria-label="Слоновая кость" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#D9C7A7" data-color="#D9C7A7" aria-label="Бежевый" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#B59A7E" data-color="#B59A7E" aria-label="Капучино" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#A7ABB0" data-color="#A7ABB0" aria-label="Серый" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#BFD6E6" data-color="#BFD6E6" aria-label="Голубой" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#3A3F47" data-color="#3A3F47" aria-label="Графит" aria-pressed="false"></button></li><li><button class="swatch" type="button" style="--sw:#16181C" data-color="#16181C" aria-label="Чёрный" aria-pressed="false"></button></li></ul></div>
         <div><p class="small muted">Фактура</p><div class="room-tabs" role="group" aria-label="Фактура"><button class="chip" type="button" data-tryon-texture="matte" aria-pressed="true">Мат</button><button class="chip" type="button" data-tryon-texture="satin" aria-pressed="false">Сатин</button><button class="chip" type="button" data-tryon-texture="glossy" aria-pressed="false">Глянец</button></div></div>
         <p><b data-tryon-caption>Белый · мат</b></p>
