@@ -119,6 +119,8 @@ img { max-width: 100%; height: auto; }
 .np-topbar__item svg { color: var(--cta); flex: none; }
 .np-topbar__msg { display: flex; gap: 8px; margin-left: auto; }
 .np-topbar .np-msg { min-height: 32px; font-size: 13px; padding: 4px 12px 4px 5px; }
+.np-topbar__calc { padding: 4px 12px; border: 1px solid #747D8A; border-radius: 8px; color: var(--paper); font-weight: 700; }
+.np-topbar__calc:hover, .np-topbar__calc:focus { color: var(--led); }
 .np-bar__in { display: flex; align-items: center; gap: 20px; min-height: 72px; }
 .np-logo { display: inline-flex; align-items: center; gap: 12px; color: #F6F4F0; text-decoration: none; flex: none; }
 .np-logo:hover, .np-logo:focus { color: #F6F4F0; text-decoration: none; }
@@ -137,6 +139,7 @@ img { max-width: 100%; height: auto; }
 .np-burger[aria-expanded="true"] .np-burger__lines::before { transform: translateY(6px) rotate(45deg); }
 .np-burger[aria-expanded="true"] .np-burger__lines::after { transform: translateY(-6px) rotate(-45deg); }
 .np-nav { flex: 1; }
+.np-nav__contacts { display: none; }
 .np-nav__list { display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .np-nav__item { position: relative; }
 .np-nav__link { display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px; white-space: nowrap; border-radius: 10px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
@@ -509,14 +512,24 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-bar__actions .np-btn { padding: 10px 14px; font-size: 14px; }
 }
 @media (max-width: 991px) {
-  .np-burger { display: inline-flex; }
-  .np-bar__in { flex-wrap: wrap; min-height: 64px; gap: 12px; }
-  .np-bar__actions { order: 2; }
+  .np-topbar { display: none; }
+  .np-bar__in { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 64px; column-gap: 12px; min-height: 64px; }
+  .np-logo { justify-self: start; }
+  .np-burger { display: inline-flex; margin-left: 0; }
+  .np-bar__actions { grid-column: 3; grid-row: 1; }
+  .np-bar__actions:not(:has(.np-phone)) { display: none; }
   .np-bar__actions .np-btn { display: none; }
-  .np-nav { order: 3; flex-basis: 100%; display: none; padding-bottom: 14px; }
+  .np-bar__actions .np-phone { display: inline-flex; justify-content: center; min-width: 44px; min-height: 44px; }
+  .np-nav { grid-column: 1 / -1; grid-row: 2; display: none; padding-bottom: 14px; align-self: start; }
   .np-js .np-nav.is-open, html:not(.np-js) .np-nav { display: block; }
-  /* На узких экранах строка шоурума и кнопка меню могут переноситься. */
-  .np-js .np-nav.is-open { max-height: calc(100dvh - 190px); overflow-y: auto; }
+  .np-js .np-nav.is-open { max-height: calc(100dvh - 64px); overflow-y: auto; }
+  html:not(.np-js) .np-header { position: static; }
+  html:not(.np-js) .np-burger { display: none; }
+  .np-nav__contacts { display: grid; justify-items: start; gap: 8px; padding: 8px 6px 12px; font-size: 14px; color: #D6DAE0; }
+  .np-nav__contacts .np-topbar__msg { margin-left: 0; }
+  .np-nav__contacts .np-msg { color: var(--graphite-900); }
+  .np-nav__phone { color: #fff; font-weight: 800; }
+  .np-nav__phone:hover, .np-nav__phone:focus { color: var(--cta-hover); }
   .np-nav__list { flex-direction: column; gap: 0; }
   .np-nav__link { display: flex; padding: 12px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); border-radius: 0; }
   .np-drop { position: static; min-width: 0; padding: 4px 0 8px 12px; background: transparent; box-shadow: none; opacity: 1; visibility: visible; transform: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -539,10 +552,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-home-actions + .np-footer { padding-bottom: calc(55px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 767px) {
-  .np-topbar__item + .np-topbar__item { display: none; }
   .np-logo__text small { display: none; }
-  html:not(.np-js) .np-header { position: static; }
-  html:not(.np-js) .np-burger { display: none; }
   .np-hero { padding: clamp(140px, 46.667vw, 168px) 0 48px; }
   .np-hero__photo { bottom: auto; height: 300px; }
   .np-hero__photo img { object-position: center top; }
@@ -562,12 +572,25 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-article .np-table th, .np-article .np-table td { padding: 9px 10px; }
   .np-btns .np-btn { flex: 1 1 100%; }
 }
+@media (max-width: 549px) {
+  .np-bar__in { padding-inline: 8px; column-gap: 4px; }
+  .np-logo { gap: 8px; }
+  .np-burger { justify-content: center; gap: 6px; min-width: 44px; padding-inline: 8px; }
+  .np-bar__actions .np-phone { font-size: 13px; }
+}
 @media (max-width: 479px) {
-  .np-topbar__msg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  .np-topbar .np-msg { padding: 4px; }
   .np-calc__row { grid-template-columns: minmax(0, 1fr); }
   .np-calc__canvases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-steps, .np-footer__grid, .np-drop { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 440px) and (max-width: 549px) {
+  .np-bar__actions .np-phone svg { display: none; }
+}
+@media (max-width: 439px) {
+  .np-phone__number { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .np-burger__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

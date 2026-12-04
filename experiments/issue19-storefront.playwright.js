@@ -8,7 +8,7 @@ async (page) => {
   const header = page.getByRole('banner');
   const menu = header.getByRole('navigation', { name: 'Главное меню' });
   check(await menu.isVisible(), 'На широком экране главное меню видно без раскрытия');
-  check(await header.getByRole('link', { name: 'Рассчитать', exact: true }).count() === 0, 'В шапке не должно быть дополнительной ссылки «Рассчитать»');
+  check(await header.getByRole('link', { name: 'Рассчитать', exact: true }).isVisible(), 'Кнопка «Рассчитать» остаётся в шапке боевой десктопной версии');
   await menu.getByRole('link', { name: 'Цены', exact: true }).hover();
   check(await menu.getByRole('link', { name: 'Калькулятор', exact: true }).isVisible(), 'Калькулятор доступен из меню «Цены»');
 
@@ -76,11 +76,30 @@ async (page) => {
 
   const actions = page.getByRole('navigation', { name: 'Быстрые действия' });
   const burger = header.getByRole('button', { name: 'Меню', exact: true });
-  for (const width of [320, 360, 768, 991, 992, 1440]) {
+  for (const width of [320, 359, 360, 439, 440, 549, 550, 767, 768, 991, 992, 1440]) {
     await page.setViewportSize({ width, height: 740 });
     check(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), `Горизонтальная прокрутка при ${width} px`);
     check(await actions.getByRole('link', { name: 'Позвонить' }).isVisible() === (width < 992), `Граница показа панели при ${width} px`);
-    check(await header.locator('.np-topbar').isVisible(), `Строка шоурума и мессенджеров видна при ${width} px`);
+    check(await header.locator('.np-topbar').isVisible() === (width >= 992), `Отдельная верхняя строка при ${width} px`);
+    if (width >= 992) continue;
+    const call = header.getByRole('link', { name: '+7 (996) 977-18-43', exact: true });
+    const boxes = await Promise.all([header.locator('.np-logo').boundingBox(), burger.boundingBox(), call.boundingBox()]);
+    check(boxes.every(box => box && box.x >= 0 && box.x + box.width <= width), `Элементы шапки должны помещаться в экран при ${width} px`);
+    const [logo, button, phoneButton] = boxes;
+    const center = box => box.y + box.height / 2;
+    check([button, phoneButton].every(box => Math.abs(center(logo) - center(box)) <= 1), `Логотип, телефон и меню должны стоять в одной строке при ${width} px`);
+    check(logo.x + logo.width <= button.x && button.x + button.width <= phoneButton.x, `Элементы шапки перекрываются при ${width} px`);
+    check(button.height >= 44 && phoneButton.height >= 44 && button.width >= 44 && phoneButton.width >= 44, `Кнопки шапки должны иметь области нажатия 44 × 44 px при ${width} px`);
+    check(await call.getAttribute('href') === 'tel:+79969771843', 'Телефон в шапке должен открывать набор номера');
+    const numberBox = await call.locator('.np-phone__number').boundingBox();
+    check(width < 440 ? numberBox.width === 1 : numberBox.width > 100 && numberBox.x + numberBox.width <= width,
+      `На 440 px и шире номер целиком виден в шапке, на узких экранах остаётся значок телефона (${width} px)`);
+    const title = await header.locator('.np-logo__text b').evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [...range.getClientRects()].map(rect => rect.right);
+    });
+    check(title.length === 1 && title[0] <= button.x, `Название должно целиком помещаться перед кнопками при ${width} px`);
   }
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('http://127.0.0.1:8765/');
@@ -89,17 +108,29 @@ async (page) => {
   const price = await hero.locator('.np-price').boundingBox();
   const panel = await actions.boundingBox();
   check(price && panel && price.y + price.height <= panel.y, 'Цена должна быть видна над мобильной панелью');
-  const logo = await header.locator('.np-logo').boundingBox();
-  const burgerBox = await burger.boundingBox();
-  check(logo && burgerBox && Math.abs(logo.y + logo.height / 2 - burgerBox.y - burgerBox.height / 2) <= 1,
-    'На 360 px логотип и кнопка меню должны быть в одной строке');
-  for (const [width, height] of [[320, 568], [360, 740]]) {
+  for (const [width, height] of [[320, 568], [360, 740], [440, 740]]) {
     await page.setViewportSize({ width, height });
-    for (const name of ['Telegram', 'WhatsApp']) {
-      check(await header.getByRole('link', { name, exact: true }).isVisible(), `У значка ${name} должно быть доступное имя`);
-    }
     check(!(await menu.isVisible()), 'На телефоне меню свёрнуто до нажатия кнопки');
+    const closedButton = await burger.boundingBox();
     await burger.click();
+    const openButton = await burger.boundingBox();
+    check(closedButton.y === openButton.y, 'При открытии меню верхний ряд не смещается');
+    check(await menu.getByRole('link', { name: '+7 (996) 977-18-43', exact: true }).isVisible(), 'Полный номер телефона виден в меню');
+    check(await menu.getByText('Шоурум: Люблинская, 141 (м. Люблино)').isVisible(), 'Адрес шоурума виден в меню');
+    for (const name of ['Telegram', 'WhatsApp']) {
+      const link = menu.getByRole('link', { name, exact: true });
+      check(await link.isVisible(), `В меню должна быть ссылка ${name}`);
+      const contrast = await link.evaluate((element) => {
+        const { color, backgroundColor } = getComputedStyle(element);
+        const luminance = (rgb) => rgb.match(/\d+/g).slice(0, 3).map((value) => {
+          const channel = Number(value) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+        const [low, high] = [luminance(color), luminance(backgroundColor)].sort((a, b) => a - b);
+        return (high + .05) / (low + .05);
+      });
+      check(contrast >= 4.5, `Контраст подписи ${name} в мобильном меню ниже 4,5:1`);
+    }
     await menu.getByRole('link', { name: 'Контакты', exact: true }).click({ trial: true });
     await page.keyboard.press('Escape');
     check(!(await menu.isVisible()) && await burger.getAttribute('aria-expanded') === 'false', 'Escape должен закрывать главное меню');
