@@ -9,33 +9,32 @@
    Фото (комментарий заказчика 02.12.2026: «как прототип ... нужны реалистичные фото») — иллюстрации из
    открытых фотобанков под свободными лицензиями, на своём хостинге (image/photo, собирает
    experiments/build_photos.py; авторы и лицензии — image/photo/credits.html, ссылка в подвале). Это не
-   наши объекты, поэтому alt и подписи описывают интерьер, а не «нашу работу». Первый экран — как в
-   прототипе (prototip/glavnaya.html): текст слева, фото справа; форма замера — в блоке #zamer ниже. #}
+   наши объекты, поэтому alt и подписи описывают интерьер. Фото на весь первый экран — по макету этапа 3.
+   Форма замера — в блоке #zamer ниже. #}
 {% set info = 'index.php?route=information/information&amp;information_id=' %}
 {% set ph = 'catalog/view/theme/potolki/image/photo/' %}
 <main id="content" class="np-home">
   <section class="np-hero">
-    <div class="container np-hero__grid">
+    <figure class="np-hero__photo">
+      <img src="{{ ph }}hero-900.webp" srcset="{{ ph }}hero-600.webp 600w, {{ ph }}hero-900.webp 900w" sizes="100vw" width="900" height="675" alt="Светлая гостиная с белым потолком, точечными светильниками и шторами от потолка" fetchpriority="high" decoding="async">
+    </figure>
+    <div class="container">
       <div class="np-hero__text">
-        <p class="np-eyebrow">Натяжные потолки · natyazhnyye-potolki.ru</p>
         <h1>Натяжные потолки в Москве</h1>
-        <p class="np-lead">Под ключ за 1 день. Монтирует собственная бригада, без субподряда. Плёнка MSD, бесплатный замер с образцами, цена фиксируется в договоре, гарантия на монтаж и полотно.</p>
+        <p class="np-hero__tagline">Бесплатный замер с образцами</p>
+        <p class="np-lead">Монтирует собственная бригада, без субподряда. Полотна MSD, гарантия на полотно и монтаж.</p>
         <p class="np-price">от 319 ₽/м²</p>
-        <p class="np-hero__note">матовое полотно MSD при площади от 100 м²; итог — после замера, в договоре</p>
-        <div class="np-btns">
-          <a class="np-btn np-btn--cta np-btn--lg np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
-          <a class="np-btn np-btn--ghost np-btn--lg" href="#calc">Рассчитать стоимость</a>
-        </div>
+        <p class="np-hero__note">Матовое полотно MSD при площади от 100 м². Монтаж и профиль — отдельно. Минимальный заказ — 15 000 ₽.</p>
         <ul class="np-ticks">
-          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Монтаж за 1 день, без пыли</li>
-          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Цена из сметы — в договоре</li>
-          <li><svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#np-i-check"/></svg>Шоурум на Люблинской, 141</li>
+          <li>Монтаж за 1 день, без пыли</li>
+          <li>Цена из сметы — в договоре</li>
+          <li>Шоурум на Люблинской, 141</li>
         </ul>
+        <div class="np-btns">
+          <a class="np-btn np-btn--cta np-btn--lg" href="#calc">Рассчитать стоимость</a>
+          <a class="np-btn np-btn--ghost np-btn--lg np-lead-open" href="{{ contact }}" data-form="zamer">Вызвать замерщика</a>
+        </div>
       </div>
-      <figure class="np-hero__photo">
-        <img src="{{ ph }}hero-900.webp" srcset="{{ ph }}hero-600.webp 600w, {{ ph }}hero-900.webp 900w" sizes="(max-width: 991px) 92vw, 540px" width="900" height="675" alt="Светлая гостиная: ровный белый потолок, точечные светильники, шторы от потолка" fetchpriority="high" decoding="async">
-        <figcaption class="np-hero__badge"><b>1 день</b> <span>монтаж в квартире</span></figcaption>
-      </figure>
     </div>
   </section>
   {{ content_top }}
@@ -97,54 +96,89 @@
       <div class="np-calc">
         <form class="np-calc__form" data-np-calc novalidate>
           <fieldset class="np-calc__group">
-            <legend>Помещение</legend>
+            <legend>1. Помещение</legend>
+            <div class="np-field">
+              <label for="np-calc-area">Площадь, м²</label>
+              <input class="np-input" id="np-calc-area" name="area" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="18" aria-describedby="np-calc-area-hint">
+              <input class="np-calc__range" type="range" min="1" max="500" step="0.5" value="18" aria-label="Площадь, м² (ползунок)" aria-describedby="np-calc-area-hint" hidden>
+              <p class="np-field__hint" id="np-calc-area-hint">От 1 до 500 м². Для большей площади вызовите замерщика.</p>
+            </div>
             <div class="np-calc__row">
-              <div class="np-field"><label for="np-calc-area">Площадь, м²</label><input class="np-input" id="np-calc-area" name="area" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="18"></div>
-              <div class="np-field"><label for="np-calc-perimeter">Периметр, м</label><input class="np-input" id="np-calc-perimeter" name="perimeter" type="number" inputmode="decimal" min="0" max="400" step="0.1" placeholder="авто" aria-describedby="np-calc-perimeter-hint"></div>
-              <div class="np-field"><label for="np-calc-corners">Углов</label><input class="np-input" id="np-calc-corners" name="corners" type="number" inputmode="numeric" min="3" max="40" step="1" value="4"></div>
+              <div class="np-field">
+                <label for="np-calc-corners">Количество углов</label>
+                <input class="np-input" id="np-calc-corners" name="corners" type="number" inputmode="numeric" min="3" max="40" step="1" value="4" aria-describedby="np-calc-corners-hint">
+                <p class="np-field__hint" id="np-calc-corners-hint">4 угла входят в цену.</p>
+              </div>
+              <div class="np-field">
+                <label for="np-calc-perimeter">Периметр, м</label>
+                <input class="np-input" id="np-calc-perimeter" name="perimeter" type="number" inputmode="decimal" min="0" max="400" step="0.1" placeholder="авто" aria-describedby="np-calc-perimeter-hint">
+                <p class="np-field__hint" id="np-calc-perimeter-hint">Пустое поле — расчёт для квадратной комнаты.</p>
+              </div>
+              <label class="np-calc__choice"><input name="heightOver3m" type="checkbox">Высота более 3 м (×1,15)</label>
             </div>
-            <p class="np-field__hint" id="np-calc-perimeter-hint">Не знаете периметр — оставьте поле пустым: посчитаем для квадратной комнаты.</p>
+            <fieldset class="np-calc__options">
+              <legend>Материал стен</legend>
+              <div class="np-calc__wall">
+                <label class="np-calc__choice"><input type="radio" name="wall" value="concrete" checked>Бетон / кирпич</label>
+                <label class="np-calc__choice"><input type="radio" name="wall" value="drywall">ГКЛ</label>
+                <label class="np-calc__choice"><input type="radio" name="wall" value="tile">Кафель</label>
+                <label class="np-calc__choice"><input type="radio" name="wall" value="porcelain">Керамогранит</label>
+              </div>
+            </fieldset>
           </fieldset>
           <fieldset class="np-calc__group">
-            <legend>Полотно и профиль</legend>
-            <div class="np-calc__row np-calc__row--2">
-              <div class="np-field"><label for="np-calc-canvas">Полотно</label>
-                <select class="np-input" id="np-calc-canvas" name="canvas">
-                  <option value="matte" selected>Матовое MSD — от 319 ₽/м²</option>
-                  <option value="satin">Сатиновое MSD — от 360 ₽/м²</option>
-                  <option value="glossy">Глянцевое MSD — от 397 ₽/м²</option>
-                  <option value="coldStretch">Cold Stretch — от 435 ₽/м²</option>
-                  <option value="descor">Тканевое Descor — от 502 ₽/м²</option>
-                  <option value="clipso">Тканевое Clipso — от 1 075 ₽/м²</option>
-                </select>
+            <legend>2. Полотно и профиль</legend>
+            <fieldset class="np-calc__options">
+              <legend>Тип полотна</legend>
+              {% set canvases = [
+                {code: 'matte', title: 'Матовое MSD', photo: 'matte', price: '319'},
+                {code: 'satin', title: 'Сатиновое MSD', photo: 'satin', price: '360'},
+                {code: 'glossy', title: 'Глянцевое MSD', photo: 'glossy', price: '397'},
+                {code: 'coldStretch', title: 'Cold Stretch', price: '435'},
+                {code: 'descor', title: 'Тканевое Descor', price: '502'},
+                {code: 'clipso', title: 'Тканевое Clipso', price: '1 075'}
+              ] %}
+              <div class="np-calc__canvases">
+                {% for canvas in canvases %}
+                <label class="np-calc__canvas">
+                  {% if canvas.photo %}<img src="{{ ph }}{{ canvas.photo }}-400.webp" width="400" height="300" alt="" loading="lazy" decoding="async">{% endif %}
+                  <span><input type="radio" name="canvas" value="{{ canvas.code }}"{% if loop.first %} checked{% endif %}>{{ canvas.title }}</span>
+                  <small>от {{ canvas.price }} ₽/м²</small>
+                </label>
+                {% endfor %}
               </div>
-              <div class="np-field"><label for="np-calc-profile">Профиль</label>
-                <select class="np-input" id="np-calc-profile" name="profile">
-                  <option value="standard" selected>Стандартный — от 244 ₽/пог. м</option>
-                  <option value="shadow">Теневой — от 900 ₽/пог. м</option>
-                  <option value="seamless">Бесщелевой — от 1 300 ₽/пог. м</option>
-                  <option value="floating">Парящий с LED — от 1 600 ₽/пог. м</option>
-                </select>
-              </div>
+            </fieldset>
+            <div class="np-field">
+              <label for="np-calc-profile">Профиль</label>
+              <select class="np-input" id="np-calc-profile" name="profile">
+                <option value="standard" selected>Стандартный — от 244 ₽/пог. м</option>
+                <option value="shadow">Теневой — от 900 ₽/пог. м</option>
+                <option value="seamless">Бесщелевой — от 1 300 ₽/пог. м</option>
+                <option value="floating">Парящий с LED — от 1 600 ₽/пог. м</option>
+              </select>
             </div>
           </fieldset>
           <fieldset class="np-calc__group">
-            <legend>Свет и обводы</legend>
+            <legend>3. Свет и обводы</legend>
             <div class="np-calc__row">
               <div class="np-field"><label for="np-calc-lights">Светильники</label><input class="np-input" id="np-calc-lights" name="spotLight" type="number" inputmode="numeric" min="0" max="100" step="1" value="6"></div>
               <div class="np-field"><label for="np-calc-chandeliers">Люстры</label><input class="np-input" id="np-calc-chandeliers" name="chandelier" type="number" inputmode="numeric" min="0" max="20" step="1" value="1"></div>
               <div class="np-field"><label for="np-calc-pipes">Обводы труб</label><input class="np-input" id="np-calc-pipes" name="pipe" type="number" inputmode="numeric" min="0" max="40" step="1" value="0"></div>
             </div>
           </fieldset>
-          <noscript><p class="np-note">Калькулятор работает с включённым JavaScript. Без него — оставьте заявку справа или позвоните: посчитаем по телефону.</p></noscript>
+          <noscript><p class="np-note">Для расчёта включите JavaScript или оставьте заявку: посчитаем по телефону.</p></noscript>
         </form>
         <div class="np-calc__side">
-          <div class="np-calc__result" aria-live="polite">
-            <p class="np-calc__label">Ориентировочно</p>
-            <p class="np-calc__total" data-np-calc-total>—</p>
-            <p class="np-calc__meta" data-np-calc-meta>Укажите площадь помещения</p>
-            <details class="np-calc__lines"><summary>Из чего складывается</summary><ul data-np-calc-lines></ul></details>
+          <div class="np-calc__result">
+            <p class="np-calc__label">Предварительный расчёт</p>
+            <div aria-live="polite" aria-atomic="true">
+              <p class="np-calc__total" data-np-calc-total>—</p>
+              <p class="np-calc__meta" data-np-calc-meta>Укажите площадь помещения</p>
+            </div>
             <p class="np-calc__min">Минимальный заказ — 15 000 ₽: это минимальный выезд мастера или бригады.</p>
+            <details class="np-calc__lines"><summary>Детализация</summary><ul data-np-calc-lines></ul></details>
+            <p class="np-calc__meta">Точная цена фиксируется в договоре после бесплатного замера.</p>
+            <a class="np-btn np-btn--cta np-btn--block" href="#np-calc-phone">Вызвать замерщика по расчёту</a>
           </div>
           <div class="np-calc__lead">
             <p class="np-calc__lead-title">Зафиксировать расчёт</p>
@@ -330,4 +364,16 @@
     </div>
   </section>
 </main>
+<nav class="np-home-actions" aria-label="Быстрые действия">
+  <a class="np-home-actions__mobile" href="tel:+79969771843">Позвонить</a>
+  <details class="np-home-actions__contact">
+    <summary>Написать</summary>
+    <div class="np-home-actions__links">
+      <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg>Telegram</a>
+      <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg>WhatsApp</a>
+    </div>
+  </details>
+  <a class="np-home-actions__mobile" href="#calc">Рассчитать</a>
+  <a class="np-home-actions__mobile np-lead-open" href="{{ contact }}" data-form="zamer">Замерщик</a>
+</nav>
 {{ footer }}

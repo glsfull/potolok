@@ -59,7 +59,7 @@ a:hover, a:focus { color: var(--ink); }
 img { max-width: 100%; height: auto; }
 .np-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* Bootstrap 3 даёт .container:before/:after { content: " "; display: table } (clearfix для float).
-   На .container, который сам — сетка или flex (np-hero__grid, np-split, np-bar__in, np-topbar__in,
+   На .container, который сам — сетка или flex (np-split, np-bar__in, np-topbar__in,
    np-footer__band-in), эти псевдоэлементы становятся ячейками: в сетке они занимают первую колонку,
    и текст героя уезжает вправо, а форма — на новую строку (замечание заказчика 02.12.2026 к главной).
    У таких контейнеров float нет — clearfix не нужен. */
@@ -119,6 +119,8 @@ img { max-width: 100%; height: auto; }
 .np-topbar__item svg { color: var(--cta); flex: none; }
 .np-topbar__msg { display: flex; gap: 8px; margin-left: auto; }
 .np-topbar .np-msg { min-height: 32px; font-size: 13px; padding: 4px 12px 4px 5px; }
+.np-topbar__calc { padding: 4px 12px; border: 1px solid #747D8A; border-radius: 8px; color: var(--paper); font-weight: 700; }
+.np-topbar__calc:hover, .np-topbar__calc:focus { color: var(--led); }
 .np-bar__in { display: flex; align-items: center; gap: 20px; min-height: 72px; }
 .np-logo { display: inline-flex; align-items: center; gap: 12px; color: #F6F4F0; text-decoration: none; flex: none; }
 .np-logo:hover, .np-logo:focus { color: #F6F4F0; text-decoration: none; }
@@ -204,28 +206,24 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 /* ---------- главная: секции ---------- */
 .np-eyebrow { margin: 0 0 10px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--cta); }
 .np-lead { font-size: clamp(17px, 2vw, 20px); color: #D6DAE0; max-width: 620px; }
-.np-hero { position: relative; overflow: hidden; padding: 56px 0 64px; color: #fff; background:
-  radial-gradient(900px 420px at 85% 10%, rgba(90, 169, 255, .22), transparent 60%),
-  radial-gradient(700px 380px at 10% 100%, rgba(242, 169, 59, .20), transparent 60%),
-  linear-gradient(160deg, var(--graphite-900), var(--graphite-800)); }
+.np-hero { position: relative; overflow: hidden; padding: clamp(48px, 5vw, 80px) 0 64px; color: #fff; background: var(--graphite-900); }
 /* низ первого экрана — та же яркая световая линия, что под шапкой (п. 3 замечаний 03.12.2026) */
 .np-hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, transparent 0%, var(--led) 20%, #FFE7BD 50%, var(--led) 80%, transparent 100%); box-shadow: 0 0 18px 2px rgba(255, 199, 106, .75), 0 0 60px 8px rgba(255, 199, 106, .3); }
-.np-hero__grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); gap: 40px; align-items: center; }
-.np-hero h1 { color: #fff; }
-.np-price { display: inline-block; margin: 8px 0 2px; padding: 6px 16px; border-radius: 12px; background: rgba(242, 169, 59, .14); color: var(--cta-hover); font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; }
-.np-hero__note { font-size: 14px; color: #AEB4BE; }
-.np-ticks { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; padding: 0; list-style: none; color: #D6DAE0; font-weight: 700; }
-.np-ticks li { display: inline-flex; align-items: center; gap: 8px; }
-.np-ticks svg { color: var(--green); }
+.np-hero__text { position: relative; max-width: min(45vw, 520px); }
+.np-hero h1 { max-width: 13ch; color: #fff; font-size: clamp(34px, 5vw, 64px); line-height: 1.05; }
+.np-hero__tagline { color: var(--led); font-weight: 700; }
+.np-price { display: inline-block; margin: 6px 0; padding: 7px 16px; border-radius: 12px; background: var(--cta); color: var(--graphite-900); font-size: clamp(24px, 2.8vw, 34px); font-weight: 800; }
+.np-hero__note { font-size: 14px; color: #D6DAE0; }
+.np-ticks { display: grid; gap: 6px; margin: 16px 0 20px; padding: 0; list-style: none; color: #D6DAE0; }
+.np-ticks li { display: flex; align-items: center; gap: 10px; }
+.np-ticks li::before { content: ""; flex: 0 0 15px; height: 2px; background: var(--led); border-radius: 2px; }
 
 /* Фото (комментарий заказчика 02.12.2026: «как прототип ... нужны реалистичные фото»). Иллюстрации из
    открытых фотобанков, свои WebP в image/photo; сверху — световая линия, как у логотипа и шапки. */
-.np-hero__photo { position: relative; margin: 0; }
-.np-hero__photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 22px; background: var(--graphite-800); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .12); }
+.np-hero__photo { position: absolute; inset: 0; margin: 0; }
+.np-hero__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+.np-hero__photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(17, 20, 24, .96), rgba(17, 20, 24, .9) 42%, rgba(17, 20, 24, .38) 67%, rgba(17, 20, 24, .08)); }
 .np-hero__photo::before, .np-photo--glow::before { content: ""; position: absolute; z-index: 1; left: 10%; right: 10%; top: -2px; height: 3px; border-radius: 3px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--led), #FFE7BD, var(--led), transparent); box-shadow: 0 0 18px 4px rgba(255, 199, 106, .5); }
-.np-hero__badge { position: absolute; left: -18px; bottom: 26px; display: flex; flex-direction: column; padding: 12px 18px; border-radius: 14px; background: #fff; color: var(--ink); border-left: 5px solid var(--amber); box-shadow: var(--shadow-up); }
-.np-hero__badge b { font-size: 20px; font-weight: 800; line-height: 1.1; }
-.np-hero__badge span { font-size: 13px; color: var(--muted); }
 .np-photo { position: relative; margin: 0; }
 .np-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--paper-2); box-shadow: var(--shadow-up); }
 .np-photo--wide { margin: 6px 0 18px; }
@@ -379,26 +377,42 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-panel h3 { color: #fff; }
 
 /* ---------- калькулятор ---------- */
-.np-calc { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+#calc, #np-calc-phone { scroll-margin-top: 42px; }
+.np-calc { display: grid; grid-template-columns: minmax(0, 2fr) minmax(282px, 1fr); gap: 20px; align-items: start; }
 .np-calc__form { display: grid; gap: 16px; }
-.np-calc__group { margin: 0; padding: 18px 20px 20px; border: 0; border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); min-width: 0; }
+.np-calc__group { margin: 0; padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); min-width: 0; }
 .np-calc__group legend { float: left; width: 100%; margin: 0 0 12px; padding: 0; border: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
 .np-calc__group legend + * { clear: both; }
-/* поля одной строки выровнены по верху и по полю ввода: подсказка вынесена под строку (замечание
-   заказчика к #calc: «поле „Периметр“ съезжает из-за подсказки») */
-.np-calc__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
-.np-calc__row--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.np-calc__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.np-calc__group > .np-field + .np-calc__row { margin-top: 16px; }
+.np-calc__form input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(--link); }
+.np-calc__range { min-height: 30px; cursor: pointer; }
+.np-calc__range[hidden] { display: none; }
+.np-calc__options { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+.np-calc__options legend { margin-bottom: 4px; font-size: 14px; }
+.np-calc__options + .np-field { margin-top: 16px; }
+.np-calc__wall { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.np-calc__choice, .np-calc__canvas > span { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.np-calc__choice { min-height: 38px; margin: 0; }
+.np-calc__choice input, .np-calc__canvas input { flex: none; margin: 0; }
+.np-calc__canvases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.np-calc__canvas { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.np-calc__canvas img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; margin-bottom: 6px; }
+.np-calc__canvas small { display: block; margin-left: 20px; color: var(--muted); font-weight: 400; }
+.np-calc__canvas:has(input:checked) { border-color: var(--link); background: #FFF4DE; }
 .np-field__hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
-.np-calc__side { display: grid; gap: 16px; position: sticky; top: 96px; }
+.np-calc__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; position: sticky; top: 128px; }
 .np-calc__result { padding: 22px; border-radius: var(--radius); color: #fff; background: radial-gradient(400px 200px at 90% 0, rgba(242, 169, 59, .3), transparent 60%), var(--graphite-900); box-shadow: var(--shadow-up); }
+.np-calc__result .np-btn { white-space: normal; text-align: center; }
 .np-calc__label { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #AEB4BE; font-weight: 700; }
-.np-calc__total { margin: 2px 0 4px; font-size: clamp(32px, 4vw, 44px); font-weight: 800; color: var(--cta-hover); line-height: 1.1; }
+.np-calc__total { margin: 6px 0; font-size: clamp(32px, 4vw, 44px); font-weight: 800; color: var(--led); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .np-calc__meta { margin: 0 0 10px; font-size: 14px; color: #C9CED6; }
-.np-calc__lines summary { cursor: pointer; font-weight: 700; font-size: 14px; color: #fff; }
+.np-calc__lines summary { display: list-item; cursor: pointer; font-weight: 700; font-size: 14px; color: #fff; }
 .np-calc__lines ul { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; color: #C9CED6; }
 .np-calc__lines li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed rgba(255, 255, 255, .14); }
 .np-calc__lines li b { color: #fff; white-space: nowrap; }
-.np-calc__min { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(242, 169, 59, .14); font-size: 13px; color: #FFE2B3; }
+.np-calc__min { margin: 12px 0; padding: 10px 12px; border-left: 2px solid var(--led); border-radius: 0 8px 8px 0; background: rgba(242, 169, 59, .14); font-size: 13px; color: #FFE2B3; }
+.np-calc__lines { margin-bottom: 6px; }
 .np-calc__lead { padding: 20px; border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); }
 .np-calc__lead-title { margin: 0 0 10px; font-size: 18px; font-weight: 800; }
 
@@ -465,6 +479,14 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-footer__docs a:hover, .np-footer__docs a:focus { color: #fff; }
 .np-footer__copy { margin: 0; max-width: 620px; }
 
+/* ---------- быстрые действия главной ---------- */
+.np-home-actions { position: fixed; z-index: 40; right: 20px; bottom: 20px; color: var(--paper); font-size: 14px; font-weight: 700; }
+.np-home-actions__mobile { display: none; }
+.np-home-actions summary { display: grid; place-items: center; min-height: 48px; padding: 0 16px; list-style: none; border: 2px solid var(--led); border-radius: 999px; background: var(--graphite-900); cursor: pointer; }
+.np-home-actions summary::-webkit-details-marker { display: none; }
+.np-home-actions__links { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; gap: 6px; min-width: 155px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: var(--shadow-up); }
+.np-home-actions__links .np-msg { min-height: 44px; color: var(--graphite-900); }
+
 /* ---------- адаптив ---------- */
 /* 1200–1299 px: телефон в шапке выталкивал кнопку «Вызвать замерщика» за край — номер остаётся в верхней строке. */
 @media (max-width: 1299px) {
@@ -484,6 +506,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-bar__actions .np-btn { padding: 10px 14px; font-size: 14px; }
 }
 @media (max-width: 991px) {
+  .np-topbar__calc { display: none; }
   .np-burger { display: inline-flex; }
   .np-bar__in { flex-wrap: wrap; min-height: 64px; gap: 12px; }
   .np-bar__actions { order: 2; }
@@ -497,24 +520,42 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-drop a:hover, .np-drop a:focus { background: rgba(255, 255, 255, .06); color: #fff; }
   .np-drop__all a { border-top: 0; color: var(--cta-hover); }
   .np-nav__item--drop > .np-nav__link::after { display: none; }
-  .np-hero__grid, .np-split, .np-calc, .np-page__grid { grid-template-columns: minmax(0, 1fr); }
+  .np-split, .np-calc, .np-page__grid { grid-template-columns: minmax(0, 1fr); }
   .np-calc__side, .np-aside { position: static; }
   .np-cards, .np-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-footer__col--brand { grid-column: 1 / -1; }
+  html:has(.np-home-actions) { scroll-padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .np-home-actions { inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--graphite-900); border-top: 1px solid #5A6270; font-size: 12px; }
+  .np-home-actions__mobile, .np-home-actions summary { display: grid; place-items: center; min-height: 54px; padding: 4px; border: 0; border-right: 1px solid var(--graphite-700); border-radius: 0; color: var(--paper); text-align: center; }
+  .np-home-actions :is(a, summary):focus-visible { outline-offset: -3px; }
+  .np-home-actions__mobile:first-child { color: var(--led); }
+  .np-home-actions__links { right: auto; left: 8px; }
+  .np-home-actions + .np-footer { padding-bottom: calc(55px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 767px) {
   .np-topbar__item + .np-topbar__item { display: none; }
   .np-logo__text small { display: none; }
-  .np-hero { padding: 36px 0 56px; }
-  .np-hero__badge { left: 12px; bottom: 12px; }
+  body:has(.np-home) .np-topbar { display: none; }
+  body:has(.np-home) .np-bar__in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 10px; }
+  body:has(.np-home) .np-logo, body:has(.np-home) .np-nav { grid-column: 1 / -1; }
+  body:has(.np-home) .np-bar__actions { order: 0; }
+  body:has(.np-home) .np-burger { order: 1; }
+  body:has(.np-home) .np-phone { display: inline-flex; min-height: 44px; }
+  .np-js body:has(.np-home) .np-nav.is-open { max-height: calc(100dvh - 130px); overflow-y: auto; }
+  html:not(.np-js) .np-header { position: static; }
+  html:not(.np-js) .np-burger { display: none; }
+  .np-hero { padding: 156px 0 48px; }
+  .np-hero__photo { bottom: auto; height: 295px; }
+  .np-hero__photo img { object-position: center top; }
+  .np-hero__photo::after { background: linear-gradient(180deg, rgba(17, 20, 24, .12), rgba(17, 20, 24, .30) 28%, rgba(17, 20, 24, .88) 54%, var(--graphite-900)); }
+  .np-hero__text, .np-hero h1 { max-width: 540px; }
   .np-page__cover img { aspect-ratio: 16 / 10; border-radius: 14px; }
   .np-sec { padding: 48px 0; }
   .np-facts { grid-template-columns: repeat(2, 1fr); }
   .np-cards, .np-rooms, .np-faq, .np-article .np-cards { grid-template-columns: minmax(0, 1fr); }
   .np-calc__row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .np-calc__row--2 { grid-template-columns: minmax(0, 1fr); }
   .np-article { padding: 20px 18px; font-size: 16px; }
   .np-table th, .np-table td { padding: 10px 12px; }
   /* Таблица прайса шире телефона: листается внутри статьи, а не страница целиком. */
@@ -527,6 +568,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-topbar__msg span { display: none; }
   .np-topbar .np-msg { padding: 4px; }
   .np-calc__row { grid-template-columns: minmax(0, 1fr); }
+  .np-calc__canvases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-steps, .np-footer__grid, .np-drop { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -535,7 +577,7 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   .np-lift:hover, .np-card:hover, .np-card:focus, .np-room:hover, .np-room:focus, .np-panel:hover, .np-table:hover, .np-callout:hover, .np-btn:hover, .np-msg:hover, .np-chips li:hover, .np-mini-steps li:hover { transform: none; }
 }
 @media print {
-  .np-header, .np-footer, .np-dialog, .np-calc__lead, .np-zamer__card { display: none !important; }
+  .np-header, .np-footer, .np-dialog, .np-calc__lead, .np-zamer__card, .np-home-actions { display: none !important; }
 }
 .np-contacts--light li { color: var(--ink); }
 .np-contacts--light a { color: var(--ink); }

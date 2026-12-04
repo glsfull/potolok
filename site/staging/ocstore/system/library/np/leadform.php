@@ -21,6 +21,12 @@ class NpLeadForm {
 	// Поля калькулятора, которые сохраняются в calc_payload: только числа и коды из списка.
 	const CALC_NUMBERS = array('area' => 500, 'perimeter' => 400, 'corners' => 40, 'pipes' => 40, 'lights' => 100, 'chandeliers' => 20, 'estimate' => 10000000);
 	const CALC_CODES = array('type' => '/^[a-z0-9_]{1,32}$/', 'profile' => '/^[a-z0-9_]{1,32}$/');
+	const CALC_WALLS = array(
+		'concrete' => 'Бетон / кирпич',
+		'drywall' => 'ГКЛ',
+		'tile' => 'Кафель',
+		'porcelain' => 'Керамогранит',
+	);
 
 	const META = array('page_url', 'referrer', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'ym_client_id');
 
@@ -125,6 +131,12 @@ class NpLeadForm {
 				$calc[$key] = (string)$input['calc_' . $key];
 			}
 		}
+		if (isset($input['calc_wall']) && is_string($input['calc_wall']) && isset(self::CALC_WALLS[$input['calc_wall']])) {
+			$calc['wall'] = $input['calc_wall'];
+		}
+		if (isset($input['calc_height_over_3m']) && in_array($input['calc_height_over_3m'], array('0', '1'), true)) {
+			$calc['height_over_3m'] = $input['calc_height_over_3m'] === '1';
+		}
 
 		$meta = array();
 		foreach (self::META as $key) {
@@ -172,10 +184,15 @@ class NpLeadForm {
 			'Комментарий: ' . ($lead['comment'] !== '' ? $lead['comment'] : '—'),
 		);
 		if ($lead['calc']) {
-			$labels = array('type' => 'Полотно', 'profile' => 'Профиль', 'area' => 'Площадь, м²', 'perimeter' => 'Периметр, м', 'corners' => 'Углы', 'pipes' => 'Обводы труб', 'lights' => 'Светильники', 'chandeliers' => 'Люстры', 'estimate' => 'Оценка калькулятора, ₽');
+			$labels = array('type' => 'Полотно', 'profile' => 'Профиль', 'area' => 'Площадь, м²', 'perimeter' => 'Периметр, м', 'corners' => 'Углы', 'pipes' => 'Обводы труб', 'lights' => 'Светильники', 'chandeliers' => 'Люстры', 'estimate' => 'Оценка калькулятора, ₽', 'wall' => 'Материал стен', 'height_over_3m' => 'Высота более 3 м');
 			$lines[] = '';
 			$lines[] = 'Калькулятор:';
 			foreach ($lead['calc'] as $k => $v) {
+				if ($k === 'wall') {
+					$v = self::CALC_WALLS[$v];
+				} elseif ($k === 'height_over_3m') {
+					$v = $v ? 'да' : 'нет';
+				}
 				$lines[] = '  ' . (isset($labels[$k]) ? $labels[$k] : $k) . ': ' . $v;
 			}
 		}

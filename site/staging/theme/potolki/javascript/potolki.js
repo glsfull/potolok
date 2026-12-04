@@ -31,6 +31,18 @@ if (burger && nav) {
   });
 }
 
+const contactMenu = $('.np-home-actions__contact');
+if (contactMenu) {
+  document.addEventListener('click', (e) => {
+    if (!contactMenu.contains(e.target)) contactMenu.open = false;
+  });
+  contactMenu.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !contactMenu.open) return;
+    contactMenu.open = false;
+    $('summary', contactMenu).focus();
+  });
+}
+
 // ---------- телефон ----------
 // +7 (XXX) XXX-XX-XX; 8XXXXXXXXXX и 9XXXXXXXXX тоже понимаем. Окончательная проверка — на сервере.
 export function formatPhone(raw) {
@@ -198,6 +210,8 @@ function readCalc() {
     area: num('area'),
     canvas: f.namedItem('canvas').value,
     profile: f.namedItem('profile').value,
+    wall: f.namedItem('wall').value,
+    heightOver3m: f.namedItem('heightOver3m').checked,
     corners: Math.max(3, Math.round(num('corners', 4))),
     items: {
       spotLight: Math.round(num('spotLight')),
@@ -215,11 +229,11 @@ function renderCalc() {
   const metaEl = $('[data-np-calc-meta]');
   const lines = $('[data-np-calc-lines]');
   const input = readCalc();
-  if (!(input.area > 0) || input.area > 500) {
+  lines.replaceChildren();
+  if (input.area < 1 || input.area > 500) {
     lastCalc = null;
     total.textContent = '—';
     metaEl.textContent = input.area > 500 ? 'Больше 500 м² — посчитаем индивидуально.' : 'Укажите площадь помещения';
-    lines.textContent = '';
     return;
   }
   let result;
@@ -237,7 +251,6 @@ function renderCalc() {
   metaEl.textContent = result.minOrderApplied
     ? `${input.area} м², ${per}. Смета меньше минимального заказа — 15 000 ₽.`
     : `${input.area} м², ${per}. Точную смету посчитает замерщик.`;
-  lines.textContent = '';
   for (const line of result.lines) {
     const li = document.createElement('li');
     const name = document.createElement('span');
@@ -250,11 +263,16 @@ function renderCalc() {
 }
 
 function fillCalcFields(form) {
-  if (!lastCalc) return;
+  if (!lastCalc) {
+    for (const field of $$('input[type="hidden"][name^="calc_"]', form)) field.value = '';
+    return;
+  }
   const { input, result } = lastCalc;
   const values = {
     calc_type: input.canvas.toLowerCase(),
     calc_profile: input.profile.toLowerCase(),
+    calc_wall: input.wall,
+    calc_height_over_3m: input.heightOver3m ? '1' : '0',
     calc_area: input.area,
     calc_perimeter: result.perimeter,
     calc_corners: input.corners,
@@ -267,8 +285,17 @@ function fillCalcFields(form) {
 }
 
 if (calcForm) {
-  calcForm.addEventListener('input', renderCalc);
-  calcForm.addEventListener('change', renderCalc);
+  const area = calcForm.elements.namedItem('area');
+  const slider = $('.np-calc__range', calcForm);
+  if (area.value !== '') slider.value = area.value;
+  slider.hidden = false;
+  function updateCalc(event) {
+    if (event.target === slider) area.value = slider.value;
+    else if (event.target === area && area.value !== '') slider.value = area.value;
+    renderCalc();
+  }
+  calcForm.addEventListener('input', updateCalc);
+  calcForm.addEventListener('change', updateCalc);
   calcForm.addEventListener('submit', (e) => e.preventDefault());
   renderCalc();
 }

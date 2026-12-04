@@ -178,7 +178,18 @@ test('CTA: «Рассчитать» и «Вызвать замерщика» в 
   }
   const hero = M.glavnaya.match(/<section[^>]*id="hero"[\s\S]*?<\/section>/)[0];
   assert.match(hero, /class="btn btn-accent" href="#calc">Рассчитать стоимость</);
+  assert.match(hero, /href="#zamer" data-open="dlg-zamer"[^>]*>Вызвать замерщика</);
   assert.match(M.glavnaya, /<figure class="timelapse">/, 'главная: таймлапс монтажа (принцип 5)');
+});
+
+test('примерка цвета использует маски потолка на шести фотографиях', () => {
+  const rooms = [...M.glavnaya.matchAll(/data-room-id="([^"]+)" style="--ceiling:polygon\([^)]+\)">\s*<img src="([^"]+)"/g)];
+  assert.equal(rooms.length, 6);
+  assert.equal(new Set(rooms.map(([, , src]) => src)).size, 6);
+  for (const [, id, src] of rooms) {
+    assert.ok(existsSync(resolve(DESIGN, 'maketi', src)), `нет фотографии ${id}`);
+    assert.ok(M.glavnaya.includes(`data-room="${id}"`), `нет переключателя ${id}`);
+  }
 });
 
 // ---------- Шутки ТЗ 2.1.3 (Q20) ----------
