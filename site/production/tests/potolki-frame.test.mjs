@@ -59,6 +59,14 @@ test('шапка: логотип «Натяжные потолки», телеф
   assert.match(h, /{% if link\.rel != 'icon' %}/, 'иконка демо-магазина (config_icon) не выводится');
 });
 
+test('этап 3: главная использует общую шапку, калькулятор доступен из меню «Цены»', () => {
+  const header = noComments(twig('header'));
+  const css = read('site/staging/theme/potolki/stylesheet/potolki.css');
+  assert.match(header, /<a class="np-nav__link"[^>]*>Цены<\/a>\s*<ul class="np-drop">\s*<li>[^\n]*\n\s*<li><a href="{{ home }}#calc">Калькулятор<\/a><\/li>/);
+  assert.doesNotMatch(header, /np-topbar__calc/);
+  assert.doesNotMatch(css, /:has\(\.np-home\)[^{]*\.(?:np-topbar|np-bar|np-logo|np-nav|np-phone|np-burger)\b/);
+});
+
 test('подвал и главная: телефон, мессенджеры, адрес и часы — как на заглушке', () => {
   for (const name of ['footer', 'home']) {
     const t = noComments(twig(name));
@@ -121,7 +129,6 @@ test('этап 3: калькулятор сохраняет все полотн�
   assert.match(home, /<input class="np-calc__range" type="range" min="1" max="500" step="0\.5"[^>]+hidden>/);
   assert.match(home, /href="#np-calc-phone"/);
   assert.match(home, /<nav class="np-home-actions"[\s\S]*href="#calc"[\s\S]*data-form="zamer"/);
-  assert.match(twig('header'), /class="np-topbar__calc" href="{{ home }}#calc"/);
 });
 
 test('форма заявки: телефон обязателен, комментарий, без e-mail; приём — api/np/lead из оверлея ocStore', () => {
