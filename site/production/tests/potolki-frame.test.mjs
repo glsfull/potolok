@@ -88,7 +88,7 @@ test('этап 3: проверка выкладки ловит старую гл
     return new Response(`<link href="catalog/view/theme/potolki/stylesheet/potolki.css?v=${v}">${mobile}`);
   };
   assert.deepEqual(await checkPotolkiRelease('https://example.test', version, request, ['/', '/info']),
-    ['/:' + ' не подключена версия темы 0123456789']);
+    [`/: не подключена версия темы ${version}`]);
 });
 
 test('этап 3: присланные работы и документы MSD доступны на витрине', () => {

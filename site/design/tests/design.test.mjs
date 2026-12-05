@@ -218,6 +218,9 @@ test('шутки: семь утверждённых текстов, без шу�
     for (const chunk of M[p].split(/<section\b/)) assert.ok((chunk.match(/data-joke=/g) || []).length <= 1, `${p}: две шутки в одном блоке`);
   }
   assert.deepEqual(Object.keys(JOKES), ['1', '2', '3', '4', '5', '6', '7']);
+  const concept = readFileSync(join(DESIGN, 'koncept.html'), 'utf8');
+  const conceptJokes = concept.match(/<section[^>]*id="shutki"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.deepEqual([...conceptJokes.matchAll(/<td class="num">(\d+)<\/td>/g)].map((match) => match[1]), ['1', '4', '3', '2', '7']);
   assert.deepEqual(jokesOf(M.glavnaya).map((j) => j.n), ['1', '4', '3', '2', '7']);
   for (const p of ['404', 'spasibo']) assert.deepEqual(jokesOf(M[p]).map((j) => j.n), ['6'], p);
   for (const p of ['kontakty', 'statya', 'dlya-biznesa']) assert.deepEqual(jokesOf(M[p]), [], `${p}: серьёзная страница без шуток`);

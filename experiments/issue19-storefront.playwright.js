@@ -119,7 +119,7 @@ async (page) => {
     await link.click({ trial: true });
   }
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('http://127.0.0.1:8765/');
+  await page.goto(base);
   await page.evaluate(() => document.fonts.ready);
   check(await titleLines() === 2, 'На 360 px заголовок макета занимает две строки');
   const price = await hero.locator('.np-price').boundingBox();
@@ -172,7 +172,7 @@ async (page) => {
   check(await related.getByRole('img').count() === 3, 'На странице матовых потолков три соответствующих фото');
   await page.goto(`${base}index.php?route=information/information&information_id=8#msd`);
   const documents = page.locator('#msd');
-  check(await documents.getByRole('link').count() === 4, 'В списке четыре действующих документа и протокола');
+  check(await documents.getByRole('link').count() === 4, 'В основном списке два сертификата и два протокола');
   await documents.getByText('Архив документов').click();
   check(await documents.getByRole('link', { name: /срок истёк/ }).isVisible(), 'Истёкшая декларация отмечена в архиве');
   for (const link of await documents.getByRole('link').all()) {
