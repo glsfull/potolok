@@ -73,7 +73,16 @@
     <div class="np-page__grid">
       <div>
         {{ column_left }}
-        <article class="np-article">{{ description }}</article>
+        <article class="np-article">
+          {{ description }}
+          {% include 'potolki/template/np/related_works.twig' %}
+          {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
+          <section class="np-related-works" id="msd">
+            <h2>Сертификаты и протоколы испытаний MSD</h2>
+            {% include 'potolki/template/np/msd.twig' %}
+          </section>
+          {% endif %}
+        </article>
         {{ column_right }}
       </div>
       <aside class="np-aside" aria-label="Заявка и разделы">

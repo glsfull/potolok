@@ -4,7 +4,8 @@ async (page) => {
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('http://127.0.0.1:8765/');
+  const base = 'http://127.0.0.1:8765/';
+  await page.goto(base);
   const header = page.getByRole('banner');
   const menu = header.getByRole('navigation', { name: 'Главное меню' });
   check(await menu.isVisible(), 'На широком экране главное меню видно без раскрытия');
@@ -118,7 +119,7 @@ async (page) => {
     await link.click({ trial: true });
   }
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('http://127.0.0.1:8765/');
+  await page.goto(base);
   await page.evaluate(() => document.fonts.ready);
   check(await titleLines() === 2, 'На 360 px заголовок макета занимает две строки');
   const price = await hero.locator('.np-price').boundingBox();
@@ -153,5 +154,31 @@ async (page) => {
   await page.keyboard.press('Escape');
   check(!(await page.getByRole('dialog').isVisible()), 'Окно замерщика должно закрываться по Escape');
   await page.waitForFunction(() => document.activeElement?.textContent === 'Замерщик');
-  return 'Шапка, первый экран, калькулятор, повторная заявка и мобильная панель прошли проверку';
+
+  await page.goto(`${base}index.php?route=common/home#works`);
+  const works = page.locator('#works');
+  check(await works.locator('details').count() === 16, 'На главной должно быть 16 групп работ');
+  check(await works.getByRole('img', { includeHidden: true }).count() === 47, 'Должны быть доступны все 47 разных фотографий');
+  const matte = works.getByText('Матовые потолки (3)', { exact: true });
+  await matte.click();
+  const photo = matte.locator('..').getByRole('img').first();
+  await photo.evaluate((img) => img.decode());
+  await photo.click();
+  check(new URL(page.url()).pathname.endsWith('/works/matte-1.webp'), 'Миниатюра открывает крупное фото');
+  await page.goto(`${base}index.php?route=information/information&information_id=11`);
+  check(await header.evaluate(node => node.offsetHeight) === 64, 'На внутренней странице шапка в одну строку');
+  check(await telegram.isVisible() && await whatsapp.isVisible(), 'Мессенджеры видны на внутренней странице');
+  const related = page.locator('.np-related-works');
+  check(await related.getByRole('img').count() === 3, 'На странице матовых потолков три соответствующих фото');
+  await page.goto(`${base}index.php?route=information/information&information_id=8#msd`);
+  const documents = page.locator('#msd');
+  check(await documents.getByRole('link').count() === 4, 'В основном списке два сертификата и два протокола');
+  await documents.getByText('Архив документов').click();
+  check(await documents.getByRole('link', { name: /срок истёк/ }).isVisible(), 'Истёкшая декларация отмечена в архиве');
+  for (const link of await documents.getByRole('link').all()) {
+    const url = await link.evaluate(node => node.href);
+    const response = await page.request.get(url);
+    check(response.ok() && response.headers()['content-type'] === 'application/pdf', `Документ должен открываться: ${url}`);
+  }
+  return 'Шапка, первый экран, калькулятор, повторная заявка, мобильная панель, 47 фотографий и пять PDF прошли проверку';
 }

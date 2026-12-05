@@ -438,6 +438,17 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-article li { margin-bottom: 6px; }
 .np-article .np-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .np-article .np-table { margin: 10px 0 18px; }
+.np-related-works { margin-top: 32px; }
+.np-works-group { border-bottom: 1px solid var(--border); }
+.np-works-group summary, .np-msd-archive summary { padding: 12px 0; cursor: pointer; font-weight: 700; }
+.np-works-group summary span { color: var(--muted); font-weight: 400; }
+ul.np-works-grid, .np-article ul.np-works-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
+  gap: 12px; list-style: none; margin: 0 0 16px; padding: 0;
+}
+.np-works-grid li { margin: 0; }
+.np-works-grid img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 32%; border-radius: 12px; }
+.np-msd li + li { margin-top: 6px; }
 .np-aside { display: grid; gap: 16px; position: sticky; top: 96px; }
 .np-aside__card { padding: 22px 20px; border-radius: 20px; background: var(--graphite-900); color: #fff; box-shadow: var(--shadow-up); }
 .np-aside__card h2 { font-size: 22px; color: #fff; }

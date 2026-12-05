@@ -604,3 +604,13 @@ dialog.dialog::backdrop { background: rgba(11, 14, 18, .72); }
   .parallax, .hero .ph-hero.has-img::before { transform: none !important; }
   :is(.card, .review, .steps li, .tpl-list a, .metro-line, .canvas-opt, .fact, .scene3d-steps li, .callout, .adv, .price-card, .guarantee, .light-opt, .metro-result, .msd-item, .btn, .station-chips a, .fab-btn):is(:hover, :focus-visible, :has(:focus-visible), .is-active) { transform: none; }
 }
+/* Фото работ и документы, предоставленные для этапа 3. */
+.np-works-group { border-bottom: 1px solid var(--border); }
+.np-works-group summary, .np-msd-archive summary { padding: 12px 0; cursor: pointer; font-weight: 700; }
+.np-works-group summary span { color: var(--muted); font-weight: 400; }
+ul.np-works-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
+  gap: 12px; list-style: none; margin: 0 0 16px; padding: 0;
+}
+.np-works-grid img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 32%; border-radius: 12px; }
+.np-msd li + li { margin-top: 6px; }
