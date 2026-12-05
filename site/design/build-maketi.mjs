@@ -190,6 +190,8 @@ function addCustomerMaterials(html, page) {
   html = html.replace('<div class="ph ph-169"><span>Скан сертификата</span></div>', documents);
   if (page === 'glavnaya') {
     html = html.replace(/(<div class="sec-head"><h2>Наши работы<\/h2>[^\n]*\n)[^\n]*/, `$1    ${worksPreview(PATHS.themeImages)}`);
+    html = html.replace('Подписи — пример формата: помещение, площадь, решение, район. На сайте — карточки из np_portfolio.',
+      '<a href="proekt.html">Пример карточки проекта</a> с площадью, решением и районом.');
     html = html.replace(/(<h2>Материалы: плёнка MSD<\/h2>[\s\S]*?<\/ul>)/, `$1\n    <h3>Сертификаты и протоколы испытаний MSD</h3>\n    ${documents}`);
   }
   if (page === 'portfolio') {
