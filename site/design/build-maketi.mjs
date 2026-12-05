@@ -19,6 +19,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { certificates, gallery, worksPreview } from '../production/materials.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -30,6 +31,7 @@ export const PATHS = {
   protoAssets: '../../prototypes/assets/',
   designAssets: '../assets/',
   photo: '../../staging/theme/potolki/image/photo/',
+  themeImages: '../../staging/theme/potolki/image/',
   poster: '../../../examples/ceiling-3d/posters/',
   proto: '../../prototypes/'
 };
@@ -47,8 +49,7 @@ export const JOKES = {
   4: 'Пылесос можно не доставать: монтаж без пыли и грязи',
   5: 'Соседи сверху решили устроить аквапарк? Потолок примет удар на себя',
   6: 'Смотрите на жизнь выше — там теперь идеально ровно',
-  7: 'Потолок — не предел. Предел — наш гарантийный срок',
-  8: 'Тёща придирчиво посмотрела наверх… и промолчала'
+  7: 'Потолок — не предел. Предел — наш гарантийный срок'
 };
 
 // Фото по смыслу: слово из подписи заглушки или заголовка карточки рядом → id фото.
@@ -178,11 +179,30 @@ function addJokes(html, page) {
     html = html.replace(/(<section class="sec sec-gray" id="advantages">[\s\S]*?)(\n  <\/div>\n<\/section>)/, `$1\n    ${joke(4, 'p', 'muted joke adv-joke')}$2`);
   }
   if (page === 'glavnaya') {
-    // 7 — у блока гарантий (не в тексте гарантии), 8 — у отзывов
+    // 7 — у блока гарантий.
     html = html.replace(/(<section class="sec sec-gray" id="guarantees">\s*<div class="container">(?:\s*<span class="proto-note">[^<]*<\/span>)?\s*<h2>[^<]*<\/h2>)/, `$1\n    ${joke(7, 'p', 'muted joke')}`);
   }
-  if (['glavnaya', 'vid-potolka', 'pomeshchenie', 'usluga'].includes(page)) {
-    html = html.replace(/(<section class="sec " id="reviews">\s*<div class="container">(?:\s*<span class="proto-note">[^<]*<\/span>)?\s*<div class="sec-head"><h2>Отзывы<\/h2>[^\n]*)/, `$1\n    ${joke(8, 'p', 'muted joke')}`);
+  return html;
+}
+
+function addCustomerMaterials(html, page) {
+  const documents = certificates(PATHS.themeImages);
+  html = html.replace('<div class="ph ph-169"><span>Скан сертификата</span></div>', documents);
+  if (page === 'glavnaya') {
+    html = html.replace(/(<div class="sec-head"><h2>Наши работы<\/h2>[^\n]*\n)[^\n]*/, `$1    ${worksPreview(PATHS.themeImages)}`);
+    html = html.replace(/(<h2>Материалы: плёнка MSD<\/h2>[\s\S]*?<\/ul>)/, `$1\n    <h3>Сертификаты и протоколы испытаний MSD</h3>\n    ${documents}`);
+  }
+  if (page === 'portfolio') {
+    html = html.replace('<section class="sec" id="list">', `<section class="sec" id="works">
+  <div class="container">
+    <h2>Фото с объектов</h2>
+    ${gallery(PATHS.themeImages)}
+  </div>
+</section>
+<section class="sec" id="list">`);
+    html = html.replace('Только наши объекты: фото снимает бригада после монтажа. Адрес — с точностью до района или ЖК.',
+      'Фото с объектов предоставлены компанией. Фильтры и карточки проектов ниже показывают структуру портфолио.');
+    html = html.replace('Найдено 37 проектов', 'Примеры карточек для макета');
   }
   return html;
 }
@@ -236,6 +256,7 @@ export function buildPage(page) {
     html = html.replace(/<div class="before-after">[\s\S]*?<div class="ba-handle" aria-hidden="true"><\/div><\/div>/, BEFORE_AFTER);
   }
   html = placePhotos(html, page);
+  html = addCustomerMaterials(html, page);
   if (page === 'vid-potolka') {
     html = html.replace(/(\n\s*)(<div class="texture-switch")/, `$1${TEXTURE_DEMO}$1$2`);
   }

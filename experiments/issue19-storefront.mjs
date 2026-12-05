@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAGES } from '../site/production/pages/pages.mjs';
 
 const { twig } = createRequire(import.meta.url)('twig');
 const theme = process.argv[3] ? resolve(process.argv[3]) : fileURLToPath(new URL('../site/staging/theme/potolki/', import.meta.url));
@@ -23,20 +24,35 @@ const template = async (name, id) => twig({
   rethrow: true,
   data: await readFile(resolve(theme, 'template', name), 'utf8'),
 });
-await template('np/lead_form.twig', 'potolki/template/np/lead_form.twig');
+for (const name of ['lead_form', 'works', 'related_works', 'msd']) {
+  await template(`np/${name}.twig`, `potolki/template/np/${name}.twig`);
+}
 const header = (await template('common/header.twig')).render(data);
 const footer = (await template('common/footer.twig')).render(data);
 const html = (await template('common/home.twig')).render({ ...data, header, footer });
+const information = await template('information/information.twig');
 const types = {
   '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.pdf': 'application/pdf',
 };
 
 createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, base);
-  if (pathname === '/') {
+  const { pathname, searchParams } = new URL(req.url, base);
+  const route = searchParams.get('route');
+  if (pathname === '/' || route === 'common/home') {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.end(html);
+    return;
+  }
+  if (pathname === '/index.php' && route === 'information/information') {
+    const page = PAGES.find(({ id }) => id === Number(searchParams.get('information_id')));
+    if (!page) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    res.end(information.render({ ...data, header, footer, heading_title: page.h1, description: page.html }));
     return;
   }
   const root = pathname.startsWith(themeUrl) ? theme : stock;

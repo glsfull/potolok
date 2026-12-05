@@ -14,6 +14,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from '../pages/pages.mjs';
+import { buildThemeMaterials, msd, works } from '../materials.mjs';
+import { checkPotolkiRelease } from '../check-potolki-release.mjs';
 import { DEFAULT_PRICING } from '../../../examples/calculator/calculator.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -76,6 +78,44 @@ test('этап 3: мессенджеры в верхней строке моби
   assert.match(header, /<nav[^>]*id="np-nav"[^>]*>\s*<div class="np-nav__contacts">\s*{% if telephone %}<a class="np-nav__phone" href="tel:{{ telephone_href }}">{{ telephone }}<\/a>{% endif %}\s*{{ header_contacts }}/);
   assert.match(css, /@media \(max-width: 991px\)\s*{\s*\.np-topbar\s*{\s*display:\s*none;/);
   assert.doesNotMatch(css, /:has\(\.np-home\)[^{]*\.(?:np-topbar|np-bar|np-logo|np-nav|np-phone|np-burger)\b/);
+});
+
+test('этап 3: проверка выкладки ловит старую главную при обновлённой внутренней странице', async () => {
+  const version = '0123456789';
+  const mobile = '<div class="np-bar__contacts"><a class="np-msg np-msg--tg">Telegram</a><a class="np-msg np-msg--wa">WhatsApp</a></div><button class="np-burger">';
+  const request = async ({ pathname }) => {
+    const v = pathname === '/' ? '049e767471' : version;
+    return new Response(`<link href="catalog/view/theme/potolki/stylesheet/potolki.css?v=${v}">${mobile}`);
+  };
+  assert.deepEqual(await checkPotolkiRelease('https://example.test', version, request, ['/', '/info']),
+    ['/:' + ' не подключена версия темы 0123456789']);
+});
+
+test('этап 3: присланные работы и документы MSD доступны на витрине', () => {
+  const pages = new Set(PAGES.map(({ h1 }) => h1));
+  assert.equal(works.length, 16);
+  assert.equal(works.reduce((sum, [, , count]) => sum + count, 0), 47);
+  for (const [slug, , count, headings] of works) {
+    assert.ok(headings.every(heading => pages.has(heading)), slug);
+    for (let i = 1; i <= count; i++) {
+      for (const suffix of ['', '-480']) {
+        const path = join(THEME, `image/works/${slug}-${i}${suffix}.webp`);
+        assert.equal(readFileSync(path).toString('ascii', 8, 12), 'WEBP', path);
+      }
+    }
+  }
+  assert.equal(msd.length, 5);
+  for (const [slug] of msd) {
+    assert.equal(readFileSync(join(THEME, `image/msd/${slug}.pdf`)).toString('ascii', 0, 5), '%PDF-');
+  }
+  for (const [name, markup] of Object.entries(buildThemeMaterials())) {
+    const path = join(THEME, 'template/np', name);
+    assert.equal(noComments(readFileSync(path, 'utf8')).trim(), markup);
+  }
+  assert.match(twig('home'), /id="works"[\s\S]*?include 'potolki\/template\/np\/works.twig'/);
+  assert.match(twig('home'), /id="msd"[\s\S]*?include 'potolki\/template\/np\/msd.twig'/);
+  assert.match(twig('information/information'), /include 'potolki\/template\/np\/related_works.twig'/);
+  assert.match(twig('np/msd'), /Архив документов[\s\S]*fire-declaration-archive[\s\S]*срок истёк 16\.02\.2026/);
 });
 
 test('подвал и главная: телефон, мессенджеры, адрес и часы — как на заглушке', () => {
