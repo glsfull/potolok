@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -199,7 +199,6 @@ test('api/np/lead: метод, чужой источник, ошибки пол�
 });
 
 test('админка содержит защищённую настройку Telegram и e-mail без вывода токена', () => {
-  const { readFileSync } = await import('node:fs');
   const admin = join(OVERLAY, 'admin/controller/extension/module/np_telegram.php');
   const view = join(OVERLAY, 'admin/view/template/extension/module/np_telegram.twig');
   const controller = readFileSync(admin, 'utf8');
