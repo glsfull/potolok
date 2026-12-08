@@ -1,0 +1,37 @@
+name: AI Issue Analysis
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  analyze-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Kosareva Cloud API
+        env:
+          KOSAREVA_API_KEY: ${{ secrets.KOSAREVA_API_KEY }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          # Создаем JSON файл с запросом, чтобы избежать проблем с кавычками
+          cat <<EOF > request.json
+          {
+            "model": "claude-sonnet-5-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Проанализируй этот issue из GitHub:\n\nЗаголовок: $ISSUE_TITLE\n\nОписание:\n$ISSUE_BODY"
+              }
+            ]
+          }
+          EOF
+
+          # Отправляем запрос к API Kosareva Cloud и сохраняем ответ
+          curl -X POST https://api.kosareva.cloud/v1/chat/completions \
+            -H "Authorization: Bearer $KOSAREVA_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d @request.json > response.json
+
+          # Выводим ответ от Claude в логи GitHub Actions
+          cat response.json
