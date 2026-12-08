@@ -12,6 +12,11 @@ jobs:
   analyze-issue:
     runs-on: ubuntu-latest
     steps:
+      # 1. Скачиваем репозиторий, чтобы gh знал, куда писать
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Обращаемся к API Kosareva Cloud
       - name: Call Kosareva Cloud API
         id: ai_call
         env:
@@ -38,7 +43,7 @@ jobs:
             -H "Content-Type: application/json" \
             -d @request.json > response.json
 
-          # Извлекаем текст ответа с помощью jq и сохраняем в переменную для следующего шага
+          # Извлекаем текст ответа с помощью jq и сохраняем в переменную
           AI_RESPONSE=$(jq -r '.choices[0].message.content' response.json)
           
           # Записываем ответ в специальный файл GitHub Actions
@@ -46,6 +51,7 @@ jobs:
           echo "$AI_RESPONSE" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
+      # 3. Публикуем комментарий
       - name: Post comment to Issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
