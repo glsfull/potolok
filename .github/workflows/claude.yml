@@ -1,1 +1,27 @@
-pza_HmLqJGKRv6Kpn1T7NYm5cJght9Z9GE4t
+name: Claude Issue Task
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  run-claude:
+    # Запускается только если в комментарии есть команда '@claude'
+    if: contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Call Polza AI API
+        env:
+          # Здесь мы берем секрет, который вы создали ранее
+          API_KEY: ${{ secrets.POLZA_AI_API_KEY }}
+        run: |
+          curl -X POST https://polza.ai/api/v1/chat/completions \
+            -H "Authorization: Bearer $API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "claude-3-5-sonnet-20240620",
+              "messages": [{"role": "user", "content": "Пожалуйста, выполни задачу из этого Issue: ${{ github.event.comment.body }}"}]
+            }'
