@@ -66,9 +66,9 @@ class ControllerApiNpLead extends Controller {
 		$sent = false;
 		if (!$check['spam']) {
 			$sent = $this->notify($lead, $id);
-			$this->notifyTelegram($lead, $id);
+			$telegramSent = $this->notifyTelegram($lead, $id);
 		}
-		if ($id === null && !$sent) {
+		if ($id === null && !$sent && empty($telegramSent)) {
 			return $this->reply(500, array('ok' => false, 'message' => 'Не получилось отправить заявку. Позвоните нам, пожалуйста.'), $wantsJson);
 		}
 

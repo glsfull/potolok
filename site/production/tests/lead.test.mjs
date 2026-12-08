@@ -40,7 +40,7 @@ echo json_encode(NpLeadForm::validate(json_decode(${JSON.stringify(JSON.stringif
 const GOOD = { form_id: 'zamer', phone: '+7 (916) 123-45-67', name: 'Анна', comment: 'Кухня 12 м²', consent: '1', ts: '990' };
 
 test('php -l: файлы оверлея без синтаксических ошибок', { skip }, () => {
-  for (const f of [LIB, CONTROLLER]) {
+  for (const f of [LIB, CONTROLLER, join(OVERLAY, 'admin/controller/extension/module/np_telegram.php')]) {
     const r = spawnSync('php', ['-l', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }
