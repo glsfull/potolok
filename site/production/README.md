@@ -447,6 +447,8 @@ Telegram по умолчанию выключен. В модуле «Уведо�
 `SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" MODE=potolki site/production/theme.sh`.
 Затем зарегистрируйте модуль и адрес получателя:
 `SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" site/production/sql.sh site/production/sql/potolki-lead-notifications.sql`.
-Перед применением сделайте резервную копию штатным `sql.sh`. После этого откройте модуль
+Перед применением сделайте резервную копию штатным `sql.sh`. Если ссылка «Редактировать» у модуля недоступна,
+откройте «Система → Пользователи → Группы пользователей → Administrator» и добавьте
+`extension/module/np_telegram` в права «Просмотр» и «Изменение». Затем откройте модуль
 в админке и настройте SMTP / Telegram. Токен Telegram и пароль хостинга не хранить в Git,
 задачах или логах.

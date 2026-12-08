@@ -4,7 +4,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 	public function install() {
 		$this->load->model('user/user_group');
 		$this->model_user_user_group->addPermission($this->user->getGroupId(), 'access', 'extension/module/np_telegram');
-		$this->model_user_user_group->addPermission($this->user->getId(), 'modify', 'extension/module/np_telegram');
+		$this->model_user_user_group->addPermission($this->user->getGroupId(), 'modify', 'extension/module/np_telegram');
 	}
 	public function index() {
 		$this->load->language('extension/module/np_telegram');
