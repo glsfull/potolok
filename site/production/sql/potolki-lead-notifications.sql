@@ -1,10 +1,15 @@
 -- Register the custom notifications module in the OpenCart extension list.
 -- Apply through site/production/sql.sh; prefix is rewritten to potolki_ by the deploy helper.
-INSERT INTO `oc_extension` (`type`, `code`) VALUES ('module', 'np_telegram')
-ON DUPLICATE KEY UPDATE `code` = VALUES(`code`);
+INSERT INTO `oc_extension` (`type`, `code`)
+SELECT 'module', 'np_telegram'
+WHERE NOT EXISTS (
+  SELECT 1 FROM `oc_extension` WHERE `type` = 'module' AND `code` = 'np_telegram'
+);
 
+DELETE FROM `oc_setting`
+WHERE store_id = 0 AND `code` = 'np_lead_email'
+  AND `key` IN ('np_lead_email_to', 'np_lead_email_from');
 INSERT INTO `oc_setting` (store_id, `code`, `key`, value, serialized)
 VALUES
   (0, 'np_lead_email', 'np_lead_email_to', 'Glsfull@ya.ru', 0),
-  (0, 'np_lead_email', 'np_lead_email_from', 'no-reply@natyazhnyye-potolki.ru', 0)
-ON DUPLICATE KEY UPDATE value = VALUES(value), serialized = VALUES(serialized);
+  (0, 'np_lead_email', 'np_lead_email_from', 'no-reply@natyazhnyye-potolki.ru', 0);

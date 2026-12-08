@@ -10,6 +10,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		$this->load->language('extension/module/np_telegram');
 		$this->document->setTitle($this->language->get('heading_title'));
 		$this->load->model('setting/setting');
+		$this->error = array();
 		if ($this->request->server['REQUEST_METHOD'] === 'POST' && $this->validate()) {
 			$token = trim((string)$this->request->post['np_lead_telegram_bot_token']);
 			if ($token === '') $token = (string)$this->config->get('np_lead_telegram_bot_token');
