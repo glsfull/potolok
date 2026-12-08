@@ -4,7 +4,6 @@ on:
   issues:
     types: [opened]
 
-# Даем разрешение на запись, чтобы скрипт мог оставить комментарий
 permissions:
   issues: write
 
@@ -12,7 +11,7 @@ jobs:
   analyze-issue:
     runs-on: ubuntu-latest
     steps:
-      # 1. Скачиваем репозиторий, чтобы gh знал, куда писать
+      # 1. Этот шаг обязателен, чтобы gh знал, куда писать комментарий
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -24,7 +23,6 @@ jobs:
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: |
-          # Создаем JSON файл с запросом
           cat <<EOF > request.json
           {
             "model": "claude-opus-4-5",
@@ -37,16 +35,13 @@ jobs:
           }
           EOF
 
-          # Отправляем запрос к API и сохраняем ответ
           curl -s -X POST https://api.kosareva.cloud/v1/chat/completions \
             -H "Authorization: Bearer $KOSAREVA_API_KEY" \
             -H "Content-Type: application/json" \
             -d @request.json > response.json
 
-          # Извлекаем текст ответа с помощью jq и сохраняем в переменную
           AI_RESPONSE=$(jq -r '.choices[0].message.content' response.json)
           
-          # Записываем ответ в специальный файл GitHub Actions
           echo "AI_RESPONSE<<EOF" >> $GITHUB_ENV
           echo "$AI_RESPONSE" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
@@ -57,5 +52,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
-          # Публикуем полученный от Claude текст как комментарий в Issue
           gh issue comment "$ISSUE_NUMBER" --body "$AI_RESPONSE"
