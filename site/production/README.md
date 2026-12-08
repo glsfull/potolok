@@ -265,6 +265,7 @@ NODE_PATH=$(npm root -g) SHOT_TAG=potolki node experiments/production_storefront
 SSH_CMD="ssh FTP_ЛОГИН@LOGIN.beget.tech" site/production/sql.sh site/production/sql/potolki-frame.sql site/production/sql/potolki-pages.sql
 SSH_CMD=… site/production/sql.sh site/staging/sql/np-schema.sql site/staging/sql/np-seed.sql
 SSH_CMD=… site/production/sql.sh site/production/sql/potolki-3d-hotspots.sql   # точки 3D-сцены
+SSH_CMD=… site/production/sql.sh site/production/sql/potolki-lead-notifications.sql # модуль уведомлений
 ```
 
 - Доступ к MySQL берётся из `config.php` на сервере, пароль передаётся через `MYSQL_PWD` и не попадает ни в `argv`, ни в вывод.
@@ -339,6 +340,7 @@ site/production/
 ├── sql/potolki-frame.sql      данные магазина и макет «Главная» темы potolki
 ├── sql/potolki-3d-hotspots.sql  38 точек 3D-сцены (собирается: node experiments/ceiling3d_seed_sql.mjs --refresh)
 ├── sql/potolki-pages.sql      28 страниц «Информации» (собирается из pages/: node site/production/pages/build-sql.mjs)
+├── sql/potolki-lead-notifications.sql  регистрация модуля уведомлений и e-mail получателя
 ├── pages/pages.mjs            тексты, title, description и H1 страниц «Информации»; цены «от» — из прайса калькулятора
 ├── pages/build-sql.mjs        сборка sql/potolki-pages.sql
 ├── server/install-remote.sh   серверная часть install.sh (через ssh … bash -s)
@@ -424,3 +426,29 @@ ADMIN_USER=… ADMIN_PASS=… NODE_PATH=$(npm root -g) node experiments/producti
    2. Порт пробрасывается через `ssh -L 18737:127.0.0.1:ПОРТ`.
    3. `experiments/production_screens.mjs` открывает в Chromium `http://natyazhnyye-potolki.ru/`: домен резолвится в туннель через `--host-resolver-rules`. Скрипт входит в админку и снимает четыре скриншота.
    4. После проверки сервер останавливается, временный каталог удаляется.
+
+
+## Формы заявок и уведомления (задача #19)
+
+Формы главной страницы, калькулятора и контактов отправляют POST на `api/np/lead`.
+Заявка сохраняется в `np_lead` / `np_lead_event`; письмо уходит на
+`Glsfull@ya.ru` с адресом отправителя `no-reply@natyazhnyye-potolki.ru`.
+Адреса можно изменить в админке в «Дополнения → Модули → Уведомления о заявках».
+Для фактической доставки отправителя нужно создать/подтвердить у почтового провайдера
+и настроить SMTP в «Система → Настройки → Почта».
+
+Telegram по умолчанию выключен. В модуле «Уведомления о заявках» включите переключатель,
+укажите токен бота (BotFather) и Chat ID личного чата или группы. Добавьте бота в группу
+и разрешите отправлять сообщения. Токен хранится в настройках магазина, в HTML формы не выводится;
+пустое поле токена при сохранении оставляет прежнее значение. Ошибка Telegram не отменяет
+сохранение заявки и отправку e-mail.
+
+Выкладка кода темы и PHP-оверлея:
+`SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" MODE=potolki site/production/theme.sh`.
+Затем зарегистрируйте модуль и адрес получателя:
+`SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" site/production/sql.sh site/production/sql/potolki-lead-notifications.sql`.
+Перед применением сделайте резервную копию штатным `sql.sh`. Если ссылка «Редактировать» у модуля недоступна,
+откройте «Система → Пользователи → Группы пользователей → Administrator» и добавьте
+`extension/module/np_telegram` в права «Просмотр» и «Изменение». Затем откройте модуль
+в админке и настройте SMTP / Telegram. Токен Telegram и пароль хостинга не хранить в Git,
+задачах или логах.

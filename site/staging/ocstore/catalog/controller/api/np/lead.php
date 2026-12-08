@@ -66,8 +66,9 @@ class ControllerApiNpLead extends Controller {
 		$sent = false;
 		if (!$check['spam']) {
 			$sent = $this->notify($lead, $id);
+			$telegramSent = $this->notifyTelegram($lead, $id);
 		}
-		if ($id === null && !$sent) {
+		if ($id === null && !$sent && empty($telegramSent)) {
 			return $this->reply(500, array('ok' => false, 'message' => 'Не получилось отправить заявку. Позвоните нам, пожалуйста.'), $wantsJson);
 		}
 
@@ -184,7 +185,10 @@ class ControllerApiNpLead extends Controller {
 
 	// Письмо на e-mail магазина (config_email) штатной почтой ocStore. Итог — событие delivered / delivery_failed.
 	private function notify(array $lead, $id) {
-		$to = (string)$this->config->get('config_email');
+		$to = trim((string)$this->config->get('np_lead_email_to'));
+		if ($to === '') $to = 'Glsfull@ya.ru';
+		$from = trim((string)$this->config->get('np_lead_email_from'));
+		if ($from === '') $from = 'no-reply@natyazhnyye-potolki.ru';
 		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url'));
 		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $site !== '' ? $site : 'natyazhnyye-potolki.ru');
 		$ok = false;
@@ -201,7 +205,7 @@ class ControllerApiNpLead extends Controller {
 			$mail->smtp_port = $this->config->get('config_mail_smtp_port');
 			$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
 			$mail->setTo($to);
-			$mail->setFrom($to);
+			$mail->setFrom($from);
 			$mail->setSender('Натяжные потолки — сайт');
 			$mail->setSubject($letter['subject']);
 			$mail->setText($letter['text']);
@@ -221,4 +225,54 @@ class ControllerApiNpLead extends Controller {
 		}
 		return $ok;
 	}
+
+	private function notifyTelegram(array $lead, $id) {
+		if (!(int)$this->config->get('np_lead_telegram_status')) return false;
+		$token = trim((string)$this->config->get('np_lead_telegram_bot_token'));
+		$chatId = trim((string)$this->config->get('np_lead_telegram_chat_id'));
+		if ($token === '' || $chatId === '' || !function_exists('curl_init')) {
+			$this->log->write('np lead: Telegram enabled but configuration or cURL is missing');
+			$this->telegramEvent($id, false);
+			return false;
+		}
+		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url'));
+		$titles = array('callback' => 'Перезвонить', 'zamer' => 'Замер', 'calc' => 'Расчёт', 'question' => 'Вопрос');
+		$text = implode("\n", array(
+			'Новая заявка №' . ($id === null ? '—' : (int)$id),
+			'Тип: ' . (isset($titles[$lead['type']]) ? $titles[$lead['type']] : 'Заявка'),
+			'Телефон: ' . NpLeadForm::formatPhone($lead['phone']),
+			'Имя: ' . ($lead['name'] !== '' ? $lead['name'] : '—'),
+			'Комментарий: ' . ($lead['comment'] !== '' ? $lead['comment'] : '—'),
+			'Сайт: ' . ($site !== '' ? $site : 'natyazhnyye-potolki.ru')
+		));
+		if (!empty($lead['calc'])) $text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
+		$ch = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
+		curl_setopt($ch, CURLOPT_POST, true);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query(array('chat_id' => $chatId, 'text' => $text)));
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+		$response = curl_exec($ch);
+		$status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		$error = curl_error($ch);
+		curl_close($ch);
+		$data = is_string($response) ? json_decode($response, true) : null;
+		$ok = $status >= 200 && $status < 300 && is_array($data) && !empty($data['ok']);
+		if (!$ok) $this->log->write('np lead: Telegram delivery failed (HTTP ' . $status . ')' . ($error !== '' ? ': transport error' : ''));
+		$this->telegramEvent($id, $ok);
+		return $ok;
+	}
+
+	private function telegramEvent($id, $ok) {
+		if ($id === null) return;
+		try {
+			$payload = json_encode(array('channel' => 'telegram'), JSON_UNESCAPED_UNICODE);
+			$this->db->query("INSERT INTO " . DB_PREFIX . "np_lead_event SET lead_id = " . (int)$id . ", type = '" . ($ok ? 'delivered' : 'delivery_failed') . "', payload = '" . $this->db->escape($payload) . "'");
+		} catch (Exception $e) {
+			$this->log->write('np lead: Telegram event failed: ' . $e->getMessage());
+		}
+	}
+
 }
