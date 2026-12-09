@@ -142,7 +142,11 @@ class FakeDb { public $queries = array(); public $hits = 1;
   public function escape($v) { return addslashes($v); } public function getLastId() { return 42; } }
 class FakeLog { public $lines = array(); public function write($m) { $this->lines[] = $m; } }
 class FakeUrl { public function link($route) { return 'https://natyazhnyye-potolki.ru/index.php?route=' . $route; } }
-class FakeLoad { public function controller($r) { return '[' . $r . ']'; } public function view($t, $d) { return json_encode(array('view' => $t, 'data' => $d), JSON_UNESCAPED_UNICODE); } }
+class FakeLoad {
+  public function model($r) {} public function language($r) {}
+  public function controller($r) { return '[' . $r . ']'; }
+  public function view($t, $d) { return json_encode(array('view' => $t, 'data' => $d), JSON_UNESCAPED_UNICODE); }
+}
 class FakeDocument { public function setTitle($t) {} public function setDescription($d) {} }
 $GLOBALS['mail_calls'] = array();
 class Mail {
@@ -216,7 +220,8 @@ test('api/np/lead: отказ PHP mail фиксируется, настроен�
   assert.equal(body(r).id, 42);
   assert.match(r.mail[0].headers.From, /<no-reply@natyazhnyye-potolki\.ru>$/);
   assert.match(r.mail[0].body, /Заявка №42/);
-  assert.ok(r.queries.some(q => q.includes("'delivery_failed'") && q.includes('email')));
+  assert.ok(r.queries.some(q => q.includes("'delivery_failed'") && q.includes('email') &&
+    q.includes('PHP mail did not accept the message')));
   assert.ok(r.queries.some(q => q.includes("'delivered'") && q.includes('telegram')));
   assert.deepEqual(r.telegram.map(call => call.url), ['https://api.telegram.org/bot123:fake_test/sendMessage']);
   assert.equal(r.telegram[0].fields.chat_id, config.np_lead_telegram_chat_id);
@@ -274,4 +279,57 @@ test('админка содержит защищённую настройку Te
   assert.match(html, /name="test_channel" value="email"/);
   assert.match(html, /name="test_channel" value="telegram"/);
   assert.doesNotMatch(html, /value=\"{{ np_lead_telegram_bot_token }}/);
+});
+
+const admin = (post, canModify = true, config = {}) => php(`${HARNESS}
+class FakeSettings {
+  public $writes = array();
+  public function editSetting($key, $value) { $this->writes[$key] = $value; }
+}
+class FakeLanguage { public function get($key) { return $key; } }
+class FakeUser {
+  public function hasPermission($permission, $route) {
+    return $permission === 'modify' && $route === 'extension/module/np_telegram' && ${canModify};
+  }
+}
+require ${JSON.stringify(ADMIN)};
+$req = new FakeRequest();
+$req->server = array('REQUEST_METHOD' => 'POST');
+$req->post = ${phpJson(post)};
+$reg = array('request' => $req, 'response' => new FakeResponse(), 'config' => new FakeConfig(),
+  'url' => new FakeUrl(), 'load' => new FakeLoad(), 'document' => new FakeDocument(), 'log' => new FakeLog(),
+  'language' => new FakeLanguage(), 'user' => new FakeUser(), 'model_setting_setting' => new FakeSettings(),
+  'session' => (object)array('data' => array('user_token' => 'test')));
+$reg['config']->data = array_replace($reg['config']->data, ${phpJson(config)});
+(new ControllerExtensionModuleNpTelegram($reg))->index();
+echo json_encode(array('output' => $reg['response']->output, 'writes' => $reg['model_setting_setting']->writes,
+  'success' => $reg['session']->data['success'] ?? '', 'mail' => $GLOBALS['mail_calls']), JSON_UNESCAPED_UNICODE);
+}`);
+
+test('админка: пустой токен сохраняет действующий, тест письма использует сохранённый адрес', { skip }, () => {
+  const config = { np_lead_email_to: 'saved@example.test', np_lead_telegram_bot_token: '123:fake_test' };
+  const form = {
+    np_lead_email_to: 'new@example.test',
+    np_lead_telegram_status: '1',
+    np_lead_telegram_chat_id: '-100456',
+  };
+  const saved = admin(form, true, config);
+  assert.equal(saved.success, 'text_success');
+  assert.deepEqual(saved.writes.np_lead_telegram, {
+    np_lead_telegram_status: 1,
+    np_lead_telegram_bot_token: config.np_lead_telegram_bot_token,
+    np_lead_telegram_chat_id: '-100456',
+  });
+  assert.equal(saved.writes.np_lead_email.np_lead_email_to, form.np_lead_email_to);
+
+  const test = admin({ ...form, test_channel: 'email' }, true, config);
+  assert.equal(test.success, 'text_test_email');
+  assert.deepEqual(test.writes, []);
+  assert.equal(test.mail[0].to, config.np_lead_email_to);
+
+  const denied = admin({ ...form, test_channel: 'email' }, false, config);
+  assert.equal(JSON.parse(denied.output).data.error_warning, 'error_permission');
+  assert.doesNotMatch(denied.output, /123:fake_test/);
+  assert.deepEqual(denied.writes, []);
+  assert.deepEqual(denied.mail, []);
 });

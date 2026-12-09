@@ -193,13 +193,13 @@ class ControllerApiNpLead extends Controller {
 		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
 		try {
 			NpLeadNotification::email($this->config, $letter);
-			$ok = true;
 		} catch (Throwable $e) {
 			$this->log->write('np lead: mail failed: ' . $e->getMessage());
-			$ok = false;
+			$this->deliveryEvent($id, 'email', false, $e->getMessage());
+			return false;
 		}
-		$this->deliveryEvent($id, 'email', $ok);
-		return $ok;
+		$this->deliveryEvent($id, 'email', true);
+		return true;
 	}
 
 	private function notifyTelegram(array $lead, $id) {
@@ -230,12 +230,16 @@ class ControllerApiNpLead extends Controller {
 		return preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url')) ?: 'natyazhnyye-potolki.ru';
 	}
 
-	private function deliveryEvent($id, $channel, $ok) {
+	private function deliveryEvent($id, $channel, $ok, $error = null) {
 		if ($id === null) {
 			return;
 		}
 		try {
-			$payload = json_encode(array('channel' => $channel));
+			$payload = array('channel' => $channel);
+			if ($error !== null) {
+				$payload['error'] = mb_strcut($error, 0, 200, 'UTF-8');
+			}
+			$payload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 			$this->db->query("INSERT INTO `" . DB_PREFIX . "np_lead_event` SET lead_id = " . (int)$id . ", `type` = '" . ($ok ? 'delivered' : 'delivery_failed') . "', payload = '" . $this->db->escape($payload) . "'");
 		} catch (Exception $e) {
 			$this->log->write('np lead: delivery event failed: ' . $e->getMessage());
