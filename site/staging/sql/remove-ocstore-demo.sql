@@ -5,6 +5,16 @@
 -- В ядре есть таблицы MyISAM: на действующем сайте сначала нужна резервная копия.
 SET NAMES utf8mb4;
 
+-- Убираем только исходные настройки магазина из демо-поставки.
+UPDATE `oc_setting` SET value = 'Натяжные потолки'
+  WHERE code = 'config' AND `key` IN ('config_name', 'config_owner', 'config_meta_title')
+    AND value = 'Ваш магазин';
+UPDATE `oc_setting` SET value = ''
+  WHERE code = 'config' AND (`key`, value) IN (
+    ('config_meta_description', 'Мой магазин'), ('config_address', 'Адрес'),
+    ('config_telephone', '123456789'), ('config_email', 'demo@opencart.com')
+  );
+
 CREATE TEMPORARY TABLE np_demo_product (id INT PRIMARY KEY);
 INSERT INTO np_demo_product
   SELECT `product_id` FROM `oc_product` WHERE `product_id` NOT IN (SELECT product_id FROM `oc_order_product`)

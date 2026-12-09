@@ -28,6 +28,7 @@ UPDATE qa_article SET date_modified='2026-12-09 00:00:00' WHERE article_id=123;
 UPDATE qa_category_description SET name='Рабочая категория' WHERE category_id=17 AND language_id=1;
 UPDATE qa_category SET date_modified='2026-12-09 00:00:00' WHERE category_id=17;
 UPDATE qa_option_description SET name='Рабочая опция' WHERE option_id=4 AND language_id=1;
+UPDATE qa_setting SET value='alerts@example.test' WHERE code='config' AND `key`='config_email';
 UPDATE qa_information_description SET title='Рабочая статья', meta_title='Рабочий заголовок',
   description='Рабочий текст. <a href=&quot;/prototip/3d/ceiling-3d/&quot;>3D-примерочная (демо)</a>.'
   WHERE information_id=4 AND language_id=1;
@@ -62,9 +63,12 @@ SELECT GROUP_CONCAT(lead_id ORDER BY lead_id) FROM qa_np_lead_event;
 SELECT GROUP_CONCAT(lead_id ORDER BY lead_id) FROM qa_np_lead_queue;
 SELECT GROUP_CONCAT(name) FROM qa_np_crm_crew;
 SELECT GROUP_CONCAT(product_id ORDER BY product_id) FROM old_product;
+SELECT GROUP_CONCAT(CONCAT(`key`,'=',value) ORDER BY `key`) FROM qa_setting
+  WHERE code='config' AND `key` IN ('config_telephone', 'config_email', 'config_meta_description', 'config_name');
 SQL
 )"
-  expected="$(printf '%s\n' 42 123 1 0 0 0 0 1,4 1 1 2,3 2 2 'Рабочая бригада' 40)"
+  expected="$(printf '%s\n' 42 123 1 0 0 0 0 1,4 1 1 2,3 2 2 'Рабочая бригада' 40 \
+    'config_email=alerts@example.test,config_meta_description=,config_name=Натяжные потолки,config_telephone=')"
   if [ "$actual" != "$expected" ]; then
     diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual")
     exit 1
