@@ -90,12 +90,12 @@ test('поля влезают в колонки ocStore; meta_description — 12
   }
 });
 
-test('ссылки: на существующие страницы, калькулятор, 3D-демо, форму, телефон и мессенджеры — и только', () => {
+test('ссылки: на существующие страницы, калькулятор, 3D-примерочную, форму, телефон и мессенджеры — и только', () => {
   const allowed = [
     /^index\.php\?route=information\/information&amp;information_id=\d+$/,
     /^index\.php\?route=information\/contact$/,
     /^index\.php\?route=common\/home#calc$/,
-    /^\/prototip\/3d\/ceiling-3d\/$/,
+    /^potolok-v-razreze\/$/,
     /^tel:\+79969771843$/,
     /^https:\/\/t\.me\/\+79969771843$/,
     /^https:\/\/wa\.me\/79969771843$/,

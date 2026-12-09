@@ -91,15 +91,7 @@ INSERT INTO `oc_np_crm_lost_reason` (`pipeline_id`, `code`, `name`, `sort`) VALU
 ON DUPLICATE KEY UPDATE `lost_reason_id` = `lost_reason_id`;
 
 -- -----------------------------------------------------------------------------
--- 4. Бригада-заглушка: реальные бригады и замерщики — после интервью с бригадиром
--- -----------------------------------------------------------------------------
-
-INSERT INTO `oc_np_crm_crew` (`name`, `kind`, `members`, `capacity_m2_day`, `phone`, `color`, `active`, `sort`) VALUES
-  ('Бригада 1 (заполнить)', 'install', NULL, 40.00, NULL, '#607D8B', 1, 10)
-ON DUPLICATE KEY UPDATE `crew_id` = `crew_id`;
-
--- -----------------------------------------------------------------------------
--- 5. Регионы верхнего уровня. yandex_region_id — ID Яндекса/Wordstat:
+-- 4. Регионы верхнего уровня. yandex_region_id — ID Яндекса/Wordstat:
 --    213 — Москва, 1 — Москва и Московская область (ТЗ 2.4.1).
 --    Районы и округа загружаются импортом вместе с гео-страницами.
 -- -----------------------------------------------------------------------------
@@ -111,7 +103,7 @@ INSERT INTO `oc_np_region`
 ON DUPLICATE KEY UPDATE `region_id` = `region_id`;
 
 -- -----------------------------------------------------------------------------
--- 6. Точки 3D-сцены — из examples/ceiling-3d/scene-config.json (поле hotspots, 38 точек;
+-- 5. Точки 3D-сцены — из examples/ceiling-3d/scene-config.json (поле hotspots, 38 точек;
 --    собирает experiments/ceiling3d_seed_sql.mjs). host — поверхность 3D-комнаты (canvas, slab, wallBack,
 --    wallLeft, wallRight) или разрез (baguette, floating, niche), pos_left/pos_top — % на ней.
 --    price_code — как в сцене и calculator.mjs (префикс items.); NULL — «цена после бесплатного замера».
