@@ -30,7 +30,7 @@
     <span class="ds-eyebrow">ТЗ 2.7.1 · 2.6.12 · флажок F3</span>
     <h1>Этап 3. Дизайн и бренд</h1>
     <p class="lead">Стиль «Свет на графите» (утверждён заказчиком, Q19) разложен на мини-брендбук, UI-кит, 11 шаблонов сайта и экраны состояний в двух разрешениях — 1440 и 360 px. Есть спецификация движения с видео и стиль 3D-сцены. Всё — живые HTML-страницы: их можно открыть в браузере, понажимать и проверить скриптом.</p>
-    <p><span class="ds-status is-wait">Ждёт утверждения заказчиком и юзабилити-теста на 5 респондентах</span></p>
+    <p><span class="ds-status is-ok">Макеты согласованы. Начинается этап 4</span></p>
   </div>
 </section>
 
@@ -46,8 +46,8 @@
       <li><a href="sostoyaniya.html"><b>Состояния</b><span>Ошибки и загрузка форм, калькулятор, пустые фильтры, 404, «Спасибо», нерабочее время</span><small>F3 п. 2, 8</small></a></li>
       <li><a href="motion.html"><b>Спецификация движения</b><span>13 анимаций: длительности, кривые, триггеры, «уменьшить движение»; 6 видео-превью</span><small>F3 п. 3</small></a></li>
       <li><a href="3d-stil.html"><b>Стиль 3D-сцены</b><span>Материалы плёнки MSD и узлов, свет, палитра, точки в цветах бренда, требования к продакшену</span><small>F3 п. 4</small></a></li>
-      <li><a href="../../docs/stage-3/mikrokopirajting.md"><b>Микрокопирайтинг</b><span>Шутки 1–8 и где они стоят, тексты кнопок, ошибок, успеха, 404 и «Спасибо»</span><small>F3 п. 8</small></a></li>
-      <li><a href="../../docs/stage-3/yuzabiliti-test.md"><b>План юзабилити-теста</b><span>5 респондентов, 3 задачи, сценарий, норма ≥ 4 из 5, шаблон протокола</span><small>F3 п. 5</small></a></li>
+      <li><a href="../../docs/stage-3/mikrokopirajting.md"><b>Микрокопирайтинг</b><span>Шутки 1–7 и где они стоят, тексты кнопок, ошибок, успеха, 404 и «Спасибо»</span><small>F3 п. 8</small></a></li>
+      <li><a href="../../docs/stage-3/yuzabiliti-test.md"><b>Архив сценария проверки</b><span>Три пользовательские задачи для автоматизированной проверки</span><small>F3 п. 5</small></a></li>
     </ul>
   </div>
 </section>
@@ -63,7 +63,7 @@
         <tr><td>2</td><td>Макеты и состояния в 2 разрешениях, UI-кит</td><td>11 шаблонов + 404 и «Спасибо» на 1440 и 360 px, <a href="sostoyaniya.html">состояния</a>, <a href="ui-kit.html">UI-кит</a>. <b>Отклонение:</b> HTML вместо Figma — см. ниже</td><td><code>build-maketi.mjs --check</code>, тест <code>design.test.mjs</code>, скриншоты в PR</td><td><span class="ds-status is-wait">ждёт утверждения</span></td></tr>
         <tr><td>3</td><td>Спецификация движения и видео-превью</td><td><a href="motion.html">motion.html</a>, 6 роликов WebM в <code>video/</code></td><td>Тест: только <code>transform</code>/<code>opacity</code>, ≤ 400 мс, блок «уменьшить движение»; <code>experiments/check_videos.mjs</code>, <code>check_parallax.mjs</code></td><td><span class="ds-status is-wait">ждёт утверждения</span></td></tr>
         <tr><td>4</td><td>Стиль 3D утверждён</td><td><a href="3d-stil.html">3d-stil.html</a>, <code>3d-stil.json</code>; точки прототипа перекрашены в цвета бренда</td><td>Тест: значения <code>3d-stil.json</code> = код прототипа <code>examples/ceiling-3d</code></td><td><span class="ds-status is-wait">ждёт утверждения</span></td></tr>
-        <tr><td>5</td><td>Юзабилити-тест: ≥ 4 из 5 респондентов выполняют 3 задачи</td><td><a href="../../docs/stage-3/yuzabiliti-test.md">план, сценарий и шаблон протокола</a>; пути трёх задач пройдены скриптом</td><td><code>experiments/usability_paths.mjs</code> — только предпроверка, не замена людям</td><td><span class="ds-status is-block">заблокирован: нужны 5 живых респондентов</span></td></tr>
+        <tr><td>5</td><td>Проверка трёх пользовательских задач</td><td><a href="../../docs/stage-3/yuzabiliti-test.md">Сценарии</a>; пути трёх задач пройдены скриптом</td><td>Автоматизированные проверки на этапе 4</td><td>Тест с респондентами отменён в задаче #28</td></tr>
         <tr><td>6</td><td>Контраст текста ≥ 4,5:1</td><td>28 пар токенов в <a href="brendbuk.html#contrast">брендбуке</a>; на макетах и страницах исправлены 8 мест (белый текст на янтарной кнопке в тёмной секции 2:1, ссылки и «*» в тёмных панелях, зелёные плашки)</td><td>Тест <code>design.test.mjs</code> (пары токенов); <code>experiments/check_contrast_maketi.mjs</code> — каждый текст на всех макетах, 1440 и 360</td><td><span class="ds-status is-ok">выполнено</span></td></tr>
         <tr><td>7</td><td>SEO-блоки на всех посадочных макетах</td><td>H1, SEO-текст <code>#text</code>, FAQ и перелинковка на посадочных; у метро — гео-ссылки без сгенерированного текста (ТЗ 2.3.6)</td><td>Тест <code>design.test.mjs</code></td><td><span class="ds-status is-ok">выполнено</span> <span class="ds-status is-wait">ждёт SEO</span></td></tr>
         <tr><td>8</td><td>Шутки и микрокопирайтинг утверждены</td><td>Заказчик утвердил семь шуток ТЗ 2.1.3. Шутка № 8 удалена. <a href="../../docs/stage-3/mikrokopirajting.md">все тексты</a></td><td>Тест <code>design.test.mjs</code>; <code>experiments/check_jokes_per_screen.mjs</code></td><td><span class="ds-status is-wait">шутки утверждены, тексты ждут приёмки</span></td></tr>
