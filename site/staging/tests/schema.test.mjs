@@ -475,13 +475,13 @@ test('этапы воронок в сиде совпадают с ТЗ 2.6.10 п
   assert.equal(pipelines.length, tzPipelines.length, 'лишние воронки в сиде');
 });
 
-test('сид: регионы Москва (213) и Московская область (1), бригада-заглушка, причины провала', () => {
+test('сид: регионы Москва (213) и Московская область (1), причины провала, без вымышленной бригады', () => {
   const row = (table) => inserts.filter((i) => i.table === `${PFX}np_${table}`)
     .flatMap((ins) => ins.rows.map((r) => Object.fromEntries(ins.cols.map((c, i) => [c, r[i]]))));
   const regions = row('region');
   assert.equal(regions.find((r) => r.name === 'Москва')?.yandex_region_id, 213);
   assert.equal(regions.find((r) => r.name === 'Московская область')?.yandex_region_id, 1);
-  assert.ok(row('crm_crew').length >= 1, 'нет бригады-заглушки');
+  assert.equal(row('crm_crew').length, 0);
   assert.ok(row('crm_lost_reason').length >= 5, 'нет причин провала');
 });
 

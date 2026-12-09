@@ -1,5 +1,5 @@
 # Деплой staging на Beget (ТЗ 2.2.1: «деплой по SSH из CI», флажок F2, критерий 5).
-# Запускается после слияния в main, если менялись тема, SQL или прототипы, и вручную
+# Запускается после слияния в main, если менялись тема, SQL или 3D-сцена, и вручную
 # (Actions → Deploy staging → Run workflow, с флажком «with_sql» для таблиц np_*).
 #
 # Нужны секреты репозитория (Settings → Secrets and variables → Actions):
@@ -16,7 +16,12 @@ on:
       - 'site/staging/theme/**'
       - 'site/staging/sql/**'
       - 'site/staging/deploy.sh'
-      - 'site/prototypes/**'
+      - 'site/production/build-scene.mjs'
+      - 'site/production/pages/pages.mjs'
+      - 'site/production/stamp-assets.mjs'
+      - 'site/production/sql/stage-4.sql'
+      - 'examples/ceiling-3d/**'
+      - 'examples/calculator/calculator.mjs'
   workflow_dispatch:
     inputs:
       with_sql:

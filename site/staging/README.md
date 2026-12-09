@@ -3,7 +3,7 @@
 Закрытый стенд будущего сайта на Beget нужен для критерия 5 флажка F2: «staging за Basic-auth, есть Git и деплой» (ТЗ 2.7.1).
 
 - Адрес: `https://naketano.ru/staging/`. Сайт тестовый (ответ заказчика в задаче #9). Боевой домен подключается на этапе 3.
-- Прототипы и экраны CRM: `https://naketano.ru/staging/prototip/`.
+- Рабочая 3D-примерочная после выкладки этапа 4: `https://naketano.ru/staging/potolok-v-razreze/`.
 - Окружение Beget:
   - PHP 7.4.33 с ionCube;
   - MySQL 5.7.21. В ТЗ 2.2.1 указан MySQL 8, это расхождение отмечено в отчёте этапа;
@@ -18,10 +18,11 @@ site/staging/
 ├── install.sh                 однократная установка стенда (дамп базы → ocStore → Basic-auth)
 ├── server/install-remote.sh   серверная часть install.sh (запускается через ssh … bash -s)
 ├── server/files/              .htaccess стенда, image/.htaccess, обёртка CLI-установщика
-├── deploy.sh                  выкладка темы, прототипов и (WITH_SQL=1) таблиц np_*
+├── deploy.sh                  выкладка темы и 3D-сцены, очистка демо, по флажку таблицы np_*
 ├── theme/potolki/             дочерняя тема: только то, что отличается от default/
 ├── sql/np-schema.sql          таблицы модулей oc_np_crm_* и oc_np_ceiling3d_* (MySQL 5.7+)
-├── sql/np-seed.sql            справочники и демо-данные для экранов CRM
+├── sql/np-seed.sql            справочники CRM и настройки 3D-сцены
+├── sql/remove-ocstore-demo.sql  удаление штатных демонстрационных записей ocStore
 ├── lib/routes.mjs             таблица ЧПУ (docs/stage-2/marshruty.json) и проверки
 └── tests/                     node:test — схема БД и маршруты (npm test)
 ```
@@ -33,18 +34,18 @@ site/staging/
 3. После слияния в `main` выкладку делает GitHub Actions ([`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml), раздел «Деплой из GitHub Actions» ниже). Вручную из `main` то же самое делается так:
 
    ```bash
-   SSH_CMD="ssh LOGIN@LOGIN.beget.tech" site/staging/deploy.sh            # тема и прототипы
+   SSH_CMD="ssh LOGIN@LOGIN.beget.tech" site/staging/deploy.sh            # тема, 3D-сцена и очистка демо
    SSH_CMD="ssh LOGIN@LOGIN.beget.tech" WITH_SQL=1 site/staging/deploy.sh # и таблицы np_*
    ```
 
-4. Прошлая версия темы и прототипов сохраняется в `~/.staging-prev/` вне веб-корня. Откат: вернуть каталоги оттуда.
-5. SQL идемпотентен: `CREATE TABLE IF NOT EXISTS`, а справочники вставляются через `INSERT … ON DUPLICATE KEY UPDATE`. Повторный `WITH_SQL=1` безопасен.
+4. Прошлая версия темы и примерочной сохраняется в `~/.staging-prev/`, снятые макеты и штатные демо-файлы ocStore — в `~/.staging-archive/`. Оба каталога находятся вне веб-корня.
+5. При первом запуске этапа 4 скрипт сохраняет копию таблиц стенда в `$STORAGE_DIR` и очищает штатное демо. Скрипт проверяет базу и префикс по `config.php`. `WITH_SQL=1` повторно применяет схему и справочники через `CREATE TABLE IF NOT EXISTS` и `INSERT … ON DUPLICATE KEY UPDATE`.
 
 Заглушка (`site/stub/deploy.sh`) при выкладке переносит каталог `public_html/staging` в новую версию без изменений. Поэтому выкладки заглушки и стенда друг другу не мешают.
 
 ## Деплой из GitHub Actions
 
-Workflow `Deploy staging` запускается после слияния в `main`, если менялись тема, SQL, `deploy.sh` или прототипы. Его можно запустить и вручную: Actions → Deploy staging → Run workflow. Флажок `with_sql` применяет таблицы `np_*`. Перед выкладкой workflow ещё раз прогоняет `npm test`.
+Workflow `Deploy staging` запускается после слияния в `main`, если менялись тема, SQL, `deploy.sh` или 3D-сцена. Его можно запустить и вручную: Actions → Deploy staging → Run workflow. Флажок `with_sql` применяет таблицы `np_*`. Перед выкладкой workflow ещё раз прогоняет `npm test`.
 
 Workflow нужны три секрета репозитория (Settings → Secrets and variables → Actions). Пока их нет, задача падает с сообщением, каких секретов не хватает.
 
@@ -76,7 +77,7 @@ Workflow нужны три секрета репозитория (Settings → S
    - включает Basic-auth, ЧПУ, `robots.txt` с `Disallow: /` и заголовок `X-Robots-Tag: noindex`.
 6. Запустите `deploy.sh` с `WITH_SQL=1`.
 
-## Состояние стенда на 01.12.2026
+## История стенда на 01.12.2026
 
 Проверено после `WITH_SQL=1 site/staging/deploy.sh`, выполненного дважды подряд:
 
@@ -92,8 +93,8 @@ Workflow нужны три секрета репозитория (Settings → S
 | Что | Без пароля | С паролем |
 |---|---|---|
 | Страницы ocStore (`index.php`, ЧПУ), админка | 401 | 200 |
-| HTML-файлы, в том числе `/staging/prototip/*.html`, и каталоги `/staging/prototip/`, `/staging/prototip/crm/` | 401 | 200 |
+| HTML-файлы и каталоги, включая `/staging/potolok-v-razreze/` после выкладки этапа 4 | 401 | 200 |
 | Шаблоны `.twig`, `.htaccess` | 403 | 403 |
 | `robots.txt`, `.css`, `.js`, `.png`, `.svg`, `.woff2` | 200 | 200 |
 
-Статику nginx Beget отдаёт сам, минуя Apache и его `.htaccess`. Поэтому стили, скрипты и картинки стенда доступны по прямой ссылке без пароля. В них нет ничего закрытого: тексты, цены и данные CRM-прототипов лежат только в HTML. Шаблоны `.twig`, логи, `.ini` и `.txt` (кроме `robots.txt`) Apache не отдаёт, а `system/storage` вынесен из веб-корня.
+Статику nginx Beget отдаёт сам, минуя Apache и его `.htaccess`. Поэтому стили, скрипты и картинки стенда доступны по прямой ссылке без пароля. Шаблоны `.twig`, логи, `.ini` и `.txt` (кроме `robots.txt`) Apache не отдаёт, а `system/storage` вынесен из веб-корня.

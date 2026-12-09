@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PAGES, pageHref } from './pages/pages.mjs';
+import { stampDir } from './stamp-assets.mjs';
+
+const examples = fileURLToPath(new URL('../../examples/', import.meta.url));
+const source = join(examples, 'ceiling-3d');
+const destination = process.argv[2];
+if (!destination) throw new Error('Укажите каталог выкладки 3D-сцены.');
+const assets = join(destination, 'scene');
+
+mkdirSync(join(destination, 'calculator'), { recursive: true });
+mkdirSync(assets, { recursive: true });
+for (const name of ['app.mjs', 'scene.mjs', 'room3d.mjs', 'style.css']) {
+  copyFileSync(join(source, name), join(assets, name));
+}
+for (const name of ['photos', 'posters', 'vendor']) {
+  cpSync(join(source, name), join(assets, name), { recursive: true });
+}
+copyFileSync(join(examples, 'calculator/calculator.mjs'), join(destination, 'calculator/calculator.mjs'));
+
+// Пока ЧПУ не включены, используем рабочие страницы «Информации».
+const landing = {
+  'ustanovka-svetilnikov': 'osveshchenie',
+  'skrytyy-karniz': 'dopolnitelnye-raboty',
+  ustanovka: 'zamer',
+  'pvh-ili-tkanevye': 'vidy',
+  demontazh: 'dopolnitelnye-raboty',
+};
+const config = JSON.parse(readFileSync(join(source, 'scene-config.json'), 'utf8'));
+for (const hotspot of config.hotspots) {
+  const slug = hotspot.url.split('/').filter(Boolean).at(-1);
+  const page = PAGES.find((p) => p.slug === (landing[slug] ?? slug));
+  if (!page) throw new Error(`У точки ${hotspot.code} нет страницы на сайте: ${hotspot.url}`);
+  hotspot.storefrontUrl = `../${pageHref(page.id)}`;
+}
+writeFileSync(join(assets, 'scene-config.json'), JSON.stringify(config, null, 2));
+
+const html = readFileSync(join(source, 'index.html'), 'utf8')
+  .replace('<body>', '<body data-storefront>')
+  .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
+  .replace('Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11):', 'Интерактивная сцена «Потолок в разрезе»:')
+  .replace('href="style.css"', 'href="scene/style.css"')
+  .replace('src="app.mjs"', 'src="scene/app.mjs"')
+  .replaceAll('"./vendor/', '"./scene/vendor/')
+  .replaceAll('"/catalog/view/', '"../catalog/view/')
+  .replace(/    <p>Прототип сценария[\s\S]*?<\/p>/, [
+    '    <p><a href="../">На главную</a> · Режимы: <a href="?">фото</a>',
+    '      · <a href="?mode=3d">3D-схема</a> · <a href="?mode=2d">2D-вариант</a>.</p>',
+  ].join('\n'));
+writeFileSync(join(destination, 'index.html'), html);
+writeFileSync(join(destination, '.htaccess'), `DirectoryIndex index.html
+Options -Indexes
+AddType text/javascript .mjs
+<IfModule mod_headers.c>
+<FilesMatch "\\.html$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
+`);
+stampDir(destination);

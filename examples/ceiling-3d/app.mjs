@@ -13,6 +13,9 @@ import {
 import { DEFAULT_PRICING } from '../calculator/calculator.mjs';
 
 const $ = (id) => document.getElementById(id);
+const storefront = document.body.hasAttribute('data-storefront');
+const calculatorHref = storefront ? '../index.php?route=common/home#calc' : '/kalkulyator/';
+const measurementHref = storefront ? '../index.php?route=common/home#zamer' : '#zamer';
 const el = (tag, cls, attrs = {}) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -90,8 +93,13 @@ function openCard(h, from) {
   $('cardTitle').textContent = h.title;
   $('cardText').textContent = h.text;
   $('cardPrice').textContent = priceLabel(DEFAULT_PRICING, h.priceCode);
-  $('cardMore').href = h.url;
-  $('cardCalc').href = `/kalkulyator/?node=${encodeURIComponent(h.code)}`;
+  $('cardMore').href = h.storefrontUrl ?? h.url;
+  if (storefront) {
+    $('cardCalc').href = calculatorHref;
+    $('cardCalc').textContent = 'Рассчитать потолок';
+  } else {
+    $('cardCalc').href = `/kalkulyator/?node=${encodeURIComponent(h.code)}`;
+  }
   $('card').hidden = false;
   $('card').dataset.code = h.code;
   $('cardClose').focus({ preventScroll: true });
@@ -112,7 +120,7 @@ const stepNodes = cfg.steps.map((s, i) => {
   art.innerHTML = `<div class="step__card">
       <p class="step__no">${i + 1} / ${cfg.steps.length}</p>
       <h2></h2><p></p>
-      ${last ? '<div class="step__cta"><a class="btn" href="/kalkulyator/">Рассчитать мой потолок</a><a class="btn btn--ghost" href="#zamer">Вызвать замерщика</a></div>' : ''}
+      ${last ? `<div class="step__cta"><a class="btn" href="${calculatorHref}">Рассчитать мой потолок</a><a class="btn btn--ghost" href="${measurementHref}">Вызвать замерщика</a></div>` : ''}
     </div><div class="step__flat"></div>`;
   art.querySelector('h2').textContent = s.title;
   art.querySelector('.step__card > p:not(.step__no)').textContent = photoMode && s.photo.text ? s.photo.text : s.text;
