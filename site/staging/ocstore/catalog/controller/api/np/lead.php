@@ -1,15 +1,18 @@
 <?php
 // POST /index.php?route=api/np/lead — приём заявки со всех форм витрины (шапка, главная, калькулятор,
 // «Контакты»). Спецификация — docs/stage-2/api.openapi.json, маршрут — docs/stage-2/marshruty.md.
-// Порядок: метод → источник запроса → проверка полей → honeypot → лимиты → np_lead → письмо менеджеру.
+// Порядок: метод → источник запроса → проверка полей → honeypot → лимиты → np_lead → уведомления.
 // Ответ JSON при «Accept: application/json»; без JS — 303 на «Спасибо» (api/np/lead/thanks).
 // IP не хранится: только HMAC-SHA256 с солью из настроек (np_lead_salt), как в ТЗ 2.2.6.
+use Np\NpLeadNotification;
+
 class ControllerApiNpLead extends Controller {
 	const PER_10_MIN = 3;
 	const PER_DAY = 20;
 
 	public function index() {
 		require_once DIR_SYSTEM . 'library/np/leadform.php';
+		require_once DIR_SYSTEM . 'library/np/leadnotification.php';
 		$server = $this->request->server;
 		$wantsJson = isset($server['HTTP_ACCEPT']) && strpos($server['HTTP_ACCEPT'], 'application/json') !== false;
 
@@ -63,12 +66,15 @@ class ControllerApiNpLead extends Controller {
 			$this->log->write('np lead: save failed: ' . $e->getMessage());
 		}
 
-		$sent = false;
+		$emailSent = false;
+		$telegramSent = false;
 		if (!$check['spam']) {
-			$sent = $this->notify($lead, $id);
-			$telegramSent = $this->notifyTelegram($lead, $id);
+			$emailSent = $this->notifyEmail($lead, $id);
+			if ((int)$this->config->get('np_lead_telegram_status')) {
+				$telegramSent = $this->notifyTelegram($lead, $id);
+			}
 		}
-		if ($id === null && !$sent && empty($telegramSent)) {
+		if ($id === null && !$emailSent && !$telegramSent) {
 			return $this->reply(500, array('ok' => false, 'message' => 'Не получилось отправить заявку. Позвоните нам, пожалуйста.'), $wantsJson);
 		}
 
@@ -183,59 +189,20 @@ class ControllerApiNpLead extends Controller {
 		return $id;
 	}
 
-	// Письмо на e-mail магазина (config_email) штатной почтой ocStore. Итог — событие delivered / delivery_failed.
-	private function notify(array $lead, $id) {
-		$to = trim((string)$this->config->get('np_lead_email_to'));
-		if ($to === '') $to = 'Glsfull@ya.ru';
-		$from = trim((string)$this->config->get('np_lead_email_from'));
-		if ($from === '') $from = 'no-reply@natyazhnyye-potolki.ru';
-		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url'));
-		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $site !== '' ? $site : 'natyazhnyye-potolki.ru');
-		$ok = false;
-		$error = '';
+	private function notifyEmail(array $lead, $id) {
+		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
 		try {
-			if ($to === '') {
-				throw new Exception('config_email is empty');
-			}
-			$mail = new Mail($this->config->get('config_mail_engine'));
-			$mail->parameter = $this->config->get('config_mail_parameter');
-			$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
-			$mail->smtp_username = $this->config->get('config_mail_smtp_username');
-			$mail->smtp_password = html_entity_decode((string)$this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
-			$mail->smtp_port = $this->config->get('config_mail_smtp_port');
-			$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
-			$mail->setTo($to);
-			$mail->setFrom($from);
-			$mail->setSender('Натяжные потолки — сайт');
-			$mail->setSubject($letter['subject']);
-			$mail->setText($letter['text']);
-			$mail->send();
+			NpLeadNotification::email($this->config, $letter);
 			$ok = true;
-		} catch (Exception $e) {
-			$error = $e->getMessage();
-			$this->log->write('np lead: mail failed: ' . $error);
+		} catch (Throwable $e) {
+			$this->log->write('np lead: mail failed: ' . $e->getMessage());
+			$ok = false;
 		}
-		if ($id !== null) {
-			try {
-				$payload = json_encode($ok ? array('channel' => 'email') : array('channel' => 'email', 'error' => substr($error, 0, 200)), JSON_UNESCAPED_UNICODE);
-				$this->db->query("INSERT INTO `" . DB_PREFIX . "np_lead_event` SET lead_id = " . (int)$id . ", `type` = '" . ($ok ? 'delivered' : 'delivery_failed') . "', payload = '" . $this->db->escape($payload) . "'");
-			} catch (Exception $e) {
-				$this->log->write('np lead: event failed: ' . $e->getMessage());
-			}
-		}
+		$this->deliveryEvent($id, 'email', $ok);
 		return $ok;
 	}
 
 	private function notifyTelegram(array $lead, $id) {
-		if (!(int)$this->config->get('np_lead_telegram_status')) return false;
-		$token = trim((string)$this->config->get('np_lead_telegram_bot_token'));
-		$chatId = trim((string)$this->config->get('np_lead_telegram_chat_id'));
-		if ($token === '' || $chatId === '' || !function_exists('curl_init')) {
-			$this->log->write('np lead: Telegram enabled but configuration or cURL is missing');
-			$this->telegramEvent($id, false);
-			return false;
-		}
-		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url'));
 		$titles = array('callback' => 'Перезвонить', 'zamer' => 'Замер', 'calc' => 'Расчёт', 'question' => 'Вопрос');
 		$text = implode("\n", array(
 			'Новая заявка №' . ($id === null ? '—' : (int)$id),
@@ -243,36 +210,35 @@ class ControllerApiNpLead extends Controller {
 			'Телефон: ' . NpLeadForm::formatPhone($lead['phone']),
 			'Имя: ' . ($lead['name'] !== '' ? $lead['name'] : '—'),
 			'Комментарий: ' . ($lead['comment'] !== '' ? $lead['comment'] : '—'),
-			'Сайт: ' . ($site !== '' ? $site : 'natyazhnyye-potolki.ru')
+			'Сайт: ' . $this->siteName()
 		));
-		if (!empty($lead['calc'])) $text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
-		$ch = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
-		curl_setopt($ch, CURLOPT_POST, true);
-		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query(array('chat_id' => $chatId, 'text' => $text)));
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-		$response = curl_exec($ch);
-		$status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-		$error = curl_error($ch);
-		curl_close($ch);
-		$data = is_string($response) ? json_decode($response, true) : null;
-		$ok = $status >= 200 && $status < 300 && is_array($data) && !empty($data['ok']);
-		if (!$ok) $this->log->write('np lead: Telegram delivery failed (HTTP ' . $status . ')' . ($error !== '' ? ': transport error' : ''));
-		$this->telegramEvent($id, $ok);
+		if ($lead['calc']) {
+			$text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
+		}
+		try {
+			NpLeadNotification::telegram($this->config, $text);
+			$ok = true;
+		} catch (Throwable $e) {
+			$this->log->write('np lead: Telegram failed: ' . $e->getMessage());
+			$ok = false;
+		}
+		$this->deliveryEvent($id, 'telegram', $ok);
 		return $ok;
 	}
 
-	private function telegramEvent($id, $ok) {
-		if ($id === null) return;
-		try {
-			$payload = json_encode(array('channel' => 'telegram'), JSON_UNESCAPED_UNICODE);
-			$this->db->query("INSERT INTO " . DB_PREFIX . "np_lead_event SET lead_id = " . (int)$id . ", type = '" . ($ok ? 'delivered' : 'delivery_failed') . "', payload = '" . $this->db->escape($payload) . "'");
-		} catch (Exception $e) {
-			$this->log->write('np lead: Telegram event failed: ' . $e->getMessage());
-		}
+	private function siteName() {
+		return preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url')) ?: 'natyazhnyye-potolki.ru';
 	}
 
+	private function deliveryEvent($id, $channel, $ok) {
+		if ($id === null) {
+			return;
+		}
+		try {
+			$payload = json_encode(array('channel' => $channel));
+			$this->db->query("INSERT INTO `" . DB_PREFIX . "np_lead_event` SET lead_id = " . (int)$id . ", `type` = '" . ($ok ? 'delivered' : 'delivery_failed') . "', payload = '" . $this->db->escape($payload) . "'");
+		} catch (Exception $e) {
+			$this->log->write('np lead: delivery event failed: ' . $e->getMessage());
+		}
+	}
 }

@@ -6,10 +6,14 @@ WHERE NOT EXISTS (
   SELECT 1 FROM `oc_extension` WHERE `type` = 'module' AND `code` = 'np_telegram'
 );
 
-DELETE FROM `oc_setting`
-WHERE store_id = 0 AND `code` = 'np_lead_email'
-  AND `key` IN ('np_lead_email_to', 'np_lead_email_from');
 INSERT INTO `oc_setting` (store_id, `code`, `key`, value, serialized)
-VALUES
-  (0, 'np_lead_email', 'np_lead_email_to', 'Glsfull@ya.ru', 0),
-  (0, 'np_lead_email', 'np_lead_email_from', 'no-reply@natyazhnyye-potolki.ru', 0);
+SELECT 0, 'np_lead_email', 'np_lead_email_to', 'Glsfull@ya.ru', 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM `oc_setting` WHERE store_id = 0 AND `key` = 'np_lead_email_to'
+);
+
+INSERT INTO `oc_setting` (store_id, `code`, `key`, value, serialized)
+SELECT 0, 'np_lead_email', 'np_lead_email_from', 'no-reply@natyazhnyye-potolki.ru', 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM `oc_setting` WHERE store_id = 0 AND `key` = 'np_lead_email_from'
+);
