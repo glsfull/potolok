@@ -16,7 +16,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const OVERLAY = join(ROOT, 'site/staging/ocstore');
 const LIB = join(OVERLAY, 'system/library/np/leadform.php');
+const NOTIFICATION = join(OVERLAY, 'system/library/np/leadnotification.php');
 const CONTROLLER = join(OVERLAY, 'catalog/controller/api/np/lead.php');
+const ADMIN = join(OVERLAY, 'admin/controller/extension/module/np_telegram.php');
 const hasPhp = spawnSync('php', ['-v'], { stdio: 'ignore' }).status === 0;
 const skip = hasPhp ? false : 'php не установлен';
 
@@ -40,7 +42,7 @@ echo json_encode(NpLeadForm::validate(json_decode(${JSON.stringify(JSON.stringif
 const GOOD = { form_id: 'zamer', phone: '+7 (916) 123-45-67', name: 'Анна', comment: 'Кухня 12 м²', consent: '1', ts: '990' };
 
 test('php -l: файлы оверлея без синтаксических ошибок', { skip }, () => {
-  for (const f of [LIB, CONTROLLER, join(OVERLAY, 'admin/controller/extension/module/np_telegram.php')]) {
+  for (const f of [LIB, NOTIFICATION, CONTROLLER, ADMIN]) {
     const r = spawnSync('php', ['-l', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }
@@ -110,6 +112,21 @@ echo json_encode(NpLeadForm::mail($v['lead'], 7, 'natyazhnyye-potolki.ru'), JSON
 
 // Поддельное окружение ocStore 3: ровно то, чем пользуется контроллер.
 const HARNESS = `
+namespace Np {
+  function mail($to, $subject, $body, $headers, $parameter) {
+    $GLOBALS['mail_calls'][] = array('to' => $to, 'body' => base64_decode($body), 'headers' => $headers);
+    return !$GLOBALS['mail_failed'];
+  }
+  function curl_init($url) { return $url; }
+  function curl_setopt_array($ch, $options) {
+    parse_str($options[CURLOPT_POSTFIELDS], $fields);
+    $GLOBALS['telegram_calls'][] = array('url' => $ch, 'fields' => $fields);
+    return true;
+  }
+  function curl_exec($ch) { return $GLOBALS['telegram_failed'] ? '{"ok":false}' : '{"ok":true}'; }
+  function curl_getinfo($ch, $info) { return $GLOBALS['telegram_failed'] ? 403 : 200; }
+}
+namespace {
 define('DIR_SYSTEM', ${JSON.stringify(`${OVERLAY}/system/`)});
 define('DB_PREFIX', 'potolki_');
 class Controller { protected $registry; public function __construct($r) { $this->registry = $r; } public function __get($k) { return $this->registry[$k]; } }
@@ -117,7 +134,7 @@ class FakeRequest { public $server; public $post; }
 class FakeResponse { public $headers = array(); public $output = ''; public $redirect = null;
   public function addHeader($h) { $this->headers[] = $h; } public function setOutput($o) { $this->output = $o; }
   public function redirect($url, $status = 302) { $this->redirect = array($url, $status); } }
-class FakeConfig { public $data = array('config_email' => '', 'np_lead_email_to' => 'Glsfull@ya.ru', 'np_lead_email_from' => 'no-reply@natyazhnyye-potolki.ru', 'np_lead_telegram_status' => 0, 'config_url' => 'https://natyazhnyye-potolki.ru/', 'config_telephone' => '+7 (996) 977-18-43');
+class FakeConfig { public $data = array('config_mail_engine' => 'smtp', 'config_url' => 'https://natyazhnyye-potolki.ru/', 'config_telephone' => '+7 (996) 977-18-43');
   public function get($k) { return isset($this->data[$k]) ? $this->data[$k] : null; } public function set($k, $v) { $this->data[$k] = $v; } }
 class FakeResult { public $num_rows = 1; public $row = array('hits' => 1); }
 class FakeDb { public $queries = array(); public $hits = 1;
@@ -125,27 +142,41 @@ class FakeDb { public $queries = array(); public $hits = 1;
   public function escape($v) { return addslashes($v); } public function getLastId() { return 42; } }
 class FakeLog { public $lines = array(); public function write($m) { $this->lines[] = $m; } }
 class FakeUrl { public function link($route) { return 'https://natyazhnyye-potolki.ru/index.php?route=' . $route; } }
-class FakeLoad { public function controller($r) { return '[' . $r . ']'; } public function view($t, $d) { return json_encode(array('view' => $t, 'data' => $d), JSON_UNESCAPED_UNICODE); } }
+class FakeLoad {
+  public function model($r) {} public function language($r) {}
+  public function controller($r) { return '[' . $r . ']'; }
+  public function view($t, $d) { return json_encode(array('view' => $t, 'data' => $d), JSON_UNESCAPED_UNICODE); }
+}
 class FakeDocument { public function setTitle($t) {} public function setDescription($d) {} }
 $GLOBALS['mail_calls'] = array();
-class Mail { public $to; public $from; public $subject; public function __construct($e) {} public function setTo($v) { $this->to=$v; } public function setFrom($v) { $this->from=$v; } public function setSender($v) {} public function setSubject($v) { $this->subject=$v; } public function setText($v) {} public function send() { $GLOBALS['mail_calls'][]=array('to'=>$this->to,'from'=>$this->from,'subject'=>$this->subject); } }
+class Mail {
+  public $to, $from, $subject, $smtp_hostname, $smtp_username, $smtp_password, $smtp_port, $smtp_timeout;
+  public function __construct($engine) {}
+  public function setTo($v) { $this->to=$v; } public function setFrom($v) { $this->from=$v; }
+  public function setSender($v) {} public function setSubject($v) { $this->subject=$v; } public function setText($v) {}
+  public function send() { $GLOBALS['mail_calls'][]=array('to'=>$this->to,'from'=>$this->from,'subject'=>$this->subject); }
+}
 require ${JSON.stringify(CONTROLLER)};
-function run(array $server, array $post, $hits = 1) {
+function run(array $server, array $post, $hits = 1, array $config = array(), $mailFailed = false, $telegramFailed = false) {
+  $GLOBALS['mail_failed'] = $mailFailed; $GLOBALS['telegram_failed'] = $telegramFailed; $GLOBALS['telegram_calls'] = array();
   $req = new FakeRequest(); $req->server = $server; $req->post = $post;
   $db = new FakeDb(); $db->hits = $hits;
   $reg = array('request' => $req, 'response' => new FakeResponse(), 'config' => new FakeConfig(), 'db' => $db, 'log' => new FakeLog(),
     'url' => new FakeUrl(), 'load' => new FakeLoad(), 'document' => new FakeDocument());
+  $reg['config']->data = array_replace($reg['config']->data, $config);
   $c = new ControllerApiNpLead($reg);
   $c->index();
   return array('headers' => $reg['response']->headers, 'output' => $reg['response']->output, 'redirect' => $reg['response']->redirect,
-    'queries' => $db->queries, 'log' => $reg['log']->lines, 'mail' => $GLOBALS['mail_calls']);
+    'queries' => $db->queries, 'log' => $reg['log']->lines, 'mail' => $GLOBALS['mail_calls'], 'telegram' => $GLOBALS['telegram_calls']);
 }
 `;
 
 const SERVER = { REQUEST_METHOD: 'POST', HTTP_HOST: 'natyazhnyye-potolki.ru', HTTP_ORIGIN: 'https://natyazhnyye-potolki.ru', HTTP_ACCEPT: 'application/json', REMOTE_ADDR: '203.0.113.5', HTTP_USER_AGENT: 'test' };
 const POST = { form_id: 'calc', phone: '+7 (916) 123-45-67', comment: 'Зал &quot;20&quot; м²', consent: '1', calc_area: '20', calc_type: 'matte' };
-const controller = (server, post, hits = 1) => php(`${HARNESS}
-echo json_encode(run(json_decode(${JSON.stringify(JSON.stringify(server))}, true), json_decode(${JSON.stringify(JSON.stringify(post))}, true), ${hits}), JSON_UNESCAPED_UNICODE);`);
+const phpJson = (value) => `json_decode(${JSON.stringify(JSON.stringify(value))}, true)`;
+const controller = (server, post, hits = 1, config = {}, mailFailed = false, telegramFailed = false) => php(`${HARNESS}
+echo json_encode(run(${phpJson(server)}, ${phpJson(post)}, ${hits}, ${phpJson(config)}, ${mailFailed}, ${telegramFailed}), JSON_UNESCAPED_UNICODE);
+}`);
 const body = (r) => JSON.parse(r.output);
 const statusLine = (r) => r.headers.find((h) => /^HTTP\/1\.1 \d{3}/.test(h)) || 'HTTP/1.1 200 OK';
 
@@ -164,7 +195,43 @@ test('api/np/lead: заявка сохраняется и отправляетс
   assert.ok(r.queries.some((q) => /np_lead_event` SET lead_id = 42, `type` = 'created'/.test(q)));
   assert.ok(r.queries.some((q) => /'delivered'/.test(q)), 'успешная отправка записана в истории заявки');
   assert.deepEqual(r.mail[0], { to: 'Glsfull@ya.ru', from: 'no-reply@natyazhnyye-potolki.ru', subject: 'Расчёт по калькулятору: +7 (916) 123-45-67 — natyazhnyye-potolki.ru' });
+  assert.deepEqual(r.telegram, []);
   assert.ok(r.queries.some((q) => /np_ratelimit/.test(q)), 'лимит заявок');
+});
+
+test('api/np/lead: все формы используют один адрес получателя, включая настройку модуля', { skip }, () => {
+  const config = { np_lead_email_to: 'manager@example.test' };
+  for (const formId of ['callback', 'zamer', 'calc', 'question', 'contact']) {
+    const r = controller(SERVER, { ...POST, form_id: formId }, 1, config);
+    assert.equal(body(r).id, 42, formId);
+    assert.ok(r.queries.some(q => q.includes(`form_id = '${formId}'`)), formId);
+    assert.equal(r.mail[0].to, config.np_lead_email_to, formId);
+  }
+});
+
+test('api/np/lead: отказ PHP mail фиксируется, настроенный Telegram продолжает работать', { skip: skip || spawnSync('php', ['--ri', 'curl'], { stdio: 'ignore' }).status !== 0 }, () => {
+  const config = {
+    config_mail_engine: 'mail',
+    np_lead_telegram_status: 1,
+    np_lead_telegram_bot_token: '123:fake_test',
+    np_lead_telegram_chat_id: '-100123',
+  };
+  const r = controller(SERVER, POST, 1, config, true);
+  assert.equal(body(r).id, 42);
+  assert.match(r.mail[0].headers.From, /<no-reply@natyazhnyye-potolki\.ru>$/);
+  assert.match(r.mail[0].body, /Заявка №42/);
+  assert.ok(r.queries.some(q => q.includes("'delivery_failed'") && q.includes('email') &&
+    q.includes('PHP mail did not accept the message')));
+  assert.ok(r.queries.some(q => q.includes("'delivered'") && q.includes('telegram')));
+  assert.deepEqual(r.telegram.map(call => call.url), ['https://api.telegram.org/bot123:fake_test/sendMessage']);
+  assert.equal(r.telegram[0].fields.chat_id, config.np_lead_telegram_chat_id);
+  assert.match(r.telegram[0].fields.text, /Новая заявка №42/);
+
+  const denied = controller(SERVER, POST, 1, config, false, true);
+  assert.equal(body(denied).id, 42);
+  assert.ok(denied.queries.some(q => q.includes("'delivered'") && q.includes('email')));
+  assert.ok(denied.queries.some(q => q.includes("'delivery_failed'") && q.includes('telegram')));
+  assert.ok(denied.log.every(entry => !entry.includes(config.np_lead_telegram_bot_token)));
 });
 
 test('api/np/lead: метод, чужой источник, ошибки полей, ловушка, лимит; без JS — 303 на «Спасибо»', { skip }, () => {
@@ -199,16 +266,70 @@ test('api/np/lead: метод, чужой источник, ошибки пол�
 });
 
 test('админка содержит защищённую настройку Telegram и e-mail без вывода токена', () => {
-  const admin = join(OVERLAY, 'admin/controller/extension/module/np_telegram.php');
   const view = join(OVERLAY, 'admin/view/template/extension/module/np_telegram.twig');
-  const controller = readFileSync(admin, 'utf8');
+  const controller = readFileSync(ADMIN, 'utf8');
   const html = readFileSync(view, 'utf8');
-  assert.match(controller, /hasPermission\('modify', 'extension\/module\/np_telegram'\)/);
+  assert.match(controller, /hasPermission\('modify', self::ROUTE\)/);
   assert.match(controller, /editSetting\('np_lead_telegram'/);
   assert.match(controller, /editSetting\('np_lead_email'/);
   assert.match(html, /np_lead_telegram_status/);
   assert.match(html, /np_lead_telegram_bot_token/);
   assert.match(html, /np_lead_telegram_chat_id/);
-  assert.match(html, /no-reply@natyazhnyye-potolki\.ru/);
+  assert.match(html, /np_lead_email_from/);
+  assert.match(html, /name="test_channel" value="email"/);
+  assert.match(html, /name="test_channel" value="telegram"/);
   assert.doesNotMatch(html, /value=\"{{ np_lead_telegram_bot_token }}/);
+});
+
+const admin = (post, canModify = true, config = {}) => php(`${HARNESS}
+class FakeSettings {
+  public $writes = array();
+  public function editSetting($key, $value) { $this->writes[$key] = $value; }
+}
+class FakeLanguage { public function get($key) { return $key; } }
+class FakeUser {
+  public function hasPermission($permission, $route) {
+    return $permission === 'modify' && $route === 'extension/module/np_telegram' && ${canModify};
+  }
+}
+require ${JSON.stringify(ADMIN)};
+$req = new FakeRequest();
+$req->server = array('REQUEST_METHOD' => 'POST');
+$req->post = ${phpJson(post)};
+$reg = array('request' => $req, 'response' => new FakeResponse(), 'config' => new FakeConfig(),
+  'url' => new FakeUrl(), 'load' => new FakeLoad(), 'document' => new FakeDocument(), 'log' => new FakeLog(),
+  'language' => new FakeLanguage(), 'user' => new FakeUser(), 'model_setting_setting' => new FakeSettings(),
+  'session' => (object)array('data' => array('user_token' => 'test')));
+$reg['config']->data = array_replace($reg['config']->data, ${phpJson(config)});
+(new ControllerExtensionModuleNpTelegram($reg))->index();
+echo json_encode(array('output' => $reg['response']->output, 'writes' => $reg['model_setting_setting']->writes,
+  'success' => $reg['session']->data['success'] ?? '', 'mail' => $GLOBALS['mail_calls']), JSON_UNESCAPED_UNICODE);
+}`);
+
+test('админка: пустой токен сохраняет действующий, тест письма использует сохранённый адрес', { skip }, () => {
+  const config = { np_lead_email_to: 'saved@example.test', np_lead_telegram_bot_token: '123:fake_test' };
+  const form = {
+    np_lead_email_to: 'new@example.test',
+    np_lead_telegram_status: '1',
+    np_lead_telegram_chat_id: '-100456',
+  };
+  const saved = admin(form, true, config);
+  assert.equal(saved.success, 'text_success');
+  assert.deepEqual(saved.writes.np_lead_telegram, {
+    np_lead_telegram_status: 1,
+    np_lead_telegram_bot_token: config.np_lead_telegram_bot_token,
+    np_lead_telegram_chat_id: '-100456',
+  });
+  assert.equal(saved.writes.np_lead_email.np_lead_email_to, form.np_lead_email_to);
+
+  const test = admin({ ...form, test_channel: 'email' }, true, config);
+  assert.equal(test.success, 'text_test_email');
+  assert.deepEqual(test.writes, []);
+  assert.equal(test.mail[0].to, config.np_lead_email_to);
+
+  const denied = admin({ ...form, test_channel: 'email' }, false, config);
+  assert.equal(JSON.parse(denied.output).data.error_warning, 'error_permission');
+  assert.doesNotMatch(denied.output, /123:fake_test/);
+  assert.deepEqual(denied.writes, []);
+  assert.deepEqual(denied.mail, []);
 });
