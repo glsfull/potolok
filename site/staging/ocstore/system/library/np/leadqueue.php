@@ -189,7 +189,7 @@ class LeadQueue {
 			NpLeadNotification::email($this->config, $letter);
 			return null;
 		}
-		return NpLeadNotification::telegram($this->config, mb_substr($letter['text'], 0, 3900, 'UTF-8'));
+		return NpLeadNotification::telegramLead($this->config, $letter['text'], $id, $row['phone'], $row['deal_id']);
 	}
 
 	private function record($leadId, $channel, $event, $changes, $jobId) {

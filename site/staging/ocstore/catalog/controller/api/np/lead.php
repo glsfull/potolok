@@ -284,7 +284,7 @@ class ControllerApiNpLead extends Controller {
 			$text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
 		}
 		try {
-			NpLeadNotification::telegram($this->config, $text);
+			NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone']);
 			$ok = true;
 		} catch (Throwable $e) {
 			$this->log->write('np lead: Telegram failed: ' . $e->getMessage());

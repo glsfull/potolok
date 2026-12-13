@@ -63,6 +63,18 @@ class NpLeadNotification {
 		return mb_encode_mimeheader($text, 'UTF-8', 'B', "\r\n");
 	}
 
+	public static function telegramLead($config, $text, $id, $phone, $dealId = null) {
+		if ((int)$config->get('np_lead_telegram_pd_confirmed') === 1) {
+			return self::telegram($config, mb_substr($text, 0, 3900, 'UTF-8'));
+		}
+		$text = 'Новая заявка №' . ($id === null ? '—' : (int)$id)
+			. "\nТелефон: +7 (***) ***-**-" . substr($phone, -2);
+		if ($dealId) {
+			$text .= "\nСделка CRM: " . (int)$dealId;
+		}
+		return self::telegram($config, $text);
+	}
+
 	public static function telegramConfigValid($token, $chatId) {
 		return preg_match('/^\d+:[A-Za-z0-9_-]+$/D', $token)
 			&& preg_match('/^(?:-?\d+|@[A-Za-z][A-Za-z0-9_]+)$/D', $chatId);

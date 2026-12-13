@@ -5,6 +5,7 @@ $_['text_success'] = 'Настройки уведомлений сохранен
 $_['entry_email_to'] = 'E-mail для заявок';
 $_['entry_email_from'] = 'Отправитель';
 $_['entry_telegram_status'] = 'Отправлять уведомления в Telegram';
+$_['entry_telegram_pd_confirmed'] = 'Полные данные в Telegram: уведомление РКН подано и политика обновлена';
 $_['entry_bot_token'] = 'Токен Telegram-бота';
 $_['entry_chat_id'] = 'Chat ID получателя';
 $_['help_bot_token'] = 'Создайте бота через @BotFather. Пустое поле сохраняет ранее записанный токен.';

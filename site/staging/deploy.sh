@@ -58,9 +58,6 @@ if [ "$WITH_SQL" = 1 ]; then
   for f in potolki-frame.sql potolki-pages.sql; do
     sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/$f" > "$STAGE/sql/$f"
   done
-  # Регистрация модуля без предзаполнения получателей боевыми адресами.
-  sed -n '/^INSERT INTO `oc_extension`/,/^);/p' "$ROOT/site/production/sql/potolki-lead-notifications.sql" |
-    sed "s/\`oc_/\`$DB_PREFIX/g" > "$STAGE/sql/lead-notifications.sql"
 fi
 tar czf "$ARCHIVE" -C "$STAGE" .
 echo "архив: $(wc -c < "$ARCHIVE") байт"
@@ -105,7 +102,7 @@ if [ ! -f "$marker" ]; then
   touch "$marker"
 fi
 if [ "$WITH_SQL" = 1 ]; then
-  for f in np-schema.sql np-seed.sql np-calc-prices.sql lead-notifications.sql; do
+  for f in np-schema.sql np-seed.sql np-calc-prices.sql; do
     "${mysql[@]}" < "$NEW/sql/$f"
     echo "SQL: $f — применён"
   done
