@@ -46,9 +46,7 @@ for v in WEB_DIR PHP_BIN; do
 done
 case "$CHECK" in 0|1) ;; *) echo "CHECK — 0 или 1" >&2; exit 1 ;; esac
 
-# 1. Тема potolki и PHP-файлы едут в том же потоке, что и скрипт: tar.gz в base64 одной строкой.
-THEME_B64=''
-OCSTORE_B64=''
+# 1. Собираем тему potolki и проверяем наличие PHP-оверлея.
 if [ "$MODE" = potolki ]; then
   [ -f "$ROOT/site/staging/theme/potolki/template/common/header.twig" ] \
     || { echo "нет site/staging/theme/potolki/template/common/header.twig" >&2; exit 1; }
@@ -59,17 +57,21 @@ if [ "$MODE" = potolki ]; then
   trap 'rm -rf "$THEME_TMP"' EXIT
   cp -R "$ROOT/site/staging/theme/potolki" "$THEME_TMP/potolki"
   node "$HERE/stamp-assets.mjs" "$THEME_TMP/potolki"
-  THEME_B64="$(tar czf - -C "$THEME_TMP" potolki | base64 | tr -d '\n')"
   [ -f "$ROOT/site/staging/ocstore/catalog/controller/api/np/lead.php" ] \
     || { echo "нет site/staging/ocstore/catalog/controller/api/np/lead.php" >&2; exit 1; }
-  OCSTORE_B64="$(tar czf - -C "$ROOT/site/staging/ocstore" . | base64 | tr -d '\n')"
 fi
 
-# 2. Переключение на сервере: переменные и скрипт уходят через stdin.
-{
-  for v in MODE SITE_HOST WEB_DIR PHP_BIN THEME_B64 OCSTORE_B64; do printf '%s=%q\n' "$v" "${!v}"; done
+# 2. Bash получает только скрипт, а stdin передаём tar для распаковки архива.
+REMOTE_SCRIPT="$(
+  for v in MODE SITE_HOST WEB_DIR PHP_BIN; do printf '%s=%q\n' "$v" "${!v}"; done
   cat "$HERE/server/theme-remote.sh"
-} | $SSH_CMD 'bash -s'
+)"
+printf -v REMOTE_CMD "bash -c '%s'" "${REMOTE_SCRIPT//\'/\'\"\'\"\'}"
+if [ "$MODE" = potolki ]; then
+  tar czf - -C "$THEME_TMP" potolki -C "$ROOT/site/staging" ocstore | $SSH_CMD "$REMOTE_CMD"
+else
+  $SSH_CMD "$REMOTE_CMD" < /dev/null
+fi
 
 # 3. Проверка витрины: в <head> главной — стили выбранной темы.
 [ "$MODE" != status ] && [ "$CHECK" = 1 ] || exit 0

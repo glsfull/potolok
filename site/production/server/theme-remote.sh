@@ -1,5 +1,5 @@
-# Выполняется на сервере Beget: site/production/theme.sh передаёт этот файл в «bash -s»,
-# предварив его строками VAR=значение. Вручную не запускать.
+# Выполняется на сервере Beget: site/production/theme.sh передаёт этот файл в «bash -c»,
+# предварив его параметрами. В режиме potolki stdin содержит архив темы и PHP-файлов.
 #
 # Переключает тему витрины ocStore: MODE=potolki — default + дочерняя тема potolki,
 # MODE=unishop2 — обратно на Unishop2, MODE=status — только показывает состояние.
@@ -9,8 +9,6 @@
 set -euo pipefail
 
 : "${MODE:?}" "${SITE_HOST:?}" "${WEB_DIR:?}" "${PHP_BIN:?}"
-THEME_B64="${THEME_B64:-}"
-OCSTORE_B64="${OCSTORE_B64:-}"
 
 cd ~
 cd "$WEB_DIR"
@@ -91,16 +89,14 @@ fi
 
 # MODE=potolki. 1. Файлы темы: новая версия — рядом, прошлая — в system/storage/backup-theme/.
 [ -f catalog/view/theme/default/template/common/header.twig ] || fail "нет catalog/view/theme/default — тема default ocStore удалена"
-[ -n "$THEME_B64" ] || fail "нет архива темы potolki (THEME_B64)"
-NEW="system/storage/.theme-potolki-new"
-rm -rf "$NEW"
-mkdir -p "$NEW"
-printf '%s' "$THEME_B64" | base64 -d | tar xzf - -C "$NEW"
+NEW="$(mktemp -d system/storage/.theme-deploy.XXXXXXXX)"
+trap 'rm -rf "$NEW"' EXIT
+tar xzf - -C "$NEW"
 [ -f "$NEW/potolki/template/common/header.twig" ] || fail "архив темы potolki повреждён"
+[ -f "$NEW/ocstore/catalog/controller/api/np/lead.php" ] || fail "нет файлов PHP-оверлея"
 DEST=catalog/view/theme/potolki
 if [ -d "$DEST" ] && diff -r "$DEST" "$NEW/potolki" > /dev/null; then
   echo "файлы potolki уже актуальны"
-  rm -rf "$NEW"
 else
   if [ -d "$DEST" ]; then
     ts=$(date +%Y%m%d-%H%M%S)
@@ -109,7 +105,6 @@ else
     echo "прошлая версия potolki: system/storage/backup-theme/potolki.$ts"
   fi
   mv "$NEW/potolki" "$DEST"
-  rm -rf "$NEW"
   echo "файлы potolki выложены в $DEST"
 fi
 
@@ -127,11 +122,7 @@ fi
 
 # 1б. PHP-файлы поверх ocStore (site/staging/ocstore/: только свои файлы np/*). Каждый проверяется
 #     php -l до выкладки; заменяемый файл — в system/storage/backup-ocstore/<время>/.
-[ -n "$OCSTORE_B64" ] || fail "нет архива PHP-файлов (OCSTORE_B64)"
-NEWPHP="system/storage/.ocstore-new"
-rm -rf "$NEWPHP"
-mkdir -p "$NEWPHP"
-printf '%s' "$OCSTORE_B64" | base64 -d | tar xzf - -C "$NEWPHP"
+NEWPHP="$NEW/ocstore"
 ( cd "$NEWPHP" && find . -type f ) | sed 's|^\./||' | while read -r f; do
   case "$f" in catalog/*|system/library/np/*|admin/*) ;; *) fail "лишний файл в архиве PHP: $f" ;; esac
   case "$f" in *.php) "$PHP_BIN" -l "$NEWPHP/$f" > /dev/null || fail "ошибка синтаксиса PHP: $f" ;; esac
@@ -147,7 +138,6 @@ ts=$(date +%Y%m%d-%H%M%S)
   cp "$NEWPHP/$f" "$f"
   echo "PHP: выложен $f"
 done
-rm -rf "$NEWPHP"
 
 # 2. Настройки темы default. После переустановки темы default (её удаляют при установке Unishop2)
 #    в базе нет ни одной настройки theme_default_*: витрина с config_theme=default ответила бы

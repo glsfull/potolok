@@ -11,7 +11,7 @@
 // которого есть только в теме unishop2, — с темой default главная отдаёт 500. Поэтому potolki — только
 // при выключенной модификации, unishop2 — только при включённой (переключает админка, не скрипт).
 //
-// «Сервер» — временный каталог: SSH_CMD заменён на «env HOME=… bash -c». mysql — подделка на node,
+// «Сервер» — временный каталог: SSH_CMD передаёт команды локальному Bash. mysql — подделка на node,
 // которая хранит таблицы setting и modification в JSON и понимает ровно те запросы, что шлёт скрипт;
 // curl — подделка, отдающая главную с заданной темой. PHP настоящий: он читает доступ к базе из config.php.
 
@@ -119,6 +119,15 @@ function makeWorld({ host = 'natyazhnyye-potolki.ru', db = prodDb(), installed =
   writeFileSync(join(dir, 'db.json'), JSON.stringify(db));
   writeFileSync(join(bin, 'mysql'), FAKE_MYSQL);
   writeFileSync(join(bin, 'curl'), FAKE_CURL);
+  // Beget тратит минуты на разбор присваивания с целым архивом темы в одной строке.
+  writeFileSync(join(bin, 'ssh'), `#!/usr/bin/env bash
+if [ "$1" = 'bash -s' ]; then
+  set -o pipefail
+  awk 'length > 4096 { print "Слишком длинная строка в потоке SSH" > "/dev/stderr"; exit 1 } { print }' | bash -c "$1"
+else
+  exec bash -c "$1"
+fi
+`, { mode: 0o755 });
   chmodSync(join(bin, 'mysql'), 0o755);
   chmodSync(join(bin, 'curl'), 0o755);
   return { dir, home, bin, log, dbFile: join(dir, 'db.json') };
@@ -130,7 +139,7 @@ function run(w, overrides = {}) {
     NP_TEST_LOG: w.log,
     NP_TEST_DB: w.dbFile,
     NP_TEST_DB_PASSWORD: DB_PASSWORD,
-    SSH_CMD: `env HOME=${w.home} bash -c`,
+    SSH_CMD: `env HOME=${w.home} ${w.bin}/ssh`,
     PHP_BIN: PHP,
     ...overrides,
   };
@@ -214,7 +223,7 @@ test('MODE=potolki на боевом состоянии #9: файлы темы,
   // /favicon.ico в корне — та же иконка, что в <head> (было 404).
   assert.ok(readFileSync(join(w.home, 'favicon.ico')).equals(readFileSync(join(POTOLKI, 'image/favicon.ico'))));
   assert.match(r.stdout, /favicon\.ico в корне сайта обновлён/);
-  assert.ok(!existsSync(join(w.home, 'system/storage/.theme-potolki-new')));
+  assert.ok(!readdirSync(join(w.home, 'system/storage')).some((name) => name.startsWith('.theme-deploy.')));
 
   // Без theme_default_status витрина ocStore останавливается — все 26 настроек должны появиться.
   assert.equal(setting(w, 'config_theme'), 'default');
