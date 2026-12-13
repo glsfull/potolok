@@ -17,14 +17,25 @@ class ControllerEventNpSeo extends Controller {
 			return;
 		}
 		list($path, $query) = array_pad(explode('?', $uri, 2), 2, '');
-		if ($path === $root . 'index.php' && $route === 'common/home') {
+		$destination = '';
+		if ($path === $root . 'index.php') {
+			if ($route === 'common/home') {
+				$destination = $base;
+			} elseif ($route === 'information/contact') {
+				$destination = $this->contactCanonical();
+			}
+		} elseif (in_array($route, array('information/contact', 'error/not_found'), true)
+			&& in_array(strtolower($path), array(strtolower($root) . 'contact-us', strtolower($root) . 'contact-us/'), true)) {
+			$destination = $this->contactCanonical();
+		}
+		if ($destination !== '') {
 			parse_str($query, $parameters);
 			unset($parameters['route'], $parameters['_route_']);
 			$tail = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
-			$this->response->redirect($base . ($tail !== '' ? '?' . $tail : ''), 301);
+			$this->response->redirect($destination . ($tail !== '' ? '?' . $tail : ''), 301);
 			return;
 		}
-		if ($path === $root || strpos($path, $root) !== 0 || empty($this->request->get['_route_'])) {
+		if ($route === 'error/not_found' || $path === $root || strpos($path, $root) !== 0 || empty($this->request->get['_route_'])) {
 			return;
 		}
 		$relative = trim(preg_replace('#/+#', '/', substr($path, strlen($root))), '/');
@@ -51,7 +62,7 @@ class ControllerEventNpSeo extends Controller {
 			$data['home'] = $base;
 			$data['np_seo_graph'] = $this->encode(array($this->organization()));
 		} elseif ($requestRoute === 'information/contact') {
-			$canonical = $this->urlValue($this->url->link('information/contact', '', true));
+			$canonical = $this->contactCanonical() ?: $this->urlValue($this->url->link('information/contact', '', true));
 			$data['np_seo_graph'] = $this->encode(array($this->organization()));
 		} elseif ($requestRoute === 'information/information' && !empty($this->request->get['information_id'])) {
 			$this->load->model('catalog/information');
@@ -151,6 +162,16 @@ class ControllerEventNpSeo extends Controller {
 			$publication['image'] = $this->base() . 'image/' . implode('/', array_map('rawurlencode', explode('/', $article['image'])));
 		}
 		return $publication;
+	}
+
+	private function contactCanonical() {
+		if (!$this->config->get('config_seo_url') || (int)$this->config->get('config_store_id') !== 0) {
+			return '';
+		}
+		$languageId = (int)$this->config->get('config_language_id');
+		$contact = $this->db->query("SELECT seo_url_id FROM " . DB_PREFIX . "seo_url WHERE store_id = 0
+			AND language_id = $languageId AND `query` = 'information/contact' AND keyword = 'kontakty' LIMIT 1");
+		return $contact->num_rows ? $this->base() . 'kontakty/' : '';
 	}
 
 	private function base() {
