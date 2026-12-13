@@ -7,6 +7,9 @@ class ControllerExtensionModuleNpCookie extends Controller {
 	const FIELDS = array('status', 'version', 'message', 'metrika', 'analytics', 'marketing');
 
 	public function install() {
+		if (!$this->user->hasPermission('modify', 'extension/extension/module')) {
+			return;
+		}
 		$this->load->model('setting/setting');
 		if (!$this->config->get('np_cookie_signing_key')) {
 			$this->model_setting_setting->editSetting('np_cookie', array('np_cookie_signing_key' => bin2hex(random_bytes(32))));
@@ -17,6 +20,9 @@ class ControllerExtensionModuleNpCookie extends Controller {
 	}
 
 	public function uninstall() {
+		if (!$this->user->hasPermission('modify', 'extension/extension/module')) {
+			return;
+		}
 		$this->load->model('setting/event');
 		$this->model_setting_event->deleteEventByCode('np_cookie_header');
 		$this->model_setting_event->deleteEventByCode('np_cookie_footer');
