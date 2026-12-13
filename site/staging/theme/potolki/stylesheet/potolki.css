@@ -624,3 +624,50 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-contacts--light a { color: var(--ink); }
 .np-contacts--light a:hover, .np-contacts--light a:focus { color: var(--link); }
 .np-result .np-btns { justify-content: center; }
+
+/* Согласие на cookie */
+.np-cookie-banner[hidden], .np-cookie-settings[hidden] { display: none; }
+.np-cookie-banner, .np-cookie-dialog {
+  box-sizing: border-box;
+  padding: 14px;
+  color: #fff;
+  background: #1a1f26;
+  border: 1px solid #838c98;
+  border-radius: 12px;
+}
+@media print {
+  .np-cookie-banner, .np-cookie-dialog { display: none !important; }
+}
+.np-cookie-banner {
+  position: fixed;
+  inset: auto auto calc(10px + env(safe-area-inset-bottom)) 10px;
+  z-index: 45;
+  width: min(540px, calc(100vw - 20px));
+  max-height: 30vh;
+  max-height: 30dvh;
+  overflow: auto;
+  box-shadow: var(--shadow-up);
+}
+.np-cookie-banner h2, .np-cookie-dialog h2 { margin: 0 0 8px; color: inherit; font-size: 19px; }
+.np-cookie-banner p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
+.np-cookie-banner a { color: #ffc76a; text-decoration: underline; }
+.np-cookie-dialog { width: min(460px, calc(100vw - 20px)); }
+.np-cookie-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.np-cookie-dialog label { display: block; margin: 0 0 10px; }
+.np-cookie-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.np-cookie-actions button {
+  min-height: 36px;
+  padding: 5px 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #aeb4be;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+}
+.np-cookie-actions button:hover, .np-cookie-actions button:focus-visible { background: #343d49; }
+.np-cookie-settings { padding: 0; color: #c9ced6; background: transparent; border: 0; font: inherit; text-decoration: underline; }
+.np-cookie-settings:hover, .np-cookie-settings:focus-visible { color: #fff; }
+@media (max-width: 991px) {
+  .np-home-actions ~ .np-cookie-banner { bottom: calc(60px + env(safe-area-inset-bottom)); }
+}

@@ -1,0 +1,27 @@
+<section class="np-cookie-banner" data-np-cookie-banner role="dialog" aria-labelledby="np-cookie-title" tabindex="-1" hidden>
+  <h2 id="np-cookie-title">Cookie на сайте</h2>
+  <p>{{ np_cookie.message|e }} Подробнее — в <a href="{{ info }}6">Политике cookie</a> и <a href="{{ info }}3">Политике обработки персональных данных</a>.</p>
+  <div class="np-cookie-actions">
+    <button type="button" data-np-cookie-choice="accept_all">Принять все</button>
+    <button type="button" data-np-cookie-choice="necessary">Только необходимые</button>
+    <button type="button" data-np-cookie-settings>Настроить</button>
+  </div>
+</section>
+<dialog class="np-cookie-dialog" data-np-cookie-dialog aria-labelledby="np-cookie-dialog-title">
+  <h2 id="np-cookie-dialog-title">Настройки cookie</h2>
+  <form method="post" action="{{ np_cookie.action|e }}" data-np-cookie-form>
+    <input type="hidden" name="token" value="{{ np_cookie.csrf|e }}">
+    <input type="hidden" name="version" value="{{ np_cookie.version|e }}">
+    <label><input type="checkbox" checked disabled> Необходимые</label>
+    <label><input type="checkbox" name="analytics" value="1"{% if np_cookie.analytics %} checked{% endif %}> Аналитические</label>
+    <label><input type="checkbox" name="marketing" value="1"{% if np_cookie.marketing %} checked{% endif %}> Маркетинговые и функциональные</label>
+    <div class="np-cookie-actions">
+      <button type="submit">Сохранить выбор</button>
+      <button type="button" data-np-cookie-close>Закрыть</button>
+    </div>
+  </form>
+</dialog>
+<template data-np-cookie-config data-selected="{{ np_cookie.selected ? '1' : '0' }}" data-metrika="{{ np_cookie.metrika|e }}">
+  {% for url in np_cookie.scripts %}<span data-src="{{ url|e }}"></span>{% endfor %}
+</template>
+<script type="module" src="catalog/view/theme/potolki/javascript/cookie.js"></script>

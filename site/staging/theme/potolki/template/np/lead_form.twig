@@ -8,7 +8,7 @@
    (javascript/potolki.js) — без перезагрузки, с маской телефона и ответом в самой форме.
    website — ловушка для ботов (скрыта от людей и скринридеров), ts — время начала заполнения. #}
 {% set uid = uid|default('f') %}
-<form class="np-form{% if variant is defined %} np-form--{{ variant }}{% endif %}" action="index.php?route=api/np/lead" method="post" data-np-lead novalidate>
+<form class="np-form ym-hide-content{% if variant is defined %} np-form--{{ variant }}{% endif %}" action="index.php?route=api/np/lead" method="post" data-np-lead novalidate>
   <input type="hidden" name="form_id" value="{{ form_id|default('zamer') }}">
   <input type="hidden" name="ts" value="">
   <input type="hidden" name="page_url" value="">

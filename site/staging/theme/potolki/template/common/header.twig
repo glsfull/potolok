@@ -55,9 +55,7 @@
 {% for link in links %}{% if link.rel != 'icon' %}
 <link href="{{ link.href }}" rel="{{ link.rel }}" />
 {% endif %}{% endfor %}
-{% for analytic in analytics %}
-{{ analytic }}
-{% endfor %}
+{% if np_cookie_analytics %}{% for analytic in analytics %}{{ analytic }}{% endfor %}{% endif %}
 </head>
 <body>
 {# potolki, этап 2: шапка многостраничного сайта (задача #9, комментарий заказчика 02.12.2026).

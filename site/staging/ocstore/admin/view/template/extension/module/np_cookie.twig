@@ -1,0 +1,25 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>{{ heading_title }}</h1></div></div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success" role="status">Изменения сохранены.</div>{% endif %}
+    <form method="post" action="{{ action }}">
+      <div class="form-group">
+        <label for="np-cookie-status">Баннер на сайте</label>
+        <select class="form-control" id="np-cookie-status" name="status">
+          <option value="0">Выключен</option>
+          <option value="1"{% if status == '1' %} selected{% endif %}>Включён</option>
+        </select>
+      </div>
+      <div class="form-group"><label for="np-cookie-version">Версия политики</label><input class="form-control" id="np-cookie-version" name="version" value="{{ version|e }}" maxlength="32" required><p class="help-block">При смене версии посетители снова увидят баннер. Меняйте версию при добавлении новых целей обработки.</p></div>
+      <div class="form-group"><label for="np-cookie-message">Текст баннера</label><textarea class="form-control" id="np-cookie-message" name="message" maxlength="300" required>{{ message|e }}</textarea></div>
+      <div class="form-group"><label for="np-cookie-metrika">Номер счётчика Яндекс Метрики</label><input class="form-control" id="np-cookie-metrika" name="metrika" inputmode="numeric" maxlength="12" value="{{ metrika|e }}"></div>
+      <div class="form-group"><label for="np-cookie-analytics">Дополнительные скрипты аналитики</label><textarea class="form-control" id="np-cookie-analytics" name="analytics" rows="4" placeholder="По одному HTTPS-адресу в строке">{{ analytics|e }}</textarea></div>
+      <div class="form-group"><label for="np-cookie-marketing">Скрипты чата, коллтрекинга и рекламы</label><textarea class="form-control" id="np-cookie-marketing" name="marketing" rows="4" placeholder="По одному HTTPS-адресу в строке">{{ marketing|e }}</textarea></div>
+      <button class="btn btn-primary" type="submit">Сохранить</button>
+      <a class="btn btn-default" href="{{ cancel }}">К списку модулей</a>
+    </form>
+  </div>
+</div>
+{{ footer }}

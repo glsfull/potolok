@@ -32,7 +32,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 window.__ceiling3dEvents = [];
 const tracker = createTracker((goal, params) => {
   window.__ceiling3dEvents.push({ goal, params });
-  if (typeof window.ym === 'function') window.ym(window.YM_COUNTER, 'reachGoal', goal, params);
+  if (embedded && window.parent !== window) window.parent.postMessage({ goal, params }, location.origin);
+  else if (typeof window.ym === 'function') window.ym(window.YM_COUNTER, 'reachGoal', goal, params);
 });
 
 const configRequest = fetch(new URL('./scene-config.json', import.meta.url)).then((response) => response.json());
