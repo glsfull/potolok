@@ -18,7 +18,7 @@ const cases = [
   { area: 12, canvas: 'glossy', items: { pipe: 2, dismantlingM2: 12, hiddenCorniceBendM: 3.25 } },
 ];
 
-test('26 смет, сохранение заявки, B2C и повтор доставки на MariaDB', {
+test('26 смет, шесть заявок в трёх воронках и повтор доставки на MariaDB', {
   skip: !(process.env.NP_TEST_DB_HOST || process.env.NP_TEST_DB_SOCKET) && 'Требуется одноразовый тестовый MariaDB',
 }, () => {
   const script = fileURLToPath(new URL('./stage-4-lead.php', import.meta.url));

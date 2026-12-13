@@ -128,6 +128,34 @@ try {
 	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 1, 'There is exactly one deal');
 	verify($db->query("SELECT * FROM oc_np_lead_event WHERE lead_id = $id AND type = 'delivery_failed'")->num_rows === 1, 'Failure is recorded');
 
+	$db->query("INSERT INTO oc_np_metro_station SET station_id = 29, line_no = 'test', line_name = 'Тест', name = 'Тестовая'");
+	$forms = array('callback' => 'b2c', 'zamer' => 'b2c', 'contact' => 'b2c', 'b2b' => 'b2b', 'service' => 'service');
+	$index = 0;
+	foreach ($forms as $formId => $pipeline) {
+		++$index;
+		$form->request->post = array(
+			'form_id' => $formId, 'phone' => '+7900000007' . $index, 'consent' => '1',
+			'address' => 'Тестовая улица, 9', 'metro_station_id' => '29',
+			'utm_source' => 'fixture', 'utm_medium' => 'cpc', 'yclid' => 'test-29',
+		);
+		$form->request->server['REMOTE_ADDR'] = '192.0.2.' . (10 + $index);
+		$form->index();
+		verify($form->response->body['ok'], "Submit $formId lead");
+		$submitted = (int)$form->response->body['id'];
+		$delivery = new Np\LeadQueue($db, DB_PREFIX, $config, static function () {});
+		$delivery->run();
+		$created = $db->query("SELECT d.*, p.code AS pipeline, s.code AS stage
+			FROM oc_np_crm_deal d JOIN oc_np_crm_pipeline p USING (pipeline_id)
+			JOIN oc_np_crm_stage s USING (stage_id) WHERE d.lead_id = $submitted")->row;
+		verify($created['pipeline'] === $pipeline && $created['stage'] === ($pipeline === 'service' ? 'request' : 'new'),
+			"Initial pipeline and stage for $formId");
+		verify($created['address'] === 'Тестовая улица, 9' && (int)$created['metro_station_id'] === 29,
+			"Address and metro station from $formId");
+		verify($created['source'] === 'fixture' && $created['yclid'] === 'test-29'
+			&& json_decode($created['utm'], true)['utm_medium'] === 'cpc', "Attribution from $formId");
+	}
+	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 6, 'Six distinct leads and one repeat create six deals');
+
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);
