@@ -32,7 +32,7 @@ on:
         type: boolean
         default: true
       enable_lead_queue:
-        description: 'Установить cron и включить очередь заявок на закрытом staging'
+        description: 'Включить очередь на закрытом staging (планировщик Beget настраивается отдельно)'
         type: boolean
         default: false
 
@@ -86,6 +86,10 @@ jobs:
           TARGET: ${{ secrets.BEGET_SSH_TARGET }}
           WITH_SQL: ${{ (github.event_name == 'push' || inputs.with_sql) && '1' || '0' }}
           ENABLE_LEAD_QUEUE: ${{ inputs.enable_lead_queue && '1' || '0' }}
+          WEB_DIR: naketano.ru/public_html/staging
+          MY_CNF: naketano.ru/.np-my.cnf
+          STORAGE_DIR: naketano.ru/staging-storage
+          QUEUE_SCHEDULER: external
         run: |
           SSH_CMD="ssh -i $HOME/.ssh/beget -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes $TARGET" \
             site/staging/deploy.sh

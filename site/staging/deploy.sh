@@ -28,11 +28,13 @@ MY_CNF="${MY_CNF:-.np-my.cnf}"
 STORAGE_DIR="${STORAGE_DIR:-staging-storage}"
 WITH_SQL="${WITH_SQL:-0}"
 ENABLE_LEAD_QUEUE="${ENABLE_LEAD_QUEUE:-0}"
+QUEUE_SCHEDULER="${QUEUE_SCHEDULER:-crontab}"
 
 [[ "$DB_PREFIX" =~ ^[a-z][a-z0-9_]*_$ ]] || { echo "DB_PREFIX: латиница и «_» на конце" >&2; exit 1; }
 case "$DB_PREFIX" in oc_|potolki_) echo "DB_PREFIX: укажите префикс стенда" >&2; exit 1 ;; esac
 case "$WITH_SQL" in 0|1) ;; *) echo "WITH_SQL — 0 или 1" >&2; exit 1 ;; esac
 case "$ENABLE_LEAD_QUEUE:$WITH_SQL" in 0:*|1:1) ;; *) echo "ENABLE_LEAD_QUEUE=1 требует WITH_SQL=1" >&2; exit 1 ;; esac
+case "$QUEUE_SCHEDULER" in crontab|external) ;; *) echo "QUEUE_SCHEDULER — crontab или external" >&2; exit 1 ;; esac
 for v in WEB_DIR DB_NAME MY_CNF STORAGE_DIR; do
   case "${!v}" in *[!A-Za-z0-9._/-]*|'') echo "$v: допустимы латиница, цифры, . _ / -" >&2; exit 1 ;; esac
 done
@@ -65,7 +67,7 @@ echo "архив: $(wc -c < "$ARCHIVE") байт"
 $SSH_CMD "cd ~ && cat > .staging-deploy.tgz" < "$ARCHIVE"
 
 {
-  for v in WEB_DIR DB_NAME DB_PREFIX MY_CNF STORAGE_DIR WITH_SQL ENABLE_LEAD_QUEUE; do
+  for v in WEB_DIR DB_NAME DB_PREFIX MY_CNF STORAGE_DIR WITH_SQL ENABLE_LEAD_QUEUE QUEUE_SCHEDULER; do
     printf '%s=%q\n' "$v" "${!v}"
   done
   cat <<'REMOTE'
@@ -83,7 +85,9 @@ trap 'rm -rf "$NEW" .staging-deploy.tgz' EXIT
 tar xzf .staging-deploy.tgz -C "$NEW"
 if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
   grep -Eiq '^AuthType[[:space:]]+Basic([[:space:]]|$)' "$WEB_DIR/.htaccess" || { echo 'Очередь включается только на закрытом staging' >&2; exit 1; }
-  command -v crontab >/dev/null || { echo 'Для очереди нужна команда crontab на staging' >&2; exit 1; }
+  if [ "$QUEUE_SCHEDULER" = crontab ]; then
+    command -v crontab >/dev/null || { echo 'Установите crontab или выберите QUEUE_SCHEDULER=external для планировщика хостинга' >&2; exit 1; }
+  fi
 fi
 PHP_BIN="$(command -v php7.4 || command -v php)"
 find "$NEW/ocstore" -type f -name '*.php' -print0 | xargs -0 -n1 "$PHP_BIN" -l
@@ -152,12 +156,7 @@ done < <(cd "$NEW/ocstore" && find . -type f -printf '%P\n')
 install -m 600 "$NEW/lead-worker.php" "$STORAGE_DIR/np-lead-worker.php"
 
 if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
-  # Beget хранит остальные задания пользователя отдельно от этой помеченной строки.
-  if ! LC_ALL=C crontab -l > "$NEW/crontab" 2> "$NEW/cron-error"; then
-    grep -qi 'no crontab for' "$NEW/cron-error" || { cat "$NEW/cron-error" >&2; exit 1; }
-  fi
   comment="# potolok-lead-queue $DB_PREFIX"
-  awk -v marker="$comment" 'substr($0, length($0) - length(marker) + 1) != marker' "$NEW/crontab" > "$NEW/crontab.next"
   php_path="$(realpath "$PHP_BIN")"
   worker="$(realpath "$STORAGE_DIR/np-lead-worker.php")"
   site="$(realpath "$WEB_DIR")"
@@ -165,8 +164,17 @@ if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
   for path in "$php_path" "$worker" "$site" "$log"; do
     [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo 'Недопустимый путь для записи в crontab' >&2; exit 1; }
   done
-  printf '* * * * * %s %s %s >> %s 2>&1 %s\n' "$php_path" "$worker" "$site" "$log" "$comment" >> "$NEW/crontab.next"
-  crontab "$NEW/crontab.next"
+  command="$php_path $worker $site >> $log 2>&1"
+  if [ "$QUEUE_SCHEDULER" = crontab ]; then
+    if ! LC_ALL=C crontab -l > "$NEW/crontab" 2> "$NEW/cron-error"; then
+      grep -qi 'no crontab for' "$NEW/cron-error" || { cat "$NEW/cron-error" >&2; exit 1; }
+    fi
+    awk -v marker="$comment" 'substr($0, length($0) - length(marker) + 1) != marker' "$NEW/crontab" > "$NEW/crontab.next"
+    printf '* * * * * %s %s\n' "$command" "$comment" >> "$NEW/crontab.next"
+    crontab "$NEW/crontab.next"
+  else
+    printf 'Планировщик хостинга, команда на каждую минуту: %s\n' "$command"
+  fi
   "${mysql[@]}" <<SQL
 INSERT INTO \`${DB_PREFIX}setting\` (store_id, code, \`key\`, value, serialized)
 SELECT 0, 'np_lead', 'np_lead_queue_status', '1', 0
@@ -177,9 +185,22 @@ SQL
 fi
 THEME="$WEB_DIR/catalog/view/theme/potolki"
 if [ -d "$THEME" ]; then mv "$THEME" .staging-prev/theme-potolki; fi
-mv "$NEW/theme/potolki" "$THEME"
 if [ -d "$WEB_DIR/potolok-v-razreze" ]; then mv "$WEB_DIR/potolok-v-razreze" .staging-prev/; fi
-mv "$NEW/potolok-v-razreze" "$WEB_DIR/"
+# Новые файлы наследуют ACL каталога сайта. Перенос распакованного архива
+# через mv оставил бы ACL домашнего каталога, где у пользователя витрины нет доступа.
+for pair in "theme/potolki:$THEME" "potolok-v-razreze:$WEB_DIR/potolok-v-razreze"; do
+  source="$NEW/${pair%%:*}"
+  target="${pair#*:}"
+  find "$source" -type d -exec chmod 755 {} +
+  find "$source" -type f -exec chmod 644 {} +
+  mkdir -m 755 "$target"
+  (umask 022; cp -R --no-preserve=mode "$source/." "$target/")
+done
+# ocStore использует штатный контроллер default и выбирает дочернюю тему по отдельной настройке.
+"${mysql[@]}" <<SQL
+UPDATE \`${DB_PREFIX}setting\` SET value = 'default' WHERE store_id = 0 AND \`key\` = 'config_theme';
+UPDATE \`${DB_PREFIX}setting\` SET value = 'potolki' WHERE store_id = 0 AND \`key\` = 'theme_default_directory';
+SQL
 for path in prototip dizajn image/catalog/demo image/cache/catalog/demo; do
   [ -d "$WEB_DIR/$path" ] || continue
   if [ -z "${archive:-}" ]; then
