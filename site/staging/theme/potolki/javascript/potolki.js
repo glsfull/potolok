@@ -21,7 +21,13 @@ for (const scene of $$('[data-np-scene]')) {
     } else if (!mount.firstChild) {
       const frame = document.createElement('iframe');
       frame.title = 'Потолок в разрезе';
-      frame.src = 'potolok-v-razreze/?mode=3d&embedded=1#ceiling3d';
+      const source = new URL('potolok-v-razreze/', document.baseURI);
+      source.search = new URLSearchParams({ mode: '3d', embedded: '1' });
+      for (const key of ['step', 'point', 'texture']) {
+        if (scene.dataset[key]) source.searchParams.set(key, scene.dataset[key]);
+      }
+      if (!scene.dataset.step) source.hash = 'ceiling3d';
+      frame.src = source.href;
       frame.loading = 'lazy';
       mount.append(frame);
     }
@@ -307,6 +313,14 @@ function fillCalcFields(form) {
 if (calcForm) {
   const area = calcForm.elements.namedItem('area');
   const slider = $('.np-calc__range', calcForm);
+  for (const name of ['canvas', 'profile', 'wall']) {
+    const option = params.get(name);
+    if (option && [...calcForm.querySelectorAll(`input[name="${name}"], select[name="${name}"] option`)].some(field => field.value === option)) {
+      calcForm.elements.namedItem(name).value = option;
+    }
+  }
+  const item = params.get('item');
+  if (['spotLight', 'chandelier', 'pipe'].includes(item)) calcForm.elements.namedItem(item).value = '1';
   if (area.value !== '') slider.value = area.value;
   slider.hidden = false;
   function updateCalc(event) {

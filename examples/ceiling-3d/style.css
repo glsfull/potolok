@@ -49,6 +49,7 @@ a { color: var(--accent-text); }
 .hs.is-left .hs__label { left: auto; right: 18px; }
 .hs:hover, .hs:focus-visible { z-index: 2000 !important; }
 .hs:hover .ring, .hs:focus-visible .ring { transform: scale(1.25); }
+.hs.is-featured .ring { transform: scale(1.25); outline: 2px solid var(--glow); outline-offset: 3px; }
 .hs:hover .hs__label, .hs:focus-visible .hs__label { opacity: 1; transform: none; }
 .hs.is-off { display: none; }
 .hs:focus-visible { outline: none; }

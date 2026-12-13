@@ -1,6 +1,6 @@
-<details class="np-scene" data-np-scene>
+<details class="np-scene" data-np-scene{% if step %} data-step="{{ step }}" data-point="{{ point }}" data-texture="{{ texture }}"{% endif %}>
   <summary>Посмотреть потолок в разрезе на этой странице</summary>
   <p>Прокрутите сцену, чтобы увидеть комнату, полотно MSD, багет, парящий профиль и нишу для штор.</p>
   <div data-np-scene-frame></div>
-  <p><a href="potolok-v-razreze/?mode=2d#ceiling3d">Открыть 2D-вариант отдельно</a></p>
+  <p><a href="potolok-v-razreze/?mode=2d{% if step %}&amp;step={{ step }}&amp;point={{ point }}{% if texture %}&amp;texture={{ texture }}{% endif %}{% endif %}{% if not step %}#ceiling3d{% endif %}">Открыть 2D-вариант отдельно</a></p>
 </details>
