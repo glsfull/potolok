@@ -20,7 +20,12 @@ class ControllerApiNpCalculator extends Controller {
 		try {
 			$pricing = Calculator::pricing($this->db, DB_PREFIX);
 			if ($method === 'GET') {
-				return $this->reply(array('pricing' => $pricing));
+				$result = array('pricing' => $pricing);
+				if (($this->request->get['view'] ?? '') === 'scene') {
+					$result['hotspots'] = $this->db->query("SELECT code, title, text, pos_left, pos_top, price_code
+						FROM `" . DB_PREFIX . "np_ceiling3d_hotspot` WHERE scene = 'main' AND active = 1")->rows;
+				}
+				return $this->reply($result);
 			}
 			$raw = file_get_contents('php://input', false, null, 0, 16385);
 			if (strlen($raw) > 16384) {

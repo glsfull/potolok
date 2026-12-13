@@ -143,7 +143,7 @@
                 <label class="np-calc__canvas">
                   {% if canvas.photo %}<img src="{{ ph }}{{ canvas.photo }}-400.webp" width="400" height="300" alt="" loading="lazy" decoding="async">{% endif %}
                   <span><input type="radio" name="canvas" value="{{ canvas.code }}"{% if loop.first %} checked{% endif %}>{{ canvas.title }}</span>
-                  <small>от {{ canvas.price }} ₽/м²</small>
+                  <small data-np-canvas-price="{{ canvas.code }}">от {{ canvas.price }} ₽/м²</small>
                 </label>
                 {% endfor %}
               </div>
@@ -151,10 +151,10 @@
             <div class="np-field">
               <label for="np-calc-profile">Профиль</label>
               <select class="np-input" id="np-calc-profile" name="profile">
-                <option value="standard" selected>Стандартный — от 244 ₽/пог. м</option>
-                <option value="shadow">Теневой — от 900 ₽/пог. м</option>
-                <option value="seamless">Бесщелевой — от 1 300 ₽/пог. м</option>
-                <option value="floating">Парящий с LED — от 1 600 ₽/пог. м</option>
+                <option value="standard" data-np-profile-price="Стандартный" selected>Стандартный — от 244 ₽/пог. м</option>
+                <option value="shadow" data-np-profile-price="Теневой">Теневой — от 900 ₽/пог. м</option>
+                <option value="seamless" data-np-profile-price="Бесщелевой">Бесщелевой — от 1 300 ₽/пог. м</option>
+                <option value="floating" data-np-profile-price="Парящий с LED">Парящий с LED — от 1 600 ₽/пог. м</option>
               </select>
             </div>
           </fieldset>
@@ -175,7 +175,7 @@
               <p class="np-calc__total" data-np-calc-total>—</p>
               <p class="np-calc__meta" data-np-calc-meta>Укажите площадь помещения</p>
             </div>
-            <p class="np-calc__min">Минимальный заказ — 15 000 ₽: это минимальный выезд мастера или бригады.</p>
+            <p class="np-calc__min">Минимальный заказ — <span data-np-min-order>15 000 ₽</span>: это минимальный выезд мастера или бригады.</p>
             <details class="np-calc__lines"><summary>Детализация</summary><ul data-np-calc-lines></ul></details>
             <p class="np-calc__meta">Точная цена фиксируется в договоре после бесплатного замера.</p>
             <a class="np-btn np-btn--cta np-btn--block" href="#np-calc-phone">Вызвать замерщика по расчёту</a>

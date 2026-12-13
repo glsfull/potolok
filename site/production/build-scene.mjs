@@ -38,6 +38,14 @@ for (const hotspot of config.hotspots) {
 }
 writeFileSync(join(assets, 'scene-config.json'), JSON.stringify(config, null, 2));
 
+const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const fallback = config.steps.map((step) => {
+  const links = config.hotspots.filter((item) => item.steps.includes(step.id)).map((item) =>
+    `<li><a href="${escape(item.storefrontUrl)}">${escape(item.title)}</a> — ${escape(item.text)}</li>`);
+  return `<section><h2>${escape(step.title)}</h2><p>${escape(step.text)}</p><ul>${links.join('')}</ul></section>`;
+}).join('\n');
+
 const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('<body>', '<body data-storefront>')
   .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
@@ -46,6 +54,7 @@ const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('src="app.mjs"', 'src="scene/app.mjs"')
   .replaceAll('"./vendor/', '"./scene/vendor/')
   .replaceAll('"/catalog/view/', '"../catalog/view/')
+  .replace('<footer class="after">', `<noscript>${fallback}</noscript>\n  <footer class="after">`)
   .replace(/    <p>Прототип сценария[\s\S]*?<\/p>/, [
     '    <p><a href="../">На главную</a> · Режимы: <a href="?">фото</a>',
     '      · <a href="?mode=3d">3D-схема</a> · <a href="?mode=2d">2D-вариант</a>.</p>',

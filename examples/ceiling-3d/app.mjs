@@ -35,8 +35,25 @@ const tracker = createTracker((goal, params) => {
   if (typeof window.ym === 'function') window.ym(window.YM_COUNTER, 'reachGoal', goal, params);
 });
 
-const cfg = await (await fetch(new URL('./scene-config.json', import.meta.url))).json();
-const errors = validateConfig(cfg, DEFAULT_PRICING);
+const configRequest = fetch(new URL('./scene-config.json', import.meta.url)).then((response) => response.json());
+const sceneRequest = storefront ? loadStorefrontScene() : null;
+let cfg = await configRequest;
+const storefrontScene = await sceneRequest;
+if (storefrontScene?.pricing) {
+  const overrides = new Map((storefrontScene.hotspots || []).map((point) => [point.code, point]));
+  const hotspots = cfg.hotspots.map((point) => {
+    const saved = overrides.get(point.code);
+    if (!saved) return point;
+    return { ...point, title: saved.title || point.title, text: saved.text || point.text,
+      left: Number(saved.pos_left), top: Number(saved.pos_top), priceCode: saved.price_code };
+  });
+  const configured = { ...cfg, hotspots };
+  if (!validateConfig(configured, storefrontScene.pricing).length) {
+    cfg = configured;
+    pricing = storefrontScene.pricing;
+  }
+}
+const errors = validateConfig(cfg, pricing);
 if (errors.length) {
   document.body.insertAdjacentHTML('afterbegin', `<pre role="alert">Ошибки конфигурации:\n${errors.join('\n')}</pre>`);
   throw new Error(errors.join('; '));
@@ -44,6 +61,20 @@ if (errors.length) {
 
 const posterStep = cfg.steps.find((s) => s.id === params.get('poster'));
 const posterUrl = (id) => new URL(`./posters/${id}.webp`, import.meta.url).href;
+async function loadStorefrontScene() {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch('../index.php?route=api/np/calculator&view=scene', {
+      headers: { Accept: 'application/json' }, signal: controller.signal,
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(deadline);
+  }
+}
 const hasWebgl = () => {
   try {
     return Boolean(document.createElement('canvas').getContext('webgl2'));
@@ -423,19 +454,5 @@ if (embedded) {
   for (const link of document.querySelectorAll('a[href^="../"]')) link.target = '_top';
   $('cardMore').target = '_top';
   $('cardCalc').target = '_top';
-}
-if (storefront) {
-  fetch('../index.php?route=api/np/calculator', { headers: { Accept: 'application/json' } })
-    .then((response) => response.ok ? response.json() : null)
-    .then((data) => {
-      if (!data?.pricing) return;
-      pricing = data.pricing;
-      $('texturePrice').textContent = `${cfg.film}, ${priceLabel(pricing, `canvas.${texture}`)}`;
-      if (!$('card').hidden) {
-        const hotspot = cfg.hotspots.find((item) => item.code === $('card').dataset.code);
-        if (hotspot) $('cardPrice').textContent = priceLabel(pricing, hotspot.priceCode);
-      }
-    })
-    .catch(() => { /* Согласованный прайс остаётся доступен при сбое API. */ });
 }
 document.documentElement.dataset.ready = 'true';

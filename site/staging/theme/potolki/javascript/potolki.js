@@ -323,6 +323,16 @@ if (calcForm) {
     .then((data) => {
       if (data?.pricing) {
         calcPricing = data.pricing;
+        for (const badge of $$('[data-np-canvas-price]', calcForm)) {
+          const entry = calcPricing.canvas?.[badge.dataset.npCanvasPrice];
+          if (entry?.tiers?.length) badge.textContent = `от ${rub(Math.min(...entry.tiers))}/м²`;
+        }
+        for (const option of $$('[data-np-profile-price]', calcForm)) {
+          const price = calcPricing.profile?.[option.value]?.pricePerM;
+          if (Number.isFinite(price)) option.textContent = `${option.dataset.npProfilePrice} — от ${rub(price)}/пог. м`;
+        }
+        const minimum = $('[data-np-min-order]');
+        if (minimum) minimum.textContent = rub(calcPricing.minOrder);
         renderCalc();
       }
     })

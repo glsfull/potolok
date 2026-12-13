@@ -1,0 +1,37 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>{{ heading_title }}</h1></div></div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success" role="status">Изменения сохранены.</div>{% endif %}
+    <h2>Точки сцены</h2>
+    {% for point in hotspots %}
+      <details class="panel panel-default">
+        <summary class="panel-heading">{{ point.title|e }}</summary>
+        <form class="panel-body" method="post" action="{{ action }}">
+          <input type="hidden" name="edit" value="hotspot">
+          <input type="hidden" name="id" value="{{ point.hotspot_id }}">
+          <div class="form-group"><label>Название <input class="form-control" name="title" maxlength="191" value="{{ point.title|e }}" required></label></div>
+          <div class="form-group"><label for="text-{{ point.hotspot_id }}">Текст карточки</label><textarea class="form-control" id="text-{{ point.hotspot_id }}" name="text" maxlength="2000" required>{{ point.text|e }}</textarea></div>
+          <div class="form-inline">
+            <label>Слева, % <input class="form-control" name="left" type="number" min="0" max="100" step="0.01" value="{{ point.pos_left }}" required></label>
+            <label>Сверху, % <input class="form-control" name="top" type="number" min="0" max="100" step="0.01" value="{{ point.pos_top }}" required></label>
+            <button type="submit" class="btn btn-primary">Сохранить точку</button>
+          </div>
+        </form>
+      </details>
+    {% endfor %}
+    <h2>Прайс калькулятора</h2>
+    {% for price in prices %}
+      <form class="form-inline form-group" method="post" action="{{ action }}">
+        <input type="hidden" name="edit" value="price">
+        <input type="hidden" name="id" value="{{ price.price_id }}">
+        <label>{{ price.title|e }}{% if price.group_code == 'canvas' %} от {{ price.tier_min_area }} м²{% endif %}
+          <input class="form-control" type="number" name="price" min="0.01" max="9999999.99" step="0.01" value="{{ price.price }}" required>
+        </label>
+        <button type="submit" class="btn btn-default">Сохранить цену</button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+{{ footer }}
