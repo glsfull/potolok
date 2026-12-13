@@ -10,13 +10,19 @@ async (page) => {
     const tab = await context.newPage();
     check((await tab.goto(site + slug)).ok(), 'Landing page failed');
     const decline = tab.getByRole('button', { name: 'Только необходимые' });
-    if (await decline.isVisible()) await decline.click();
+    if (await decline.isVisible()) await Promise.all([tab.waitForEvent('load'), decline.click()]);
     const scene = tab.locator('[data-np-scene]');
     check(await scene.locator('iframe').count() === 0, 'Scene loaded before opening');
-    await scene.locator('summary').click();
+    const openingHeight = await scene.evaluate(node => {
+      node.scrollIntoView({ block: 'center', behavior: 'instant' });
+      node.open = true;
+      return node.querySelector('[data-np-scene-frame]').getBoundingClientRect().height;
+    });
     const iframe = scene.locator('iframe');
     const frame = iframe.contentFrame();
     await frame.locator('html[data-ready=true]').waitFor();
+    check(openingHeight === (await iframe.boundingBox()).height && openingHeight > 0,
+      'Opening the scene shifted content after the iframe loaded');
     await iframe.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     return { tab, frame };
   };
