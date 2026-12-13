@@ -12,6 +12,12 @@ class Controller {
 	public $log;
 }
 
+class Model {
+	public $db;
+	public $config;
+	public $user;
+}
+
 class TestDb {
 	public $connection;
 	public function query($sql) {
@@ -27,6 +33,9 @@ class TestDb {
 	}
 	public function getLastId() {
 		return $this->connection->insert_id;
+	}
+	public function countAffected() {
+		return $this->connection->affected_rows;
 	}
 }
 
@@ -155,6 +164,54 @@ try {
 			&& json_decode($created['utm'], true)['utm_medium'] === 'cpc', "Attribution from $formId");
 	}
 	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 6, 'Six distinct leads and one repeat create six deals');
+
+	require DIR_SYSTEM . '../admin/model/extension/module/np_crm.php';
+	$db->query("CREATE TABLE oc_user (user_id INT PRIMARY KEY, user_group_id INT, status INT, firstname VARCHAR(32), lastname VARCHAR(32))");
+	$db->query("INSERT INTO oc_user VALUES (2, 20, 1, 'Test', 'Manager'), (3, 20, 1, 'Other', 'Manager'),
+		(4, 30, 1, 'Test', 'Field'), (5, 30, 1, 'Other', 'Field')");
+	$crm = new ModelExtensionModuleNpCrm();
+	$crm->db = $db;
+	$crm->config = new class {
+		public function get($key) { return array('leader' => 10, 'manager' => 20, 'field' => 30, 'accountant' => 40); }
+	};
+	$crm->user = new class {
+		public $id = 1;
+		public $group = 10;
+		public function getId() { return $this->id; }
+		public function getGroupId() { return $this->group; }
+		public function hasPermission($type, $route) { return false; }
+	};
+	$dealId = (int)$deal['deal_id'];
+	$otherDeal = (int)$created['deal_id'];
+	$pipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row['pipeline_id'];
+	verify($crm->role() === 'leader' && $crm->assignManager($crm->role(), $dealId, 2), 'Lead assigns deal to manager');
+	$crm->user->id = 2;
+	$crm->user->group = 20;
+	verify($crm->role() === 'manager' && count($crm->listDeals($crm->role(), $pipeline, 1)) === 1, 'Manager only sees one owned deal');
+	verify(!$crm->getDeal($crm->role(), $otherDeal) && $crm->getDeal($crm->role(), $dealId), 'Deal access filters direct lookup');
+	verify(!$crm->assignManager($crm->role(), $dealId, 3), 'Manager cannot reassign deals');
+	$time = new DateTimeImmutable('2027-01-19 10:00:00', new DateTimeZone('Europe/Moscow'));
+	verify($crm->book($crm->role(), $dealId, 4, 'measure', $time, 60), 'Manager books a site visit');
+	verify(!$crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+30 minutes'), 60), 'Overlapping time rejected');
+	verify(!$crm->book($crm->role(), $otherDeal, 4, 'measure', $time, 60), 'Manager cannot schedule another deal');
+	verify($crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+60 minutes'), 60), 'Adjacent interval accepted');
+	$crm->user->group = 30;
+	$crm->user->id = 5;
+	verify($crm->role() === 'field' && !$crm->visits($crm->role(), $time), 'Unassigned field staff does not see visits');
+	$crm->user->id = 4;
+	$visits = $crm->visits($crm->role(), $time);
+	verify(count($visits) === 2, 'Field staff sees their two visits');
+	$task = (int)$visits[0]['task_id'];
+	verify(!$crm->getDeal($crm->role(), $dealId) && $crm->getVisit($crm->role(), $task), 'Field staff sees visit, no direct deal access');
+	$crm->user->id = 5;
+	verify(!$crm->getVisit($crm->role(), $task) && !$crm->completeVisit($crm->role(), $task, 'fixture.jpg', ''), 'No direct view or completion of unassigned visit');
+	$crm->user->id = 4;
+	verify($crm->completeVisit($crm->role(), $task, 'fixture.jpg', 'Размер 4 на 5 м'), 'Assigned field staff completes visit');
+	$finished = $crm->getVisit($crm->role(), $task);
+	verify($finished['status'] === 'done' && $crm->visitEvidence($finished)['photo'] === 'fixture.jpg', 'Completion and evidence stored together');
+	verify(!$crm->completeVisit($crm->role(), $task, 'retry.jpg', ''), 'Repeated completion does not duplicate evidence');
+	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE entity_type = 'task' AND entity_id = $task AND action IN ('create', 'view_pd', 'update')")->num_rows === 4,
+		'Creation, personal-data views and completion logged');
 
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {

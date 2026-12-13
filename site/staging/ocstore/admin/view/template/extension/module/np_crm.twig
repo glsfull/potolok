@@ -1,0 +1,156 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid">
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% else %}Сделки CRM{% endif %}</h1>
+    <p>
+      {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
+      {% if role != 'accountant' %}<a class="btn btn-default" href="{{ calendar }}">Календарь</a>{% endif %}
+      {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Группы CRM</a>{% endif %}
+    </p>
+  </div></div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
+
+    {% if mode == 'settings' %}
+    <form method="post" action="{{ settings }}">
+      <p>Права доступа и изменения для маршрута <code>extension/module/np_crm</code> задаются в группах пользователей ocStore. Выберите назначение каждой группы в CRM.</p>
+      {% for code, label in roles %}
+      <div class="form-group">
+        <label for="np-crm-{{ code }}">{{ label }}</label>
+        <select class="form-control" id="np-crm-{{ code }}" name="{{ code }}">
+          <option value="0">Группа не назначена</option>
+          {% for group in groups %}<option value="{{ group.user_group_id }}"{% if mapping[code] == group.user_group_id %} selected{% endif %}>{{ group.name|e }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit">Сохранить группы</button>
+    </form>
+
+    {% elseif mode == 'deal' %}
+    <dl class="dl-horizontal">
+      <dt>Воронка</dt><dd>{{ deal.pipeline_name|e }}</dd>
+      <dt>Этап</dt><dd>{{ deal.stage_name|e }}</dd>
+      <dt>Сумма</dt><dd>{{ deal.amount|default('—') }} ₽</dd>
+      {% if role != 'accountant' %}
+      <dt>Контакт</dt><dd>{{ deal.contact_name|default('—')|e }}</dd>
+      <dt>Телефон</dt><dd>{% if deal.phone %}<a href="tel:{{ deal.phone|e }}">{{ deal.phone|e }}</a>{% else %}—{% endif %}</dd>
+      <dt>Версия согласия</dt><dd>{{ deal.consent_pd_version|default('—')|e }}</dd>
+      <dt>Адрес</dt><dd>{{ deal.address|default('—')|e }}</dd>
+      {% endif %}
+    </dl>
+    {% if manager_options %}
+    <form class="panel panel-default" method="post" action="{{ deal_url }}">
+      <div class="panel-heading">Ответственный менеджер</div>
+      <div class="panel-body">
+        <input type="hidden" name="action" value="manager">
+        <div class="form-group"><label for="np-crm-manager">Менеджер</label><select class="form-control" name="assignee" id="np-crm-manager" required>
+          <option value="">Выберите менеджера</option>
+          {% for member in manager_options %}<option value="{{ member.user_id }}"{% if deal.responsible_id == member.user_id %} selected{% endif %}>{{ member.firstname|e }} {{ member.lastname|e }}</option>{% endfor %}
+        </select></div>
+        <button class="btn btn-primary" type="submit">Назначить менеджера</button>
+      </div>
+    </form>
+    {% endif %}
+    {% if visit_options %}
+    <form class="panel panel-default" method="post" action="{{ deal_url }}">
+      <div class="panel-heading">Назначить выезд</div>
+      <div class="panel-body">
+        <input type="hidden" name="action" value="book">
+        <div class="form-group"><label for="np-crm-visit-type">Тип выезда</label><select class="form-control" name="type" id="np-crm-visit-type"><option value="measure">Замер</option><option value="install">Монтаж</option></select></div>
+        <div class="form-group"><label for="np-crm-visit-assignee">Исполнитель</label><select class="form-control" name="assignee" id="np-crm-visit-assignee" required>
+          <option value="">Выберите исполнителя</option>
+          {% for member in visit_options %}<option value="{{ member.user_id }}">{{ member.firstname|e }} {{ member.lastname|e }}</option>{% endfor %}
+        </select></div>
+        <div class="form-group"><label for="np-crm-start">Дата и время (Москва)</label><input class="form-control" id="np-crm-start" type="datetime-local" name="starts" min="{{ today }}T00:00" required></div>
+        <div class="form-group"><label for="np-crm-duration">Длительность, мин</label><input class="form-control" id="np-crm-duration" type="number" name="duration" min="15" max="720" value="60" required></div>
+        <button class="btn btn-primary" type="submit">Назначить выезд</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% elseif mode == 'calendar' %}
+    <form class="form-inline" method="get" action="index.php">
+      <input type="hidden" name="route" value="{{ crm_route }}">
+      <input type="hidden" name="user_token" value="{{ token|e }}">
+      <input type="hidden" name="section" value="calendar">
+      <a class="btn btn-default" href="{{ previous }}" aria-label="Предыдущий день">‹</a>
+      <label for="np-crm-day">День</label>
+      <input class="form-control" id="np-crm-day" type="date" name="day" value="{{ day }}" required>
+      <button class="btn btn-default" type="submit">Показать</button>
+      <a class="btn btn-default" href="{{ next }}" aria-label="Следующий день">›</a>
+    </form>
+    <h2>Выезды на {{ day }}</h2>
+    <div class="list-group">
+      {% for item in visits %}
+      <a class="list-group-item" href="{{ item.href }}">
+        <strong>{{ item.time }} · {% if item.type == 'measure' %}Замер{% else %}Монтаж{% endif %}</strong>
+        <span> №{{ item.task_id }} · {{ item.duration_min }} мин{% if item.status == 'done' %} · выполнено{% endif %}</span><br>
+        {{ item.firstname|e }} {{ item.lastname|e }}
+      </a>
+      {% else %}
+      <p>Выездов на этот день нет.</p>
+      {% endfor %}
+    </div>
+
+    {% elseif mode == 'visit' %}
+    <dl>
+      <dt>Начало</dt><dd>{{ visit.due_at|e }}</dd>
+      <dt>Длительность</dt><dd>{{ visit.duration_min }} мин</dd>
+      <dt>Адрес</dt><dd>{{ visit.address|default('—')|e }}</dd>
+      <dt>Контакт</dt><dd>{{ visit.contact_name|default('—')|e }}</dd>
+      <dt>Телефон</dt><dd>{% if visit.phone %}<a href="tel:{{ visit.phone|e }}">{{ visit.phone|e }}</a>{% else %}—{% endif %}</dd>
+      <dt>Сумма</dt><dd>{{ visit.amount|default('—') }} ₽</dd>
+    </dl>
+    {% if role != 'field' %}<p><a href="{{ deal_url }}">Открыть сделку №{{ visit.deal_id }}</a></p>{% endif %}
+    {% if evidence %}
+    <p>Выезд выполнен. <a href="{{ visit_url }}&amp;photo=1">Скачать фото</a></p>
+    {% if evidence.notes %}<p>{{ evidence.notes|e }}</p>{% endif %}
+    {% elseif can_complete %}
+    <form class="panel panel-default" method="post" action="{{ visit_url }}" enctype="multipart/form-data">
+      <div class="panel-heading">Выполнение выезда</div>
+      <div class="panel-body">
+        <div class="form-group"><label for="np-crm-photo">Фото JPEG, PNG или WebP до 6 МБ</label><input id="np-crm-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></div>
+        <div class="form-group"><label for="np-crm-notes">Размеры и заметки</label><textarea class="form-control" id="np-crm-notes" name="notes" maxlength="1000" rows="3"></textarea></div>
+        <button class="btn btn-primary" type="submit">Отметить выполненным</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% else %}
+    <form class="form-inline" method="get" action="index.php">
+      <input type="hidden" name="route" value="{{ crm_route }}">
+      <input type="hidden" name="user_token" value="{{ token|e }}">
+      <label for="np-crm-pipeline">Воронка</label>
+      <select class="form-control" id="np-crm-pipeline" name="pipeline_id">
+        {% for item in pipelines %}<option value="{{ item.pipeline_id }}"{% if pipeline == item.pipeline_id %} selected{% endif %}>{{ item.name|e }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-default" type="submit">Показать</button>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-striped">
+        <thead><tr><th>Сделка</th><th>Этап</th><th>Сумма, ₽</th><th>Создана</th></tr></thead>
+        <tbody>
+        {% for row in deals %}
+        <tr><td><a href="{{ row.href }}">№{{ row.deal_id }}</a></td><td>{{ row.stage_name|e }}</td><td>{{ row.amount|default('—') }}</td><td>{{ row.created_at|e }}</td></tr>
+        {% else %}
+        <tr><td colspan="4">Сделок нет.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if previous %}<a class="btn btn-default" href="{{ previous }}">Предыдущая страница</a>{% endif %}
+    {% if next %}<a class="btn btn-default" href="{{ next }}">Следующая страница</a>{% endif %}
+    {% endif %}
+
+    {% if estimate %}
+    <h2>Смета</h2>
+    <ul class="list-group">
+      {% for line in estimate %}
+      <li class="list-group-item">{{ line.title|e }} · {{ line.qty|e }} × {{ line.unitPrice|e }} ₽</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{{ footer }}

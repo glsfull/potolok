@@ -1,0 +1,209 @@
+<?php
+class ModelExtensionModuleNpCrm extends Model {
+	public function role() {
+		if ($this->user->hasPermission('modify', 'user/user_permission')) {
+			return 'admin';
+		}
+		$groups = (array)$this->config->get('module_np_crm_groups');
+		$group = (int)$this->user->getGroupId();
+		foreach (array('leader', 'manager', 'field', 'accountant') as $role) {
+			if ($group > 0 && $group === (int)($groups[$role] ?? 0)) {
+				return $role;
+			}
+		}
+		return '';
+	}
+
+	private function dealsScope($role) {
+		if (in_array($role, array('admin', 'leader', 'accountant'), true)) {
+			return '1=1';
+		}
+		return $role === 'manager' ? 'd.responsible_id = ' . (int)$this->user->getId() : '1=0';
+	}
+
+	private function visitsScope($role) {
+		if ($role === 'field') {
+			return 't.assignee_id = ' . (int)$this->user->getId();
+		}
+		return $role === 'accountant' ? '1=0' : $this->dealsScope($role);
+	}
+
+	public function pipelines() {
+		return $this->db->query("SELECT pipeline_id, name FROM " . DB_PREFIX . "np_crm_pipeline WHERE active = 1 ORDER BY sort, pipeline_id")->rows;
+	}
+
+	public function listDeals($role, $pipelineId, $page) {
+		$scope = $this->dealsScope($role);
+		$id = (int)$pipelineId;
+		$offset = (max(1, (int)$page) - 1) * 50;
+		return $this->db->query("SELECT d.deal_id, d.amount, d.created_at, s.name AS stage_name
+			FROM " . DB_PREFIX . "np_crm_deal d JOIN " . DB_PREFIX . "np_crm_stage s USING(stage_id)
+			WHERE $scope AND d.pipeline_id = $id ORDER BY d.deal_id DESC LIMIT 51 OFFSET $offset")->rows;
+	}
+
+	public function getDeal($role, $id) {
+		$scope = $this->dealsScope($role);
+		$id = (int)$id;
+		$deal = $this->db->query("SELECT d.deal_id, d.amount, d.address, d.calc_payload, d.responsible_id,
+				d.is_closed, s.name AS stage_name, p.name AS pipeline_name, c.name AS contact_name,
+				c.phone, c.consent_pd_version
+			FROM " . DB_PREFIX . "np_crm_deal d JOIN " . DB_PREFIX . "np_crm_stage s USING(stage_id)
+			JOIN " . DB_PREFIX . "np_crm_pipeline p ON p.pipeline_id = d.pipeline_id
+			LEFT JOIN " . DB_PREFIX . "np_crm_contact c ON c.contact_id = d.contact_id
+			WHERE $scope AND d.deal_id = $id")->row;
+		if ($deal) {
+			$this->audit('deal', $id, 'view_pd');
+		}
+		return $deal;
+	}
+
+	public function activeStaff($role) {
+		$groups = (array)$this->config->get('module_np_crm_groups');
+		$id = (int)($groups[$role] ?? 0);
+		if (!$id) {
+			return array();
+		}
+		return $this->db->query("SELECT user_id, firstname, lastname FROM " . DB_PREFIX . "user
+			WHERE user_group_id = $id AND status = 1 ORDER BY lastname, firstname, user_id")->rows;
+	}
+
+	public function assignManager($role, $dealId, $managerId) {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			return false;
+		}
+		$dealId = (int)$dealId;
+		$managerId = (int)$managerId;
+		if (!in_array($managerId, array_map('intval', array_column($this->activeStaff('manager'), 'user_id')), true)) {
+			return false;
+		}
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET responsible_id = $managerId WHERE deal_id = $dealId");
+			if ($this->db->countAffected() > 0) {
+				$this->audit('deal', $dealId, 'update', array('responsible_id' => $managerId));
+			}
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+		return true;
+	}
+
+	public function visits($role, DateTimeImmutable $day) {
+		$first = $day->format('Y-m-d 00:00:00');
+		$next = $day->modify('+1 day')->format('Y-m-d 00:00:00');
+		$scope = $this->visitsScope($role);
+		return $this->db->query("SELECT t.task_id, t.type, t.due_at, t.duration_min, t.status, d.deal_id,
+				u.firstname, u.lastname
+			FROM " . DB_PREFIX . "np_crm_task t JOIN " . DB_PREFIX . "np_crm_deal d USING(deal_id)
+			LEFT JOIN " . DB_PREFIX . "user u ON u.user_id = t.assignee_id
+			WHERE $scope AND t.type IN ('measure', 'install') AND t.status <> 'canceled'
+				AND t.due_at >= '$first' AND t.due_at < '$next' ORDER BY t.due_at, t.task_id")->rows;
+	}
+
+	public function getVisit($role, $id) {
+		$scope = $this->visitsScope($role);
+		$id = (int)$id;
+		$visit = $this->db->query("SELECT t.task_id, t.type, t.due_at, t.duration_min, t.status, d.deal_id, d.address,
+				d.amount, d.calc_payload, c.phone, c.name AS contact_name
+			FROM " . DB_PREFIX . "np_crm_task t JOIN " . DB_PREFIX . "np_crm_deal d USING(deal_id)
+			LEFT JOIN " . DB_PREFIX . "np_crm_contact c USING(contact_id)
+			WHERE $scope AND t.task_id = $id AND t.type IN ('measure', 'install') AND t.status <> 'canceled'")->row;
+		if ($visit) {
+			$this->audit('task', $id, 'view_pd');
+		}
+		return $visit;
+	}
+
+	public function completeVisit($role, $taskId, $filename, $notes) {
+		if (!in_array($role, array('admin', 'leader', 'field'), true)) {
+			return false;
+		}
+		$scope = $this->visitsScope($role);
+		$id = (int)$taskId;
+		$user = (int)$this->user->getId();
+		$this->db->query('START TRANSACTION');
+		try {
+			$task = $this->db->query("SELECT t.task_id, t.deal_id FROM " . DB_PREFIX . "np_crm_task t
+				JOIN " . DB_PREFIX . "np_crm_deal d USING(deal_id)
+				WHERE $scope AND t.task_id = $id AND t.status = 'open' AND t.type IN ('measure', 'install') FOR UPDATE")->row;
+			if (!$task) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$deal = (int)$task['deal_id'];
+			$payload = $this->db->escape(json_encode(array('task_id' => $id, 'photo' => $filename, 'notes' => $notes),
+				JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_task SET status = 'done', done_at = NOW() WHERE task_id = $id");
+			$this->db->query("INSERT INTO " . DB_PREFIX . "np_crm_activity SET deal_id = $deal, type = 'file', payload = '$payload', user_id = $user");
+			$this->audit('task', $id, 'update', array('status' => 'done'));
+			$this->db->query('COMMIT');
+			return true;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
+	public function visitEvidence($visit) {
+		$id = (int)$visit['task_id'];
+		$deal = (int)$visit['deal_id'];
+		$row = $this->db->query("SELECT payload FROM " . DB_PREFIX . "np_crm_activity WHERE deal_id = $deal AND type = 'file'
+			AND JSON_EXTRACT(payload, '$.task_id') = $id ORDER BY activity_id DESC LIMIT 1")->row;
+		return json_decode($row['payload'] ?? 'null', true);
+	}
+
+	public function book($role, $dealId, $assigneeId, $type, DateTimeImmutable $start, $duration) {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true) || !in_array($type, array('measure', 'install'), true)
+				|| $duration < 15 || $duration > 720) {
+			return false;
+		}
+		$scope = $this->dealsScope($role);
+		$dealId = (int)$dealId;
+		$assigneeId = (int)$assigneeId;
+		$duration = (int)$duration;
+		$first = $start->format('Y-m-d H:i:s');
+		$last = $start->modify("+$duration minutes")->format('Y-m-d H:i:s');
+		$lock = 'np-crm-' . substr(hash('sha256', DB_DATABASE . '/' . DB_PREFIX . '/' . $assigneeId), 0, 40);
+		if ((int)$this->db->query("SELECT GET_LOCK('$lock', 5) AS acquired")->row['acquired'] !== 1) {
+			return false;
+		}
+		try {
+			$this->db->query('START TRANSACTION');
+			$deal = $this->db->query("SELECT d.deal_id FROM " . DB_PREFIX . "np_crm_deal d WHERE $scope AND d.deal_id = $dealId AND d.is_closed = 0 FOR UPDATE")->row;
+			$staff = in_array($assigneeId, array_map('intval', array_column($this->activeStaff('field'), 'user_id')), true);
+			$overlap = $this->db->query("SELECT task_id FROM " . DB_PREFIX . "np_crm_task WHERE assignee_id = $assigneeId
+				AND status <> 'canceled' AND type IN ('measure', 'install') AND due_at < '$last'
+				AND TIMESTAMPADD(MINUTE, COALESCE(duration_min, 60), due_at) > '$first' LIMIT 1")->num_rows > 0;
+			$existing = $this->db->query("SELECT task_id FROM " . DB_PREFIX . "np_crm_task
+				WHERE deal_id = $dealId AND type = '$type' AND status = 'open' LIMIT 1")->num_rows > 0;
+			if (!$deal || !$staff || $overlap || $existing) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$title = $type === 'measure' ? 'Замер' : 'Монтаж';
+			$user = (int)$this->user->getId();
+			$this->db->query("INSERT INTO " . DB_PREFIX . "np_crm_task SET deal_id = $dealId, assignee_id = $assigneeId, type = '$type',
+				title = '$title', due_at = '$first', duration_min = $duration, created_by = $user");
+			$task = (int)$this->db->getLastId();
+			$column = $type === 'measure' ? 'measure_at' : 'install_at';
+			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET $column = '$first'" . ($type === 'measure' ? ", measurer_id = $assigneeId" : '') . " WHERE deal_id = $dealId");
+			$this->audit('task', $task, 'create', array('deal_id' => $dealId, 'assignee_id' => $assigneeId, 'type' => $type));
+			$this->db->query('COMMIT');
+			return true;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		} finally {
+			$this->db->query("SELECT RELEASE_LOCK('$lock')");
+		}
+	}
+
+	private function audit($entity, $id, $action, array $fields = array()) {
+		$user = (int)$this->user->getId();
+		$changes = $fields ? "'" . $this->db->escape(json_encode($fields, JSON_THROW_ON_ERROR)) . "'" : 'NULL';
+		$this->db->query("INSERT INTO " . DB_PREFIX . "np_audit_log SET user_id = $user, actor = 'admin',
+			module = 'np_crm', entity_type = '$entity', entity_id = $id, action = '$action', changes = $changes");
+	}
+}
