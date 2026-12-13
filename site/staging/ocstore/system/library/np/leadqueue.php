@@ -1,0 +1,223 @@
+<?php
+namespace Np;
+
+use RuntimeException;
+use Throwable;
+
+require_once __DIR__ . '/leadform.php';
+require_once __DIR__ . '/leadnotification.php';
+
+class LeadQueue {
+	private $db;
+	private $prefix;
+	private $config;
+	private $deliver;
+
+	public function __construct($db, $prefix, $config, ?callable $deliver = null) {
+		$this->db = $db;
+		$this->prefix = $prefix;
+		$this->config = $config;
+		$this->deliver = $deliver ?? array($this, 'deliverNotification');
+	}
+
+	// Вызывается в той же транзакции, что INSERT заявки и события created.
+	public function enqueue($leadId) {
+		$id = (int)$leadId;
+		$this->db->query("INSERT INTO " . $this->table('lead_queue') . " (lead_id, channel) VALUES
+			($id, 'crm'), ($id, 'email'), ($id, 'telegram')");
+	}
+
+	public function run($limit = 12) {
+		$db = $this->db;
+		$lock = $this->quote(hash('sha224', DB_DATABASE . ':' . $this->prefix . ':np_lead_queue'));
+		if ((int)$db->query("SELECT GET_LOCK($lock, 0) AS acquired")->row['acquired'] !== 1) {
+			return 0;
+		}
+		try {
+			$queue = $this->table('lead_queue');
+			$rows = $db->query("SELECT queue_id, lead_id, channel, attempts FROM $queue
+				WHERE status IN ('pending', 'retry') AND next_try_at <= NOW()
+				AND (locked_until IS NULL OR locked_until <= NOW())
+				AND channel IN ('crm', 'email', 'telegram')
+				ORDER BY next_try_at, queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
+			foreach ($rows as $job) {
+				$this->process($job);
+			}
+			return count($rows);
+		} finally {
+			$db->query("DO RELEASE_LOCK($lock)");
+		}
+	}
+
+	private function process(array $job) {
+		$db = $this->db;
+		$id = (int)$job['queue_id'];
+		$leadId = (int)$job['lead_id'];
+		$channel = $job['channel'];
+		$queue = $this->table('lead_queue');
+		if ($channel === 'telegram' && !(int)$this->config->get('np_lead_telegram_status')) {
+			$db->query("UPDATE $queue SET status = 'retry', last_error = 'Telegram disabled',
+				next_try_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE queue_id = $id");
+			return;
+		}
+		if ($channel === 'email' && trim((string)$this->config->get('np_lead_email_to')) === '') {
+			$db->query("UPDATE $queue SET status = 'retry', last_error = 'Recipient unset',
+				next_try_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE queue_id = $id");
+			return;
+		}
+		$db->query("UPDATE $queue SET locked_until = DATE_ADD(NOW(), INTERVAL 2 MINUTE) WHERE queue_id = $id");
+		$attempt = (int)$job['attempts'] + 1;
+		$lead = $db->query("SELECT * FROM " . $this->table('lead') . " WHERE lead_id = $leadId")->row;
+		if (!$lead) {
+			return;
+		}
+		if ($lead['is_spam'] || !$lead['phone'] || $lead['anonymized_at']) {
+			$db->query("UPDATE $queue SET status = 'failed', last_error = 'Lead unavailable', locked_until = NULL WHERE queue_id = $id");
+			return;
+		}
+		try {
+			$externalId = $channel === 'crm' ? $this->createDeal($leadId) : call_user_func($this->deliver, $channel, $lead);
+		} catch (Throwable $e) {
+			// Сообщения драйверов могут содержать данные клиента или параметры транспорта.
+			$delay = 60 * (2 ** min($attempt - 1, 6));
+			$status = $attempt >= 8 ? 'failed' : 'retry';
+			$this->record($leadId, $channel, 'delivery_failed', "status = '$status', attempts = $attempt,
+				last_error = 'Delivery failed', next_try_at = DATE_ADD(NOW(), INTERVAL $delay SECOND), locked_until = NULL", $id);
+			return;
+		}
+		$this->record($leadId, $channel, 'delivered', "status = 'sent', attempts = $attempt,
+			external_id = " . $this->quote($externalId) . ", sent_at = NOW(), last_error = NULL, locked_until = NULL", $id);
+	}
+
+	private function createDeal($leadId) {
+		$db = $this->db;
+		$leads = $this->table('lead');
+		$db->query('START TRANSACTION');
+		try {
+			$lead = $db->query("SELECT * FROM $leads WHERE lead_id = $leadId FOR UPDATE")->row;
+			if (!$lead || !$lead['phone'] || $lead['anonymized_at']) {
+				throw new RuntimeException('Lead unavailable');
+			}
+			if ($lead['deal_id']) {
+				$db->query('COMMIT');
+				return (string)$lead['deal_id'];
+			}
+
+			$phone = $this->quote($lead['phone']);
+			$name = $this->quote($lead['name']);
+			$version = $this->quote($lead['consent_pd_version']);
+			$at = $this->quote($lead['consent_pd_at']);
+			$contacts = $this->table('crm_contact');
+			$db->query("INSERT INTO $contacts (name, phone, consent_pd, consent_pd_version, consent_pd_at, consent_lead_id)
+				VALUES ($name, $phone, 1, $version, $at, $leadId) ON DUPLICATE KEY UPDATE
+				name = COALESCE(VALUES(name), name),
+				consent_pd = IF((consent_revoked_at IS NULL OR consent_revoked_at < VALUES(consent_pd_at))
+					AND (consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at)), 1, consent_pd),
+				consent_pd_version = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_version), consent_pd_version),
+				consent_lead_id = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_lead_id), consent_lead_id),
+				consent_revoked_at = IF(consent_revoked_at < VALUES(consent_pd_at), NULL, consent_revoked_at),
+				consent_pd_at = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_at), consent_pd_at)");
+			$contactId = (int)$db->query("SELECT contact_id FROM $contacts WHERE phone = $phone FOR UPDATE")->row['contact_id'];
+			$pipeline = in_array($lead['type'], array('b2b', 'service'), true) ? $lead['type'] : 'b2c';
+			$stage = $pipeline === 'service' ? 'request' : 'new';
+			$start = $db->query("SELECT p.pipeline_id, s.stage_id FROM " . $this->table('crm_pipeline') . " p
+				JOIN " . $this->table('crm_stage') . " s ON s.pipeline_id = p.pipeline_id
+				WHERE p.code = '$pipeline' AND p.active = 1 AND s.code = '$stage' AND s.is_won = 0 AND s.is_lost = 0")->row;
+			if (!$start) {
+				throw new RuntimeException('CRM pipeline unavailable');
+			}
+			$pipelineId = (int)$start['pipeline_id'];
+			$stageId = (int)$start['stage_id'];
+			$deals = $this->table('crm_deal');
+			$existing = $db->query("SELECT deal_id FROM $deals
+				WHERE contact_id = $contactId AND pipeline_id = $pipelineId AND is_closed = 0
+				AND created_at >= DATE_SUB(" . $this->quote($lead['created_at']) . ", INTERVAL 30 DAY)
+				ORDER BY created_at DESC, deal_id DESC LIMIT 1 FOR UPDATE")->row;
+			if ($existing) {
+				$dealId = (int)$existing['deal_id'];
+			} else {
+				$values = array(
+					'title' => 'Заявка №' . $leadId, 'amount' => $lead['calc_total'], 'calc_payload' => $lead['calc_payload'],
+					'area_m2' => $lead['area_m2'], 'address' => $lead['address'], 'metro_station_id' => $lead['metro_station_id'],
+					'yclid' => $lead['yclid'], 'ym_client_id' => $lead['ym_client_id'], 'promo_id' => $lead['promo_id'],
+					'source' => $lead['utm_source'] !== null ? mb_substr($lead['utm_source'], 0, 32, 'UTF-8') : 'site',
+					'utm' => $this->json(array_filter(array_intersect_key($lead, array_flip(array(
+						'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+					))), static function ($value) { return $value !== null && $value !== ''; })),
+				);
+				$fields = array();
+				foreach ($values as $key => $value) {
+					$fields[] = $key . ' = ' . $this->quote($value);
+				}
+				$db->query("INSERT INTO $deals SET pipeline_id = $pipelineId, stage_id = $stageId,
+					contact_id = $contactId, lead_id = $leadId, " . implode(', ', $fields));
+				$dealId = (int)$db->getLastId();
+				$db->query("INSERT INTO " . $this->table('audit_log') . "
+					SET actor = 'cron', module = 'np_crm', entity_type = 'deal', entity_id = $dealId, action = 'create'");
+			}
+			$db->query("UPDATE $leads SET deal_id = $dealId, contact_id = $contactId WHERE lead_id = $leadId");
+			$db->query("INSERT INTO " . $this->table('crm_activity') . "
+				SET deal_id = $dealId, lead_id = $leadId, contact_id = $contactId, type = 'lead'");
+			$this->event($leadId, $existing ? 'repeat' : 'deal_created', array('deal_id' => $dealId));
+			$db->query('COMMIT');
+			return (string)$dealId;
+		} catch (Throwable $e) {
+			$db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
+	public function deliverNotification($channel, array $row) {
+		$payload = json_decode($row['calc_payload'] ?? 'null', true);
+		$lead = array(
+			'type' => $row['type'], 'phone' => $row['phone'], 'name' => (string)$row['name'],
+			'comment' => (string)$row['comment'], 'calc' => $payload['display'] ?? array(),
+			'meta' => array('page_url' => $row['page_url']),
+		);
+		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url')) ?: 'Натяжные потолки';
+		$id = $row['lead_id'];
+		$letter = \NpLeadForm::mail($lead, $id, $site);
+		$details = array('address' => 'Адрес', 'preferred_time' => 'Удобное время', 'company_name' => 'Компания',
+			'email' => 'E-mail', 'area_m2' => 'Площадь, м²', 'metro_station_id' => 'ID станции метро',
+			'utm_source' => 'Источник', 'utm_medium' => 'Канал', 'utm_campaign' => 'Кампания', 'yclid' => 'yclid', 'deal_id' => 'Сделка CRM');
+		foreach ($details as $key => $label) {
+			if (!empty($row[$key])) {
+				$letter['text'] .= "\n" . $label . ': ' . $row[$key];
+			}
+		}
+		if ($channel === 'email') {
+			NpLeadNotification::email($this->config, $letter);
+			return null;
+		}
+		return NpLeadNotification::telegram($this->config, mb_substr($letter['text'], 0, 3900, 'UTF-8'));
+	}
+
+	private function record($leadId, $channel, $event, $changes, $jobId) {
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("UPDATE " . $this->table('lead_queue') . " SET $changes WHERE queue_id = $jobId");
+			$this->event($leadId, $event, array('channel' => $channel));
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
+	private function event($leadId, $type, array $payload) {
+		$this->db->query("INSERT INTO " . $this->table('lead_event') . " (lead_id, type, payload)
+			VALUES ($leadId, " . $this->quote($type) . ", " . $this->quote($this->json($payload)) . ")");
+	}
+
+	private function table($name) {
+		return "`" . $this->prefix . "np_$name`";
+	}
+
+	private function quote($value) {
+		return $value === null || $value === '' ? 'NULL' : "'" . $this->db->escape((string)$value) . "'";
+	}
+
+	private function json(array $value) {
+		return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+	}
+}

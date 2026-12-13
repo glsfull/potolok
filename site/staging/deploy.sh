@@ -27,10 +27,12 @@ DB_PREFIX="${DB_PREFIX:-stg_}"
 MY_CNF="${MY_CNF:-.np-my.cnf}"
 STORAGE_DIR="${STORAGE_DIR:-staging-storage}"
 WITH_SQL="${WITH_SQL:-0}"
+ENABLE_LEAD_QUEUE="${ENABLE_LEAD_QUEUE:-0}"
 
 [[ "$DB_PREFIX" =~ ^[a-z][a-z0-9_]*_$ ]] || { echo "DB_PREFIX: латиница и «_» на конце" >&2; exit 1; }
 case "$DB_PREFIX" in oc_|potolki_) echo "DB_PREFIX: укажите префикс стенда" >&2; exit 1 ;; esac
 case "$WITH_SQL" in 0|1) ;; *) echo "WITH_SQL — 0 или 1" >&2; exit 1 ;; esac
+case "$ENABLE_LEAD_QUEUE:$WITH_SQL" in 0:*|1:1) ;; *) echo "ENABLE_LEAD_QUEUE=1 требует WITH_SQL=1" >&2; exit 1 ;; esac
 for v in WEB_DIR DB_NAME MY_CNF STORAGE_DIR; do
   case "${!v}" in *[!A-Za-z0-9._/-]*|'') echo "$v: допустимы латиница, цифры, . _ / -" >&2; exit 1 ;; esac
 done
@@ -40,6 +42,8 @@ ARCHIVE="$(mktemp)"
 trap 'rm -rf "$STAGE" "$ARCHIVE"' EXIT
 mkdir -p "$STAGE/theme" "$STAGE/sql"
 cp -R "$HERE/theme/potolki" "$STAGE/theme/potolki"
+cp -R "$HERE/ocstore" "$STAGE/ocstore"
+cp "$HERE/server/lead-worker.php" "$STAGE/lead-worker.php"
 # Версии статики («?v=ХЕШ»), как на боевом.
 command -v node >/dev/null || { echo "нужен node (версии статики: stamp-assets.mjs)" >&2; exit 1; }
 node "$ROOT/site/production/stamp-assets.mjs" "$STAGE/theme/potolki"
@@ -47,10 +51,16 @@ node "$ROOT/site/production/build-scene.mjs" "$STAGE/potolok-v-razreze"
 sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/remove-ocstore-demo.sql" > "$STAGE/sql/remove-ocstore-demo.sql"
 sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/stage-4.sql" > "$STAGE/sql/stage-4.sql"
 if [ "$WITH_SQL" = 1 ]; then
-  for f in np-schema.sql np-seed.sql; do
+  for f in np-schema.sql np-seed.sql np-calc-prices.sql; do
     # Только имена таблиц в обратных кавычках: `oc_np_…` → `stg_np_…`.
     sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/$f" > "$STAGE/sql/$f"
   done
+  for f in potolki-frame.sql potolki-pages.sql; do
+    sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/$f" > "$STAGE/sql/$f"
+  done
+  # Регистрация модуля без предзаполнения получателей боевыми адресами.
+  sed -n '/^INSERT INTO `oc_extension`/,/^);/p' "$ROOT/site/production/sql/potolki-lead-notifications.sql" |
+    sed "s/\`oc_/\`$DB_PREFIX/g" > "$STAGE/sql/lead-notifications.sql"
 fi
 tar czf "$ARCHIVE" -C "$STAGE" .
 echo "архив: $(wc -c < "$ARCHIVE") байт"
@@ -58,7 +68,7 @@ echo "архив: $(wc -c < "$ARCHIVE") байт"
 $SSH_CMD "cd ~ && cat > .staging-deploy.tgz" < "$ARCHIVE"
 
 {
-  for v in WEB_DIR DB_NAME DB_PREFIX MY_CNF STORAGE_DIR WITH_SQL; do
+  for v in WEB_DIR DB_NAME DB_PREFIX MY_CNF STORAGE_DIR WITH_SQL ENABLE_LEAD_QUEUE; do
     printf '%s=%q\n' "$v" "${!v}"
   done
   cat <<'REMOTE'
@@ -74,6 +84,13 @@ fi
 NEW="$(mktemp -d .staging-new.XXXXXXXX)"
 trap 'rm -rf "$NEW" .staging-deploy.tgz' EXIT
 tar xzf .staging-deploy.tgz -C "$NEW"
+if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
+  grep -Eiq '^AuthType[[:space:]]+Basic([[:space:]]|$)' "$WEB_DIR/.htaccess" || { echo 'Очередь включается только на закрытом staging' >&2; exit 1; }
+  command -v crontab >/dev/null || { echo 'Для очереди нужна команда crontab на staging' >&2; exit 1; }
+fi
+PHP_BIN="$(command -v php7.4 || command -v php)"
+find "$NEW/ocstore" -type f -name '*.php' -print0 | xargs -0 -n1 "$PHP_BIN" -l
+"$PHP_BIN" -l "$NEW/lead-worker.php" > /dev/null
 mysql=(mysql --defaults-file="$MY_CNF" --default-character-set=utf8mb4 "$DB_NAME")
 marker="$STORAGE_DIR/.stage-4-stock-cleaned"
 if [ ! -f "$marker" ]; then
@@ -88,10 +105,17 @@ if [ ! -f "$marker" ]; then
   touch "$marker"
 fi
 if [ "$WITH_SQL" = 1 ]; then
-  for f in np-schema.sql np-seed.sql; do
+  for f in np-schema.sql np-seed.sql np-calc-prices.sql lead-notifications.sql; do
     "${mysql[@]}" < "$NEW/sql/$f"
     echo "SQL: $f — применён"
   done
+  if [ ! -f "$STORAGE_DIR/.stage-4-approved-pages" ]; then
+    for f in potolki-frame.sql potolki-pages.sql; do
+      "${mysql[@]}" < "$NEW/sql/$f"
+      echo "SQL: $f — применён"
+    done
+    touch "$STORAGE_DIR/.stage-4-approved-pages"
+  fi
 fi
 has_leads="$("${mysql[@]}" -N -e "SELECT COUNT(*) FROM information_schema.tables
   WHERE table_schema=DATABASE() AND table_name='${DB_PREFIX}np_lead'")"
@@ -100,6 +124,49 @@ if [ "$has_leads" = 1 ]; then
 fi
 rm -rf .staging-prev
 mkdir -p .staging-prev
+admin=''
+for candidate in "$WEB_DIR"/panel-* "$WEB_DIR"/admin; do
+  if [ -f "$candidate/config.php" ]; then admin="$candidate"; break; fi
+done
+while IFS= read -r f; do
+  from="$NEW/ocstore/$f"
+  dest="$WEB_DIR/$f"
+  if [[ "$f" == admin/* ]]; then
+    [ -n "$admin" ] || continue
+    dest="$admin/${f#admin/}"
+  fi
+  if [ -f "$dest" ]; then
+    mkdir -p ".staging-prev/ocstore/$(dirname "$f")"
+    cp -p "$dest" ".staging-prev/ocstore/$f"
+  fi
+  install -D -m 644 "$from" "$dest"
+done < <(cd "$NEW/ocstore" && find . -type f -printf '%P\n')
+install -m 600 "$NEW/lead-worker.php" "$STORAGE_DIR/np-lead-worker.php"
+
+if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
+  # Beget хранит остальные задания пользователя отдельно от этой помеченной строки.
+  if ! LC_ALL=C crontab -l > "$NEW/crontab" 2> "$NEW/cron-error"; then
+    grep -qi 'no crontab for' "$NEW/cron-error" || { cat "$NEW/cron-error" >&2; exit 1; }
+  fi
+  comment="# potolok-lead-queue $DB_PREFIX"
+  awk -v marker="$comment" 'substr($0, length($0) - length(marker) + 1) != marker' "$NEW/crontab" > "$NEW/crontab.next"
+  php_path="$(realpath "$PHP_BIN")"
+  worker="$(realpath "$STORAGE_DIR/np-lead-worker.php")"
+  site="$(realpath "$WEB_DIR")"
+  log="$(realpath "$STORAGE_DIR")/np-lead-queue.log"
+  for path in "$php_path" "$worker" "$site" "$log"; do
+    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo 'Недопустимый путь для записи в crontab' >&2; exit 1; }
+  done
+  printf '* * * * * %s %s %s >> %s 2>&1 %s\n' "$php_path" "$worker" "$site" "$log" "$comment" >> "$NEW/crontab.next"
+  crontab "$NEW/crontab.next"
+  "${mysql[@]}" <<SQL
+INSERT INTO \`${DB_PREFIX}setting\` (store_id, code, \`key\`, value, serialized)
+SELECT 0, 'np_lead', 'np_lead_queue_status', '1', 0
+WHERE NOT EXISTS (SELECT 1 FROM \`${DB_PREFIX}setting\` WHERE store_id = 0 AND \`key\` = 'np_lead_queue_status');
+UPDATE \`${DB_PREFIX}setting\` SET value = '1' WHERE store_id = 0 AND \`key\` = 'np_lead_queue_status';
+SQL
+  "$PHP_BIN" "$worker" "$site"
+fi
 THEME="$WEB_DIR/catalog/view/theme/potolki"
 if [ -d "$THEME" ]; then mv "$THEME" .staging-prev/theme-potolki; fi
 mv "$NEW/theme/potolki" "$THEME"

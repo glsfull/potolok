@@ -199,6 +199,7 @@ if (dialog && typeof dialog.showModal === 'function') {
 // ---------- калькулятор ----------
 const calcForm = $('[data-np-calc]');
 let lastCalc = null;
+let calcPricing = DEFAULT_PRICING;
 
 function readCalc() {
   const f = calcForm.elements;
@@ -238,7 +239,10 @@ function renderCalc() {
   }
   let result;
   try {
-    result = calculate(input, DEFAULT_PRICING);
+    if (input.corners > 40 || input.perimeter > 400 || input.items.spotLight > 100 || input.items.chandelier > 20 || input.items.pipe > 40) {
+      throw new RangeError();
+    }
+    result = calculate(input, calcPricing);
   } catch {
     lastCalc = null;
     total.textContent = '—';
@@ -249,7 +253,7 @@ function renderCalc() {
   total.textContent = `от ${rub(result.total)}`;
   const per = result.perimeterEstimated ? `периметр ≈ ${result.perimeter} м (для квадратной комнаты)` : `периметр ${result.perimeter} м`;
   metaEl.textContent = result.minOrderApplied
-    ? `${input.area} м², ${per}. Смета меньше минимального заказа — 15 000 ₽.`
+    ? `${input.area} м², ${per}. Смета меньше минимального заказа — ${rub(calcPricing.minOrder)}.`
     : `${input.area} м², ${per}. Точную смету посчитает замерщик.`;
   for (const line of result.lines) {
     const li = document.createElement('li');
@@ -275,6 +279,7 @@ function fillCalcFields(form) {
     calc_height_over_3m: input.heightOver3m ? '1' : '0',
     calc_area: input.area,
     calc_perimeter: result.perimeter,
+    calc_perimeter_estimated: result.perimeterEstimated ? '1' : '0',
     calc_corners: input.corners,
     calc_lights: input.items.spotLight,
     calc_chandeliers: input.items.chandelier,
@@ -298,4 +303,13 @@ if (calcForm) {
   calcForm.addEventListener('change', updateCalc);
   calcForm.addEventListener('submit', (e) => e.preventDefault());
   renderCalc();
+  fetch('index.php?route=api/np/calculator', { headers: { Accept: 'application/json' } })
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => {
+      if (data?.pricing) {
+        calcPricing = data.pricing;
+        renderCalc();
+      }
+    })
+    .catch(() => {});
 }

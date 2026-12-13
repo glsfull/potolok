@@ -16,6 +16,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+        ports:
+          - 3306/tcp
+        options: --health-cmd 'healthcheck.sh --connect --innodb_initialized' --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +35,7 @@ jobs:
           extensions: mbstring, mysqli, pdo_mysql, curl, json
           coverage: none
       - run: npm test
+      - run: node --test site/staging/tests/stage-4-lead.test.mjs
+        env:
+          NP_TEST_DB_HOST: '127.0.0.1'
+          NP_TEST_DB_PORT: ${{ job.services.mariadb.ports[3306] }}

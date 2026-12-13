@@ -16,6 +16,8 @@ class NpLeadForm {
 		'calc'     => 'calc',     // калькулятор на главной
 		'question' => 'question', // «Задать вопрос», FAQ
 		'contact'  => 'question', // страница «Контакты»
+		'b2b'      => 'b2b',
+		'service'  => 'service',
 	);
 
 	// Поля калькулятора, которые сохраняются в calc_payload: только числа и коды из списка.
@@ -142,7 +144,8 @@ class NpLeadForm {
 		foreach (self::META as $key) {
 			$value = self::clean(isset($input[$key]) ? $input[$key] : '');
 			if ($value !== '') {
-				$meta[$key] = self::cut($value, 500);
+				$limits = array('page_url' => 2048, 'referrer' => 2048, 'yclid' => 64, 'ym_client_id' => 32);
+				$meta[$key] = self::cut($value, $limits[$key] ?? 255);
 			}
 		}
 
@@ -174,7 +177,8 @@ class NpLeadForm {
 
 	/** Тема и текст письма менеджеру. В письме — полный телефон: менеджер перезванивает. */
 	public static function mail(array $lead, $id, $site) {
-		$titles = array('callback' => 'Перезвонить', 'zamer' => 'Замер', 'calc' => 'Расчёт по калькулятору', 'question' => 'Вопрос');
+		$titles = array('callback' => 'Перезвонить', 'zamer' => 'Замер', 'calc' => 'Расчёт по калькулятору',
+			'question' => 'Вопрос', 'b2b' => 'Заявка для бизнеса', 'service' => 'Сервис и гарантия');
 		$title = isset($titles[$lead['type']]) ? $titles[$lead['type']] : 'Заявка';
 		$lines = array(
 			'Заявка №' . $id . ' с сайта ' . $site . ' — ' . $title,

@@ -14,18 +14,25 @@ on:
     branches: [main]
     paths:
       - 'site/staging/theme/**'
+      - 'site/staging/ocstore/**'
       - 'site/staging/sql/**'
       - 'site/staging/deploy.sh'
+      - 'site/staging/server/lead-worker.php'
       - 'site/production/build-scene.mjs'
       - 'site/production/pages/pages.mjs'
       - 'site/production/stamp-assets.mjs'
       - 'site/production/sql/stage-4.sql'
+      - 'site/production/sql/potolki-*.sql'
       - 'examples/ceiling-3d/**'
       - 'examples/calculator/calculator.mjs'
   workflow_dispatch:
     inputs:
       with_sql:
-        description: 'Применить np-schema.sql и np-seed.sql (WITH_SQL=1)'
+        description: 'Применить схему и справочники, загрузить согласованные страницы при первом запуске'
+        type: boolean
+        default: true
+      enable_lead_queue:
+        description: 'Установить cron и включить очередь заявок на закрытом staging'
         type: boolean
         default: false
 
@@ -77,7 +84,8 @@ jobs:
       - name: Выкладка
         env:
           TARGET: ${{ secrets.BEGET_SSH_TARGET }}
-          WITH_SQL: ${{ inputs.with_sql && '1' || '0' }}
+          WITH_SQL: ${{ (github.event_name == 'push' || inputs.with_sql) && '1' || '0' }}
+          ENABLE_LEAD_QUEUE: ${{ inputs.enable_lead_queue && '1' || '0' }}
         run: |
           SSH_CMD="ssh -i $HOME/.ssh/beget -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes $TARGET" \
             site/staging/deploy.sh

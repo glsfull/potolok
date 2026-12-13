@@ -97,5 +97,6 @@ class NpLeadNotification {
 		if ($status < 200 || $status >= 300 || !is_array($data) || ($data['ok'] ?? false) !== true) {
 			throw new RuntimeException('Telegram sendMessage failed (HTTP ' . $status . ')');
 		}
+		return isset($data['result']['message_id']) ? (string)$data['result']['message_id'] : null;
 	}
 }
