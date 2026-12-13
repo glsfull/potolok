@@ -44,7 +44,7 @@ fi
 if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; fi
 `, { mode: 0o755 });
 
-  const result = spawnSync(deploy, [], {
+  const run = () => spawnSync(deploy, [], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -60,6 +60,7 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
       QUEUE_SCHEDULER: 'external',
     },
   });
+  const result = run();
   assert.equal(result.status, 0, result.stderr || result.stdout);
   for (const path of ['catalog/view/theme/potolki/template/common/home.twig', 'potolok-v-razreze/index.html', 'potolok-v-razreze/scene/app.mjs']) {
     assert.equal(statSync(join(site, path)).mode & 0o777, 0o644, path);
@@ -73,4 +74,16 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
   assert.match(sql, /SET value = '1' WHERE store_id = 0 AND `key` = 'np_lead_queue_status'/);
   assert.deepEqual(readFileSync(join(root, 'worker-args'), 'utf8').trim().split('\n'), [join(storage, 'np-lead-worker.php'), site]);
   assert.match(result.stdout, /Планировщик хостинга.*np-lead-worker\.php/);
+
+  const existingScene = join(site, 'potolok-v-razreze', 'deployed');
+  const existingTheme = join(site, 'catalog', 'view', 'theme', 'potolki', 'deployed');
+  writeFileSync(existingScene, 'previous scene');
+  writeFileSync(existingTheme, 'previous theme');
+  writeFileSync(join(bin, 'cp'), `#!/usr/bin/env bash
+if [[ "$*" == *"/.scene-next."* ]]; then exit 19; fi
+exec /bin/cp "$@"
+`, { mode: 0o755 });
+  assert.equal(run().status, 19);
+  assert.equal(readFileSync(existingScene, 'utf8'), 'previous scene');
+  assert.equal(readFileSync(existingTheme, 'utf8'), 'previous theme');
 });

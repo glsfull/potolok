@@ -81,7 +81,14 @@ if ! [ -f "$WEB_DIR/config.php" ] ||
 fi
 
 NEW="$(mktemp -d .staging-new.XXXXXXXX)"
-trap 'rm -rf "$NEW" .staging-deploy.tgz' EXIT
+theme_next=''
+scene_next=''
+cleanup() {
+  rm -rf "$NEW" .staging-deploy.tgz
+  if [ -n "$theme_next" ]; then rm -rf "$theme_next"; fi
+  if [ -n "$scene_next" ]; then rm -rf "$scene_next"; fi
+}
+trap cleanup EXIT
 tar xzf .staging-deploy.tgz -C "$NEW"
 if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
   grep -Eiq '^AuthType[[:space:]]+Basic([[:space:]]|$)' "$WEB_DIR/.htaccess" || { echo 'Очередь включается только на закрытом staging' >&2; exit 1; }
@@ -154,7 +161,6 @@ while IFS= read -r f; do
   install -D -m 644 "$from" "$dest"
 done < <(cd "$NEW/ocstore" && find . -type f -printf '%P\n')
 install -m 600 "$NEW/lead-worker.php" "$STORAGE_DIR/np-lead-worker.php"
-
 if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
   comment="# potolok-lead-queue $DB_PREFIX"
   php_path="$(realpath "$PHP_BIN")"
@@ -184,18 +190,24 @@ SQL
   "$PHP_BIN" "$worker" "$site"
 fi
 THEME="$WEB_DIR/catalog/view/theme/potolki"
-if [ -d "$THEME" ]; then mv "$THEME" .staging-prev/theme-potolki; fi
-if [ -d "$WEB_DIR/potolok-v-razreze" ]; then mv "$WEB_DIR/potolok-v-razreze" .staging-prev/; fi
+SCENE="$WEB_DIR/potolok-v-razreze"
 # Новые файлы наследуют ACL каталога сайта. Перенос распакованного архива
 # через mv оставил бы ACL домашнего каталога, где у пользователя витрины нет доступа.
-for pair in "theme/potolki:$THEME" "potolok-v-razreze:$WEB_DIR/potolok-v-razreze"; do
-  source="$NEW/${pair%%:*}"
-  target="${pair#*:}"
+theme_next="$(mktemp -d "$(dirname "$THEME")/.potolki-next.XXXXXXXX")"
+scene_next="$(mktemp -d "$WEB_DIR/.scene-next.XXXXXXXX")"
+prepare_tree() {
+  local source="$1" target="$2"
   find "$source" -type d -exec chmod 755 {} +
   find "$source" -type f -exec chmod 644 {} +
-  mkdir -m 755 "$target"
   (umask 022; cp -R --no-preserve=mode "$source/." "$target/")
-done
+  chmod 755 "$target"
+}
+prepare_tree "$NEW/theme/potolki" "$theme_next"
+prepare_tree "$NEW/potolok-v-razreze" "$scene_next"
+if [ -d "$THEME" ]; then mv "$THEME" .staging-prev/theme-potolki; fi
+if [ -d "$SCENE" ]; then mv "$SCENE" .staging-prev/; fi
+mv "$theme_next" "$THEME"
+mv "$scene_next" "$SCENE"
 # ocStore использует штатный контроллер default и выбирает дочернюю тему по отдельной настройке.
 "${mysql[@]}" <<SQL
 UPDATE \`${DB_PREFIX}setting\` SET value = 'default' WHERE store_id = 0 AND \`key\` = 'config_theme';
