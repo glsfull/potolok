@@ -971,7 +971,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Настройки синхронизации').first().json.SITE_URL + $('Настройки синхронизации').first().json.API_BASE + '/article/' + $json.article_id }}",
+        "url": "={{ $('Настройки синхронизации').first().json.SITE_URL + $('Настройки синхронизации').first().json.API_BASE + '/article&article_id=' + $json.article_id }}",
         "options": {
           "timeout": 30000
         },

@@ -481,7 +481,7 @@ return $input.all().map((i) => i.json)
   .map((r) => ({ json: { id: r.id, article_id: r.article_id } }));
 """, [660, 900])
 http('Сайт: GET /article/{id}', [880, 900], 'GET',
-     f"={{{{ {SYNC_CFG}.SITE_URL + {SYNC_CFG}.API_BASE + '/article/' + $json.article_id }}}}", SITE_AUTH)
+     f"={{{{ {SYNC_CFG}.SITE_URL + {SYNC_CFG}.API_BASE + '/article&article_id=' + $json.article_id }}}}", SITE_AUTH)
 code('Сопоставить статусы', r"""
 // Ответ сайта: { article_id, status: draft|review|published|rejected, url, published_at, reject_reason }.
 // Возвращаем только строки, статус которых изменился.

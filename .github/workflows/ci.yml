@@ -34,9 +34,10 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
-          extensions: mbstring, mysqli, pdo_mysql, curl, json
+          extensions: mbstring, mysqli, pdo_mysql, curl, json, dom
           coverage: none
       - run: npm test
+      - run: node --test site/staging/tests/blog-content.test.mjs
       - run: node --test site/staging/tests/stage-4-lead.test.mjs
         env:
           NP_TEST_DB_HOST: '127.0.0.1'

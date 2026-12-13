@@ -1280,8 +1280,8 @@ flowchart TD
 
 - **Эндпоинты:**
   - `POST /article` — создать черновик;
-  - `PATCH /article/{id}` — обновить черновик, пока он не опубликован;
-  - `GET /article/{id}` — статус и URL;
+  - `PATCH /article&article_id=<id>` — обновить черновик, пока он не опубликован;
+  - `GET /article&article_id=<id>` — статус и URL;
   - `GET /links` — whitelist внутренних URL с анкорами для промпта;
   - `GET /prices` — список плейсхолдеров цен.
 - **Ответы:**
