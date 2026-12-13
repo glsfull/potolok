@@ -75,6 +75,13 @@
         {{ column_left }}
         <article class="np-article">
           {{ description }}
+          {% if cover in ['matte', 'satin', 'glossy', 'fabric', 'float', 'shadow', 'level', 'lines', 'seamless']
+            or heading_title in ['Виды натяжных потолков', 'Цены на натяжные потолки'] %}
+          <section class="np-related-works" aria-label="Потолок в разрезе">
+            <h2>Потолок в разрезе</h2>
+            {% include 'potolki/template/np/scene.twig' %}
+          </section>
+          {% endif %}
           {% include 'potolki/template/np/related_works.twig' %}
           {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
           <section class="np-related-works" id="msd">

@@ -13,6 +13,21 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const rub = (n) => `${Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ')} ₽`;
 
+for (const scene of $$('[data-np-scene]')) {
+  const mount = $('[data-np-scene-frame]', scene);
+  scene.addEventListener('toggle', () => {
+    if (!scene.open) {
+      mount.replaceChildren();
+    } else if (!mount.firstChild) {
+      const frame = document.createElement('iframe');
+      frame.title = 'Потолок в разрезе';
+      frame.src = 'potolok-v-razreze/?mode=3d&embedded=1#ceiling3d';
+      frame.loading = 'lazy';
+      mount.append(frame);
+    }
+  });
+}
+
 // ---------- меню ----------
 const burger = $('.np-burger');
 const nav = $('#np-nav');

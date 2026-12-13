@@ -256,6 +256,11 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-demo-shot__label { position: absolute; left: 16px; bottom: 16px; padding: 8px 16px; border-radius: 999px; background: rgba(17, 20, 24, .82); font-weight: 700; font-size: 15px; }
 @keyframes np-pulse { from { box-shadow: 0 0 0 0 rgba(242, 169, 59, .65); } to { box-shadow: 0 0 0 18px rgba(242, 169, 59, 0); } }
 .np-sec--3d .np-mini-steps { margin: 0 0 20px; }
+.np-scene { margin-top: 24px; }
+.np-scene summary { cursor: pointer; font-weight: 700; }
+.np-scene p { margin: 12px 0; }
+.np-scene iframe { display: block; width: 100%; height: clamp(410px, 72vh, 680px); border: 0; border-radius: 12px; }
+.np-sec--3d .np-scene a { color: #fff; }
 /* Фото того же размера, что соседний блок (замечание заказчика 03.12.2026, 09:56: «Свет и дополнительные
    работы», «3D-примерочная потолка» — «изображение должно быть равному размеру как и блок»). Колонки
    тянутся на высоту строки сетки, а фото лежит в своей колонке абсолютно и обрезается по object-fit: cover —

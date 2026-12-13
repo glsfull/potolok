@@ -14,6 +14,10 @@ import { DEFAULT_PRICING } from '../calculator/calculator.mjs';
 
 const $ = (id) => document.getElementById(id);
 const storefront = document.body.hasAttribute('data-storefront');
+const params = new URLSearchParams(location.search);
+const embedded = storefront && params.get('embedded') === '1';
+document.documentElement.classList.toggle('is-embedded', embedded);
+let pricing = DEFAULT_PRICING;
 const calculatorHref = storefront ? '../index.php?route=common/home#calc' : '/kalkulyator/';
 const measurementHref = storefront ? '../index.php?route=common/home#zamer' : '#zamer';
 const el = (tag, cls, attrs = {}) => {
@@ -38,7 +42,6 @@ if (errors.length) {
   throw new Error(errors.join('; '));
 }
 
-const params = new URLSearchParams(location.search);
 const posterStep = cfg.steps.find((s) => s.id === params.get('poster'));
 const posterUrl = (id) => new URL(`./posters/${id}.webp`, import.meta.url).href;
 const hasWebgl = () => {
@@ -51,7 +54,7 @@ const hasWebgl = () => {
 const mode = params.get('mode');
 // Фото-режим — по умолчанию, когда у шагов есть фото (validateConfig требует фото у всех шагов или ни у одного).
 const photoMode = !posterStep && !mode && cfg.steps.every((s) => s.photo);
-const reason = mode === '3d' || posterStep || photoMode ? null : fallbackReason({
+const reason = posterStep || photoMode ? null : fallbackReason({
   forced2d: mode === '2d',
   supports3d: hasWebgl(),
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -92,7 +95,7 @@ function openCard(h, from) {
   $('cardKind').textContent = KIND_LABELS[h.kind];
   $('cardTitle').textContent = h.title;
   $('cardText').textContent = h.text;
-  $('cardPrice').textContent = priceLabel(DEFAULT_PRICING, h.priceCode);
+  $('cardPrice').textContent = priceLabel(pricing, h.priceCode);
   $('cardMore').href = h.storefrontUrl ?? h.url;
   if (storefront) {
     $('cardCalc').href = calculatorHref;
@@ -137,7 +140,7 @@ const dots = cfg.steps.map((s) => {
 function setTexture(t) {
   texture = t;
   for (const b of $('textures').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.texture === t));
-  $('texturePrice').textContent = `${cfg.film}, ${priceLabel(DEFAULT_PRICING, `canvas.${t}`)}`;
+  $('texturePrice').textContent = `${cfg.film}, ${priceLabel(pricing, `canvas.${t}`)}`;
   room?.setTexture(t);
   onTexture(t);
 }
@@ -299,6 +302,7 @@ function startPhoto() {
 // ---------- 2D-вариант: постер шага (снят с той же 3D-сцены) и те же точки поверх ----------
 function start2d(why) {
   document.documentElement.classList.add('is-2d');
+  document.documentElement.dataset.mode = '2d';
   tracker.fallback(why);
   const section = $('ceiling3d');
   section.style.height = '';
@@ -397,6 +401,7 @@ async function start3d() {
   scroll.update();
   immediate = false;
   viewport.classList.add('is-ready');
+  document.documentElement.dataset.mode = '3d';
   poster.hidden = true;
 }
 
@@ -414,4 +419,23 @@ if (posterStep) await makePoster(posterStep);
 else if (photoMode) startPhoto();
 else if (reason) start2d(reason);
 else await start3d();
+if (embedded) {
+  for (const link of document.querySelectorAll('a[href^="../"]')) link.target = '_top';
+  $('cardMore').target = '_top';
+  $('cardCalc').target = '_top';
+}
+if (storefront) {
+  fetch('../index.php?route=api/np/calculator', { headers: { Accept: 'application/json' } })
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => {
+      if (!data?.pricing) return;
+      pricing = data.pricing;
+      $('texturePrice').textContent = `${cfg.film}, ${priceLabel(pricing, `canvas.${texture}`)}`;
+      if (!$('card').hidden) {
+        const hotspot = cfg.hotspots.find((item) => item.code === $('card').dataset.code);
+        if (hotspot) $('cardPrice').textContent = priceLabel(pricing, hotspot.priceCode);
+      }
+    })
+    .catch(() => { /* Согласованный прайс остаётся доступен при сбое API. */ });
+}
 document.documentElement.dataset.ready = 'true';
