@@ -347,15 +347,29 @@ TOPICS = [
 BLOG_HEADER = ['id', 'status', 'publish_week', 'category', 'title', 'main_keyword', 'secondary_keywords', 'intent', 'target_url',
                'extra_links', 'target_chars', 'notes', 'article_id', 'admin_url', 'uniqueness', 'published_url', 'published_at', 'last_error']
 START = dt.date(2027, 4, 19)  # неделя запуска сайта по 2.7.2 (2027-W16)
-# Ритм публикации по 2.5.2 (решение заказчика: 360 тем): (недель, статей в неделю).
-# Недели 1–8 — 2 статьи, 9–48 — 3 статьи, 49–104 — 4 статьи: 16 + 120 + 224 = 360 тем за 24 месяца.
-RHYTHM = [(8, 2), (40, 3), (56, 4)]
+# Ритм публикации по 2.5.2: 16 + 120 + 364 = 500 тем на 139 недель.
+RHYTHM = [(8, 2), (40, 3), (91, 4)]
 READY_WEEKS = 8  # темы первых 8 недель сразу в статусе ready, остальные — planned
 
 
+def stage4_topics():
+    groups = []
+    for line in pathlib.Path(__file__).with_name('blog_topics_stage4.txt').read_text(encoding='utf-8').splitlines():
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('['):
+            category, url, extra, intent = line[1:-1].split('|')
+            groups.append([])
+            continue
+        title, keyword, secondary, notes = line.split('|')
+        groups[-1].append((category, title, keyword, secondary, intent, url, extra, 7800, notes))
+    # Чередуем интенты и рубрики на новых неделях, сохраняя исходные слоты 1–360.
+    return [topic for row in zip(*groups, strict=True) for topic in row]
+
+
 def build_blog():
-    topics = TOPICS + EXTRA_TOPICS
-    assert len(topics) == sum(w * n for w, n in RHYTHM) == 360, len(topics)
+    topics = TOPICS + EXTRA_TOPICS + stage4_topics()
+    assert len(topics) == sum(w * n for w, n in RHYTHM) == 500, len(topics)
     rows, idx, week = [], 0, 0
     for weeks, per_week in RHYTHM:
         for _ in range(weeks):
@@ -363,7 +377,7 @@ def build_blog():
             for _ in range(per_week):
                 cat, title, kw, sec, intent, url, extra, chars, notes = topics[idx]
                 status = 'ready' if week < READY_WEEKS else 'planned'
-                rows.append([f'BLOG-{idx + 1:03d}', status, f'{iso[0]}-W{iso[1]:02d}', cat, title, kw, sec, intent, url, extra, chars,
+                rows.append([f'BLOG-{idx + 1:03d}', status, f'{iso[0]}-W{iso[1]:02d}', cat, title, kw, sec, intent, url, extra, max(7000, chars),
                              notes, '', '', '', '', '', ''])
                 idx += 1
             week += 1

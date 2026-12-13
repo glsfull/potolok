@@ -117,10 +117,13 @@ const BLOG_HEADER = ['id', 'status', 'publish_week', 'category', 'title', 'main_
 const blogText = read('docs/appendix/blog-topics.csv');
 check(parseRows(blogText)[0].join() === BLOG_HEADER.join(), 'blog-topics.csv: заголовок не совпадает с 2.12.2');
 const blog = parseCsv(blogText);
+check(blog.length === 500, `blog-topics.csv: нужно 500 тем, найдено ${blog.length}`);
 const STATUSES = ['planned', 'ready', 'generating', 'review', 'published', 'rejected', 'error'];
 const blogCategories = new Set([...siteMap.matchAll(/`\/blog\/([a-z0-9-]+)\/`/g)].map((m) => m[1]));
 const ids = new Set();
 const keys = new Set();
+const blogTitles = new Set();
+const normalizeKeyword = (value) => value.toLowerCase().replace(/ё/g, 'е').trim().replace(/\s+/g, ' ');
 blog.forEach((r, i) => {
   const at = `blog-topics.csv:${i + 2}`;
   check(/^BLOG-\d{3}$/.test(r.id) && !ids.has(r.id), `${at}: id «${r.id}» неверный или повторяется`);
@@ -128,16 +131,20 @@ blog.forEach((r, i) => {
   check(STATUSES.includes(r.status), `${at}: статус «${r.status}»`);
   check(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(r.publish_week), `${at}: publish_week «${r.publish_week}»`);
   check(blogCategories.has(r.category), `${at}: категории /blog/${r.category}/ нет в карте 2.3.3`);
-  check(r.title && r.main_keyword, `${at}: пустой title или main_keyword`);
-  check(!keys.has(r.main_keyword), `${at}: main_keyword «${r.main_keyword}» повторяется (каннибализация)`);
-  keys.add(r.main_keyword);
+  check(r.title && r.main_keyword && r.secondary_keywords, `${at}: нужны заголовок, основной и сопутствующие ключи`);
+  const title = normalizeKeyword(r.title);
+  const keyword = normalizeKeyword(r.main_keyword);
+  check(!blogTitles.has(title), `${at}: заголовок «${r.title}» повторяется`);
+  check(!keys.has(keyword), `${at}: main_keyword «${r.main_keyword}» повторяется (каннибализация)`);
+  blogTitles.add(title);
+  keys.add(keyword);
   check(!queries.has(r.main_keyword), `${at}: main_keyword «${r.main_keyword}» уже закреплён за коммерческой страницей ядра`);
   check(['informational', 'commercial-informational'].includes(r.intent), `${at}: intent «${r.intent}»`);
   check(coreUrls.has(r.target_url), `${at}: target_url ${r.target_url} нет в семантическом ядре`);
   for (const u of r.extra_links.split(';').map((s) => s.trim()).filter(Boolean)) {
     check(mapUrls.has(u), `${at}: extra_links ${u} нет в карте 2.3.3`);
   }
-  check(/^\d+$/.test(r.target_chars) && +r.target_chars >= 3000 && +r.target_chars <= 12000, `${at}: target_chars «${r.target_chars}»`);
+  check(/^\d+$/.test(r.target_chars) && +r.target_chars >= 7000 && +r.target_chars <= 12000, `${at}: target_chars «${r.target_chars}»`);
 });
 const sortedWeeks = blog.map((r) => r.publish_week);
 check(sortedWeeks.join() === [...sortedWeeks].sort().join(), 'blog-topics.csv: темы должны идти по publish_week');

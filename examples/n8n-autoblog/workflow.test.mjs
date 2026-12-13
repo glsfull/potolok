@@ -105,8 +105,12 @@ const allowedLinks = [lightingTopic.target_url, ...lightingTopic.extra_links.spl
 const ctx = { topic: lightingTopic, job_id: `BLOG-032-${settings.PROMPT_VERSION}`, allowedLinks, placeholders: ['{{price:spot}}'], attempt: 1, remarks: [] };
 
 function article(overrides = {}) {
-  const para = 'Количество точечных светильников зависит от площади, высоты потолка и задачи освещения в комнате. '.repeat(15);
-  const sections = Array.from({ length: 5 }, (_, i) => `<h2>Раздел ${i + 1}</h2><p>${para}</p>`).join('');
+  const sections = ['гостиная', 'коридор', 'кухня', 'спальня', 'ванная'].map((room, i) => {
+    const para = `Проверяем схему для зоны «${room}». ` +
+      'Сначала по плану помещения отмечаем мебель и делим комнату на зоны. '.repeat(20);
+    const title = i === 0 ? 'Сколько светильников нужно на натяжной потолок' : room;
+    return `<h2>${title}</h2><p>${para}</p>`;
+  }).join('');
   const html = [
     '<p>Сколько светильников нужно на натяжной потолок, зависит от площади: ориентир — один светильник на 1,5–2 м².</p>',
     sections,
@@ -122,6 +126,7 @@ function article(overrides = {}) {
     lead: 'Сколько светильников нужно на натяжной потолок — считаем по площади.',
     html,
     faq: [{ q: '1', a: '1' }, { q: '2', a: '2' }, { q: '3', a: '3' }],
+    image_hints: ['Общий вид гостиной', 'План зон света', 'Отступы в коридоре', 'Крепление закладной', 'Светильник в ванной'],
     ...overrides,
   };
 }
@@ -144,6 +149,19 @@ test('QC-1: корректная статья проходит и учитыва
   assert.equal(r.ok, true);
   assert.equal(Object.values(store.tokens)[0], 9000);
   assert.equal(r.ctx.tokens_out, 6000);
+});
+
+test('QC-1: подписи и FAQ не заменяют основной текст, одинаковые изображения не засчитываются', () => {
+  const a = article();
+  const short = qc1({
+    ...a,
+    html: `<p>Короткий текст.</p><figure><figcaption>${a.html.replace(/<[^>]+>/g, ' ')}</figcaption></figure>`,
+    image_hints: ['Общий вид гостиной', 'общий вид гостиной!', ...a.image_hints.slice(1, 4)],
+  });
+  assert.ok(short.remarks.some((item) => item.includes('минимум 1 100')));
+  assert.ok(short.remarks.some((item) => item.includes('5 разных заданий')));
+  const repeated = qc1({ ...a, html: a.html + a.html.match(/<p>[^<]+<\/p>/)[0] });
+  assert.ok(repeated.remarks.includes('Повторяются абзацы'));
 });
 
 test('QC-1: нарушения возвращаются списком замечаний', () => {

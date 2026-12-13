@@ -94,7 +94,7 @@ node('Настройки', 'n8n-nodes-base.set', 3.4, {'assignments': {'assignme
         ('TOPICS_SHEET_TAB', 'topics', 'string'),
         ('LLM_BASE_URL', 'https://api.deepseek.com', 'string'),
         ('LLM_MODEL', 'deepseek-chat', 'string'),
-        ('PROMPT_VERSION', 'blog-v3', 'string'),
+        ('PROMPT_VERSION', 'blog-v4', 'string'),
         ('MIN_UNIQUENESS', 85, 'number'),
         ('MAX_ATTEMPTS', 3, 'number'),
         ('MONTHLY_TOKEN_BUDGET', 2000000, 'number'),
@@ -209,16 +209,20 @@ const system = [
   'Требования:',
   '- Ответ на главный вопрос — в первых двух предложениях.',
   '- Структура: 4–10 разделов H2, при необходимости H3; минимум 1 таблица и 1 список. H1 в html не пиши.',
+  '- Основной текст статьи: от 1 100 слов (5 минут при 220 словах в минуту). Не включай в подсчёт FAQ, подписи и плейсхолдеры.',
+  '- Дай сценарий из реального ремонта с исходными условиями, выбором и проверкой результата. Покажи, как читателю применить советы к своей комнате. Убирай повторы, общие вступления и неподтверждённые обещания.',
   `- Основной ключ «${t.main_keyword}» — в H1, первом абзаце и одном H2; дополнительные ключи — по одному разу, в естественной форме.`,
   `- Никаких конкретных цен числом: вместо них используй плейсхолдеры из списка ${ctx.placeholders.join(', ') || '{{price:matte}}'}.`,
   `- Ссылки только из списка ${ctx.allowedLinks.join(', ')}, 2–5 штук, с естественными анкорами, href — относительный путь.`,
   '- Не выдумывай гарантийные сроки, бренды, нормативы и статистику. Если факт неизвестен, пиши общо.',
   '- Тон — экспертный и дружелюбный; допускается максимум одна лёгкая шутка.',
   '- Верни строго JSON по схеме: {"h1","meta_title","meta_description","lead","html","faq":[{"q","a"}],"tags":[],"image_hints":[]}.',
+  '- В image_hints дай минимум 5 разных заданий редактору на изображения: объект, ракурс или детали схемы и раздел статьи. Не вставляй непроверенные img и ссылки на картинки в HTML.',
   '- meta_title не длиннее 70 символов, meta_description не длиннее 160 символов.',
 ].join('\n');
 const user = [
   `Тема: ${t.title}`,
+  `Интент и заметки редактора: ${t.intent || ''}; ${t.notes || ''}`,
   `Целевой объём: ${t.target_chars} знаков без пробелов (±20%)`,
   `План: ${JSON.stringify(ctx.plan)}`,
   ctx.remarks.length ? `Исправь замечания предыдущей попытки:\n- ${ctx.remarks.join('\n- ')}` : '',
@@ -266,6 +270,20 @@ try {
 if (a) {
   const html = String(a.html || '');
   const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const body = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(figure|figcaption|script|style|template|h[1-6])\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]*>|\{\{[^}]+\}\}|&(?:#\w+|\w+);/g, ' ');
+  const words = (body.match(/\p{L}[\p{L}\p{M}]*(?:[-‑]\p{L}[\p{L}\p{M}]*)*/gu) || []).length;
+  if (words < 1100) remarks.push(`Основной текст: ${words} слов, нужно минимум 1 100`);
+  const paragraphs = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((m) => m[1].replace(/<[^>]*>/g, ' ').toLowerCase().replace(/\s+/g, ' ').trim())
+    .filter((p) => p.length >= 40);
+  if (new Set(paragraphs).size < paragraphs.length) remarks.push('Повторяются абзацы');
+  const imageHints = Array.isArray(a.image_hints) ? a.image_hints : [];
+  const distinctHints = new Set(imageHints.filter((hint) => typeof hint === 'string')
+    .map((hint) => hint.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).filter(Boolean));
+  if (distinctHints.size < 5) remarks.push('Нужно минимум 5 разных заданий на изображения');
   const chars = plain.replace(/\s/g, '').length;
   const target = Number(t.target_chars) || 7000;
   if (chars < target * 0.8 || chars > target * 1.2) {
@@ -286,6 +304,9 @@ if (a) {
   if (!hasKey(a.h1)) remarks.push('Основной ключ не найден в h1');
   if (!hasKey(a.meta_title)) remarks.push('Основной ключ не найден в meta_title');
   if (!hasKey(`${a.lead || ''} ${firstP}`)) remarks.push('Основной ключ не найден в первом абзаце');
+  if (![...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].some((m) => hasKey(m[1]))) {
+    remarks.push('Основной ключ не найден в H2');
+  }
 
   if (!a.meta_title || a.meta_title.length > 70) remarks.push('meta_title пустой или длиннее 70 символов');
   if (!a.meta_description || a.meta_description.length > 160) remarks.push('meta_description пустой или длиннее 160 символов');
