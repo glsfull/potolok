@@ -46,6 +46,18 @@ class ControllerApiNpLead extends Controller {
 			return $this->reply(422, array('ok' => false, 'errors' => $check['errors'], 'message' => 'Проверьте поля формы.'), $wantsJson);
 		}
 
+		$queued = (bool)$this->config->get('np_lead_queue_status');
+		if ($queued) {
+			try {
+				$lead = $this->prepareQueuedLead($lead, $input);
+			} catch (DomainException $e) {
+				return $this->reply(422, array('ok' => false, 'message' => 'Проверьте параметры расчёта и повторите отправку.'), $wantsJson);
+			} catch (Throwable $e) {
+				$this->log->write('np lead: server estimate unavailable');
+				return $this->reply(500, array('ok' => false, 'message' => 'Не удалось рассчитать стоимость. Позвоните нам, пожалуйста.'), $wantsJson);
+			}
+		}
+
 		$ip = isset($server['REMOTE_ADDR']) ? $server['REMOTE_ADDR'] : '';
 		$salt = $this->salt();
 		$ipHash = hash_hmac('sha256', $ip, $salt);
@@ -61,9 +73,15 @@ class ControllerApiNpLead extends Controller {
 
 		$id = null;
 		try {
-			$id = $this->save($lead, $check['spam'], $ipHash, $server);
+			$id = $queued ? $this->saveQueued($lead, $check['spam'], $ipHash, $server)
+				: $this->save($lead, $check['spam'], $ipHash, $server);
 		} catch (Exception $e) {
-			$this->log->write('np lead: save failed: ' . $e->getMessage());
+			$this->log->write('np lead: save failed');
+		}
+		if ($queued) {
+			return $id === null
+				? $this->reply(500, array('ok' => false, 'message' => 'Не получилось сохранить заявку. Позвоните нам, пожалуйста.'), $wantsJson)
+				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
 		}
 
 		$emailSent = false;
@@ -163,7 +181,14 @@ class ControllerApiNpLead extends Controller {
 		$m = function ($k) use ($meta, $s) {
 			return $s(isset($meta[$k]) ? $meta[$k] : null);
 		};
-		$area = isset($lead['calc']['area']) ? (float)$lead['calc']['area'] : null;
+		$area = $lead['quote']['input']['area'] ?? ($lead['calc']['area'] ?? ($lead['area_m2'] ?? null));
+		$payload = $lead['quote'] ?? $lead['calc'];
+		$extra = array();
+		foreach (array('address', 'email', 'preferred_time', 'company_name', 'metro_station_id') as $field) {
+			if (array_key_exists($field, $lead)) {
+				$extra[] = $field . ' = ' . $s($lead[$field]) . ',';
+			}
+		}
 		$agent = isset($server['HTTP_USER_AGENT']) ? substr(NpLeadForm::clean($server['HTTP_USER_AGENT']), 0, 512) : null;
 		$db->query("INSERT INTO `" . DB_PREFIX . "np_lead` SET
 			uuid = " . $s(NpLeadForm::uuid()) . ",
@@ -175,8 +200,10 @@ class ControllerApiNpLead extends Controller {
 			name = " . $s($lead['name']) . ",
 			phone = " . $s($lead['phone']) . ",
 			comment = " . $s($lead['comment']) . ",
+			" . implode(' ', $extra) . "
 			area_m2 = " . ($area === null ? 'NULL' : "'" . $area . "'") . ",
-			calc_payload = " . ($lead['calc'] ? $s(json_encode($lead['calc'])) : 'NULL') . ",
+			calc_payload = " . ($payload ? $s(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) : 'NULL') . ",
+			calc_total = " . $s($lead['quote']['estimate']['total'] ?? null) . ",
 			page_url = " . $m('page_url') . ", referrer = " . $m('referrer') . ",
 			utm_source = " . $m('utm_source') . ", utm_medium = " . $m('utm_medium') . ", utm_campaign = " . $m('utm_campaign') . ",
 			utm_content = " . $m('utm_content') . ", utm_term = " . $m('utm_term') . ", yclid = " . $m('yclid') . ", ym_client_id = " . $m('ym_client_id') . ",
@@ -187,6 +214,47 @@ class ControllerApiNpLead extends Controller {
 		$id = (int)$db->getLastId();
 		$db->query("INSERT INTO `" . DB_PREFIX . "np_lead_event` SET lead_id = " . $id . ", `type` = " . ($spam ? "'spam'" : "'created'") . ", status_to = " . ($spam ? "'spam'" : "'new'"));
 		return $id;
+	}
+
+	private function prepareQueuedLead(array $lead, array $post) {
+		if ($lead['type'] === 'calc' && ($post['calc_area'] ?? '') !== '') {
+			require_once DIR_SYSTEM . 'library/np/calculator.php';
+			$input = \Np\Calculator::fromLead($post);
+			$pricing = \Np\Calculator::pricing($this->db, DB_PREFIX);
+			$estimate = \Np\Calculator::calculate($input, $pricing);
+			$lead['calc']['perimeter'] = $estimate['perimeter'];
+			$lead['calc']['estimate'] = $estimate['total'];
+			$lead['quote'] = array('v' => 2, 'currency' => $pricing['currency'], 'input' => $input,
+				'estimate' => $estimate, 'display' => $lead['calc']);
+		} else {
+			$lead['calc'] = array();
+		}
+		foreach (array('address' => 255, 'preferred_time' => 64, 'company_name' => 255) as $field => $limit) {
+			$lead[$field] = mb_substr(NpLeadForm::clean($post[$field] ?? ''), 0, $limit, 'UTF-8');
+		}
+		$lead['email'] = filter_var($post['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: null;
+		$area = $post['area_m2'] ?? '';
+		$lead['area_m2'] = is_numeric($area) && $area > 0 && $area <= 999999 ? (float)$area : null;
+		$metroId = (int)($post['metro_station_id'] ?? 0);
+		$lead['metro_station_id'] = $metroId > 0 && $this->db->query("SELECT station_id FROM `" . DB_PREFIX
+			. "np_metro_station` WHERE station_id = " . $metroId)->num_rows ? $metroId : null;
+		return $lead;
+	}
+
+	private function saveQueued(array $lead, array $spam, $ipHash, array $server) {
+		require_once DIR_SYSTEM . 'library/np/leadqueue.php';
+		$this->db->query('START TRANSACTION');
+		try {
+			$id = $this->save($lead, $spam, $ipHash, $server);
+			if (!$spam) {
+				(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->enqueue($id);
+			}
+			$this->db->query('COMMIT');
+			return $id;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
 	}
 
 	private function notifyEmail(array $lead, $id) {
@@ -216,7 +284,7 @@ class ControllerApiNpLead extends Controller {
 			$text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
 		}
 		try {
-			NpLeadNotification::telegram($this->config, $text);
+			NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone']);
 			$ok = true;
 		} catch (Throwable $e) {
 			$this->log->write('np lead: Telegram failed: ' . $e->getMessage());

@@ -1,4 +1,5 @@
 {{ header }}
+{% include 'potolki/template/np/seo.twig' %}
 {# potolki, этап 2: страница «Информации» — виды потолков, помещения, цены, гарантия, районы и др.
    (тексты — site/production/pages/pages.mjs → sql/potolki-pages.sql). Справа — заявка на замер
    (форма из np/lead_form.twig) и ссылки по разделам; модули макета (column_left/right) выводятся.
@@ -55,6 +56,12 @@
   'spare': 'Кухня с ровным белым потолком'
 } %}
 {% set cover = covers[heading_title] is defined ? covers[heading_title] : '' %}
+{% set scene_steps = {matte: 'canvas', satin: 'canvas', glossy: 'canvas', fabric: 'canvas',
+  float: 'floating', shadow: 'baguette', level: 'room', lines: 'room', seamless: 'baguette',
+  lighting: 'room', detector: 'room'} %}
+{% set scene_points = {matte: 'canvas', satin: 'canvas', glossy: 'canvas', fabric: 'descor',
+  float: 'floatingProfile', shadow: 'shadowProfile', level: 'secondLevel', lines: 'lightLine',
+  seamless: 'seamlessProfile', lighting: 'spot', detector: 'smokeDetector'} %}
 <main id="content" class="np-page">
   <div class="container">
     <ul class="breadcrumb">
@@ -75,6 +82,13 @@
         {{ column_left }}
         <article class="np-article">
           {{ description }}
+          {% if scene_steps[cover] is defined or heading_title in ['Виды натяжных потолков', 'Цены на натяжные потолки'] %}
+          <section class="np-related-works" aria-label="Потолок в разрезе">
+            <h2>Потолок в разрезе</h2>
+            {% include 'potolki/template/np/scene.twig' with {step: scene_steps[cover]|default(''),
+              point: scene_points[cover]|default(''), texture: cover in ['matte', 'satin', 'glossy'] ? cover : ''} %}
+          </section>
+          {% endif %}
           {% include 'potolki/template/np/related_works.twig' %}
           {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
           <section class="np-related-works" id="msd">

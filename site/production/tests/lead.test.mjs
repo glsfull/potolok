@@ -225,7 +225,9 @@ test('api/np/lead: отказ PHP mail фиксируется, настроен�
   assert.ok(r.queries.some(q => q.includes("'delivered'") && q.includes('telegram')));
   assert.deepEqual(r.telegram.map(call => call.url), ['https://api.telegram.org/bot123:fake_test/sendMessage']);
   assert.equal(r.telegram[0].fields.chat_id, config.np_lead_telegram_chat_id);
-  assert.match(r.telegram[0].fields.text, /Новая заявка №42/);
+  assert.equal(r.telegram[0].fields.text, 'Новая заявка №42\nТелефон: +7 (***) ***-**-67');
+  const confirmed = controller(SERVER, POST, 1, { ...config, np_lead_telegram_pd_confirmed: '1' });
+  assert.match(confirmed.telegram[0].fields.text, /Телефон: \+7 \(916\) 123-45-67/);
 
   const denied = controller(SERVER, POST, 1, config, false, true);
   assert.equal(body(denied).id, 42);
@@ -317,6 +319,7 @@ test('админка: пустой токен сохраняет действу�
   assert.equal(saved.success, 'text_success');
   assert.deepEqual(saved.writes.np_lead_telegram, {
     np_lead_telegram_status: 1,
+    np_lead_telegram_pd_confirmed: 0,
     np_lead_telegram_bot_token: config.np_lead_telegram_bot_token,
     np_lead_telegram_chat_id: '-100456',
   });

@@ -14,6 +14,10 @@ import { DEFAULT_PRICING } from '../calculator/calculator.mjs';
 
 const $ = (id) => document.getElementById(id);
 const storefront = document.body.hasAttribute('data-storefront');
+const params = new URLSearchParams(location.search);
+const embedded = storefront && params.get('embedded') === '1';
+document.documentElement.classList.toggle('is-embedded', embedded);
+let pricing = DEFAULT_PRICING;
 const calculatorHref = storefront ? '../index.php?route=common/home#calc' : '/kalkulyator/';
 const measurementHref = storefront ? '../index.php?route=common/home#zamer' : '#zamer';
 const el = (tag, cls, attrs = {}) => {
@@ -28,19 +32,52 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 window.__ceiling3dEvents = [];
 const tracker = createTracker((goal, params) => {
   window.__ceiling3dEvents.push({ goal, params });
-  if (typeof window.ym === 'function') window.ym(window.YM_COUNTER, 'reachGoal', goal, params);
+  if (embedded && window.parent !== window) window.parent.postMessage({ goal, params }, location.origin);
+  else if (typeof window.ym === 'function') window.ym(window.YM_COUNTER, 'reachGoal', goal, params);
 });
 
-const cfg = await (await fetch(new URL('./scene-config.json', import.meta.url))).json();
-const errors = validateConfig(cfg, DEFAULT_PRICING);
+const configRequest = fetch(new URL('./scene-config.json', import.meta.url)).then((response) => response.json());
+const sceneRequest = storefront ? loadStorefrontScene() : null;
+let cfg = await configRequest;
+const storefrontScene = await sceneRequest;
+if (storefrontScene?.pricing) {
+  const overrides = new Map((storefrontScene.hotspots || []).map((point) => [point.code, point]));
+  const hotspots = cfg.hotspots.map((point) => {
+    const saved = overrides.get(point.code);
+    if (!saved) return point;
+    return { ...point, title: saved.title || point.title, text: saved.text || point.text,
+      left: Number(saved.pos_left), top: Number(saved.pos_top), priceCode: saved.price_code };
+  });
+  const configured = { ...cfg, hotspots };
+  if (!validateConfig(configured, storefrontScene.pricing).length) {
+    cfg = configured;
+    pricing = storefrontScene.pricing;
+  }
+}
+const errors = validateConfig(cfg, pricing);
 if (errors.length) {
   document.body.insertAdjacentHTML('afterbegin', `<pre role="alert">Ошибки конфигурации:\n${errors.join('\n')}</pre>`);
   throw new Error(errors.join('; '));
 }
 
-const params = new URLSearchParams(location.search);
 const posterStep = cfg.steps.find((s) => s.id === params.get('poster'));
+const entryStep = cfg.steps.find((s) => s.id === params.get('step') || location.hash === `#step-${s.id}`);
+const entryPoint = cfg.hotspots.find((h) => h.code === params.get('point') && h.steps.includes(entryStep?.id));
 const posterUrl = (id) => new URL(`./posters/${id}.webp`, import.meta.url).href;
+async function loadStorefrontScene() {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch('../index.php?route=api/np/calculator&view=scene', {
+      headers: { Accept: 'application/json' }, signal: controller.signal,
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(deadline);
+  }
+}
 const hasWebgl = () => {
   try {
     return Boolean(document.createElement('canvas').getContext('webgl2'));
@@ -51,7 +88,7 @@ const hasWebgl = () => {
 const mode = params.get('mode');
 // Фото-режим — по умолчанию, когда у шагов есть фото (validateConfig требует фото у всех шагов или ни у одного).
 const photoMode = !posterStep && !mode && cfg.steps.every((s) => s.photo);
-const reason = mode === '3d' || posterStep || photoMode ? null : fallbackReason({
+const reason = posterStep || photoMode ? null : fallbackReason({
   forced2d: mode === '2d',
   supports3d: hasWebgl(),
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -59,14 +96,34 @@ const reason = mode === '3d' || posterStep || photoMode ? null : fallbackReason(
 });
 
 let lastFocused = null;
+let selectedPoint = entryPoint;
 let texture = 'matte';
 let room = null;
+
+function calculatorFor(h) {
+  const [group, code] = (h?.priceCode || '').split('.');
+  const url = new URL(calculatorHref, location.href);
+  if (group === 'canvas') url.searchParams.set('canvas', h.code === 'canvas' ? texture : code);
+  if (['profile', 'wall'].includes(group)) url.searchParams.set(group, code);
+  if (group === 'items' && ['spotLight', 'chandelier', 'pipe'].includes(code)) url.searchParams.set('item', code);
+  return url.href;
+}
+
+function updateCalculatorLinks() {
+  if (!storefront) return;
+  for (const link of document.querySelectorAll('[data-scene-calc]')) link.href = calculatorFor(selectedPoint);
+}
+
+function cardPriceCode(h) {
+  return h.code === 'canvas' && h.priceCode?.startsWith('canvas.') ? `canvas.${texture}` : h.priceCode;
+}
 
 // ---------- Точки ----------
 /** Кнопки точки — по одной на каждое положение (по умолчанию — основное + копии в 3D; в фото-режиме — места на фото). */
 function hotspotButtons(h, positions = [[h.left, h.top], ...(h.copies || [])]) {
   return positions.map((_, i) => {
     const b = el('button', `hs hs--${h.kind}`, { type: 'button', 'aria-label': h.title, 'data-code': h.code, 'data-i': String(i) });
+    b.classList.toggle('is-featured', h === entryPoint);
     const label = el('span', 'hs__label', { 'aria-hidden': 'true' });
     label.textContent = h.title;
     b.append(el('span', 'ring'), label);
@@ -89,13 +146,14 @@ function placeButton(b, pt) {
 // ---------- Карточка ----------
 function openCard(h, from) {
   lastFocused = from;
+  selectedPoint = h;
   $('cardKind').textContent = KIND_LABELS[h.kind];
   $('cardTitle').textContent = h.title;
   $('cardText').textContent = h.text;
-  $('cardPrice').textContent = priceLabel(DEFAULT_PRICING, h.priceCode);
+  $('cardPrice').textContent = priceLabel(pricing, cardPriceCode(h));
   $('cardMore').href = h.storefrontUrl ?? h.url;
   if (storefront) {
-    $('cardCalc').href = calculatorHref;
+    updateCalculatorLinks();
     $('cardCalc').textContent = 'Рассчитать потолок';
   } else {
     $('cardCalc').href = `/kalkulyator/?node=${encodeURIComponent(h.code)}`;
@@ -120,7 +178,7 @@ const stepNodes = cfg.steps.map((s, i) => {
   art.innerHTML = `<div class="step__card">
       <p class="step__no">${i + 1} / ${cfg.steps.length}</p>
       <h2></h2><p></p>
-      ${last ? `<div class="step__cta"><a class="btn" href="${calculatorHref}">Рассчитать мой потолок</a><a class="btn btn--ghost" href="${measurementHref}">Вызвать замерщика</a></div>` : ''}
+      ${last ? `<div class="step__cta"><a class="btn" data-scene-calc href="${calculatorHref}">Рассчитать мой потолок</a><a class="btn btn--ghost" href="${measurementHref}">Вызвать замерщика</a></div>` : ''}
     </div><div class="step__flat"></div>`;
   art.querySelector('h2').textContent = s.title;
   art.querySelector('.step__card > p:not(.step__no)').textContent = photoMode && s.photo.text ? s.photo.text : s.text;
@@ -137,13 +195,18 @@ const dots = cfg.steps.map((s) => {
 function setTexture(t) {
   texture = t;
   for (const b of $('textures').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.texture === t));
-  $('texturePrice').textContent = `${cfg.film}, ${priceLabel(DEFAULT_PRICING, `canvas.${t}`)}`;
+  $('texturePrice').textContent = `${cfg.film}, ${priceLabel(pricing, `canvas.${t}`)}`;
   room?.setTexture(t);
   onTexture(t);
+  updateCalculatorLinks();
+  if (selectedPoint?.code === 'canvas' && !$('card').hidden) {
+    $('cardPrice').textContent = priceLabel(pricing, cardPriceCode(selectedPoint));
+  }
 }
 let onTexture = () => {};
 $('textures').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTexture(b.dataset.texture); });
-setTexture('matte');
+const initialTexture = params.get('texture');
+setTexture(['matte', 'satin', 'glossy'].includes(initialTexture) ? initialTexture : 'matte');
 
 // ---------- Прокрутка по шагам (фото и 3D): по экрану на шаг ----------
 /** Высота секции — по экрану на шаг; карточка шага k по центру экрана в середине его отрезка ((k + 0,5) / n). */
@@ -153,9 +216,9 @@ function scrollLayout(section) {
   stepsBox.style.paddingTop = '50vh';
   for (const node of stepNodes) node.style.height = `${((n - 1) * 100) / n}vh`;
 }
-/** Ссылка вида #step-<id> (например, из фото-режима в 3D-схему узла) — прокрутить к середине отрезка шага. */
-function scrollToHashStep(section) {
-  const k = cfg.steps.findIndex((s) => location.hash === `#step-${s.id}`);
+/** Открывает шаг из ссылки посадочной страницы или фото-режима. */
+function scrollToEntryStep(section) {
+  const k = cfg.steps.indexOf(entryStep);
   if (k < 0) return;
   const run = section.offsetHeight - innerHeight;
   scrollTo({ top: section.offsetTop + (run * (k + 0.5)) / cfg.steps.length, behavior: 'instant' });
@@ -292,13 +355,14 @@ function startPhoto() {
     requestAnimationFrame(() => { resizeQueued = false; layout(); scroll.onScroll(); });
   });
   layout();
-  scrollToHashStep(section);
+  scrollToEntryStep(section);
   scroll.update();
 }
 
 // ---------- 2D-вариант: постер шага (снят с той же 3D-сцены) и те же точки поверх ----------
 function start2d(why) {
   document.documentElement.classList.add('is-2d');
+  document.documentElement.dataset.mode = '2d';
   tracker.fallback(why);
   const section = $('ceiling3d');
   section.style.height = '';
@@ -323,6 +387,7 @@ function start2d(why) {
     fig.append(img, layer);
     node.querySelector('.step__flat').replaceChildren(fig);
   });
+  if (entryStep) scrollTo({ top: document.getElementById(`step-${entryStep.id}`).offsetTop, behavior: 'instant' });
 }
 
 // ---------- 3D-вариант ----------
@@ -331,7 +396,7 @@ async function start3d() {
   const viewport = $('viewport');
   const layer = $('hotspots');
   const poster = $('poster');
-  poster.src = posterUrl(cfg.steps[0].id);
+  poster.src = posterUrl(entryStep?.id ?? cfg.steps[0].id);
   poster.hidden = false;
 
   scrollLayout(section);
@@ -393,10 +458,11 @@ async function start3d() {
   });
   addEventListener('resize', () => { room.resize(); layout(); scroll.onScroll(); });
   layout();
-  scrollToHashStep(section);
+  scrollToEntryStep(section);
   scroll.update();
   immediate = false;
   viewport.classList.add('is-ready');
+  document.documentElement.dataset.mode = '3d';
   poster.hidden = true;
 }
 
@@ -414,4 +480,9 @@ if (posterStep) await makePoster(posterStep);
 else if (photoMode) startPhoto();
 else if (reason) start2d(reason);
 else await start3d();
+if (embedded) {
+  for (const link of document.querySelectorAll('a[href^="../"], [data-scene-calc]')) link.target = '_top';
+  $('cardMore').target = '_top';
+  $('cardCalc').target = '_top';
+}
 document.documentElement.dataset.ready = 'true';

@@ -1,0 +1,196 @@
+<?php
+class ControllerEventNpSeo extends Controller {
+	private const SERVICE_PRICES = array(
+		11 => 'canvas.matte', 12 => 'canvas.satin', 13 => 'canvas.glossy', 14 => 'canvas.descor',
+		15 => 'profile.floating', 16 => 'profile.shadow', 17 => 'items.secondLevelLitM',
+		18 => 'items.lightLineM', 19 => 'profile.seamless'
+	);
+
+	public function normalize(&$route, &$args) {
+		if (!in_array($this->request->server['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true)) {
+			return;
+		}
+		$base = $this->base();
+		$root = parse_url($base, PHP_URL_PATH) ?: '/';
+		$uri = html_entity_decode((string)($this->request->server['REQUEST_URI'] ?? ''), ENT_QUOTES, 'UTF-8');
+		if (preg_match('/[\x00-\x20\x7f]/', $uri)) {
+			return;
+		}
+		list($path, $query) = array_pad(explode('?', $uri, 2), 2, '');
+		$destination = '';
+		if ($path === $root . 'index.php') {
+			if ($route === 'common/home') {
+				$destination = $base;
+			} elseif ($route === 'information/contact') {
+				$destination = $this->contactCanonical();
+			}
+		} elseif (in_array($route, array('information/contact', 'error/not_found'), true)
+			&& in_array(strtolower($path), array(strtolower($root) . 'contact-us', strtolower($root) . 'contact-us/'), true)) {
+			$destination = $this->contactCanonical();
+		}
+		if ($destination !== '') {
+			parse_str($query, $parameters);
+			unset($parameters['route'], $parameters['_route_']);
+			$tail = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+			$this->response->redirect($destination . ($tail !== '' ? '?' . $tail : ''), 301);
+			return;
+		}
+		if ($route === 'error/not_found' || $path === $root || strpos($path, $root) !== 0 || empty($this->request->get['_route_'])) {
+			return;
+		}
+		$relative = trim(preg_replace('#/+#', '/', substr($path, strlen($root))), '/');
+		if (preg_match('#^[a-z0-9-]+(?:/[a-z0-9-]+){0,2}$#iD', $relative)) {
+			$clean = strtolower($relative) . '/';
+			if ($root . $clean !== $path) {
+				$this->response->redirect($base . $clean . ($query !== '' ? '?' . $query : ''), 301);
+			}
+		}
+	}
+
+	public function header(&$route, &$data) {
+		$requestRoute = $this->request->get['route'] ?? 'common/home';
+		$base = $this->base();
+		$canonical = '';
+		foreach ($data['links'] as $link) {
+			if ($link['rel'] === 'canonical') {
+				$canonical = $this->urlValue($link['href']);
+				break;
+			}
+		}
+		if ($requestRoute === 'common/home') {
+			$canonical = $base;
+			$data['home'] = $base;
+			$data['np_seo_graph'] = $this->encode(array($this->organization()));
+		} elseif ($requestRoute === 'information/contact') {
+			$canonical = $this->contactCanonical() ?: $this->urlValue($this->url->link('information/contact', '', true));
+			$data['np_seo_graph'] = $this->encode(array($this->organization()));
+		} elseif ($requestRoute === 'information/information' && !empty($this->request->get['information_id'])) {
+			$this->load->model('catalog/information');
+			$id = (int)$this->request->get['information_id'];
+			if ($this->model_catalog_information->getInformation($id)) {
+				$canonical = $canonical ?: $this->urlValue($this->url->link('information/information', 'information_id=' . $id, true));
+			}
+		}
+		if ($canonical !== '') {
+			$data['og_url'] = $canonical;
+			$data['links'] = array_values(array_filter($data['links'], static function ($link) {
+				return $link['rel'] !== 'canonical';
+			}));
+			$data['links'][] = array('rel' => 'canonical', 'href' => htmlspecialchars($canonical, ENT_QUOTES, 'UTF-8'));
+		}
+		if ($requestRoute === 'blog/article' && $canonical !== '') {
+			$data['np_seo_og_type'] = 'article';
+		}
+	}
+
+	public function page(&$route, &$data) {
+		$nodes = array();
+		$breadcrumbs = array();
+		foreach ($data['breadcrumbs'] ?? array() as $crumb) {
+			$name = trim(html_entity_decode(strip_tags($crumb['text']), ENT_QUOTES, 'UTF-8'));
+			$url = $this->urlValue($crumb['href']);
+			if (!$breadcrumbs && $name === '') {
+				$name = 'Главная';
+				$url = $this->base();
+			}
+			if ($name !== '' && $url !== '') {
+				$breadcrumbs[] = array('@type' => 'ListItem', 'position' => count($breadcrumbs) + 1,
+					'name' => $name, 'item' => $url);
+			}
+		}
+		if (count($breadcrumbs) >= 2) {
+			$nodes[] = array('@type' => 'BreadcrumbList', 'itemListElement' => $breadcrumbs);
+		}
+		$last = end($breadcrumbs);
+		$id = (int)($this->request->get['information_id'] ?? 0);
+		if ($route === 'information/information' && $last && isset(self::SERVICE_PRICES[$id])) {
+			$nodes[] = $this->service($id, $data['heading_title'], $last['item']);
+		}
+		if ($route === 'blog/article' && $last) {
+			$this->load->model('blog/article');
+			$article = $this->model_blog_article->getArticle((int)($data['article_id'] ?? 0));
+			if ($article) {
+				$nodes[] = $this->article($article, $data['heading_title'], $last['item']);
+			}
+		}
+		if ($nodes) {
+			$data['np_seo_graph'] = $this->encode($nodes);
+		}
+	}
+
+	private function organization() {
+		$base = $this->base();
+		$organization = array(
+			'@type' => 'HomeAndConstructionBusiness', '@id' => $base . '#org',
+			'name' => $this->config->get('config_name'), 'url' => $base,
+			'logo' => $base . 'catalog/view/theme/potolki/image/favicon.svg',
+			'telephone' => preg_replace('/[^+0-9]/', '', (string)$this->config->get('config_telephone')),
+			'areaServed' => array('Москва', 'Московская область')
+		);
+		if ($address = trim((string)$this->config->get('config_address'))) {
+			$organization['address'] = array('@type' => 'PostalAddress', 'streetAddress' => $address, 'addressCountry' => 'RU');
+		}
+		return $organization;
+	}
+
+	private function service($id, $title, $url) {
+		$code = self::SERVICE_PRICES[$id];
+		$price = $this->db->query("SELECT MIN(price) AS price, MAX(unit) AS unit FROM " . DB_PREFIX . "np_calc_price
+			WHERE code = '" . $this->db->escape($code) . "' AND active = 1")->row;
+		$service = array('@type' => 'Service', 'name' => $title, 'serviceType' => 'Монтаж натяжного потолка',
+			'url' => $url, 'areaServed' => array('Москва', 'Московская область'),
+			'provider' => array('@id' => $this->base() . '#org'));
+		if (isset($price['price'])) {
+			$units = array('m2' => 'м²', 'm' => 'пог. м', 'pcs' => 'шт.');
+			$service['offers'] = array('@type' => 'Offer', 'url' => $url,
+				'priceSpecification' => array('@type' => 'UnitPriceSpecification',
+					'priceCurrency' => 'RUB', 'price' => (float)$price['price'], 'unitText' => $units[$price['unit']] ?? $price['unit']));
+		}
+		return $service;
+	}
+
+	private function article(array $article, $title, $url) {
+		$publication = array('@type' => 'BlogPosting', 'headline' => $title, 'mainEntityOfPage' => $url,
+			'publisher' => array('@id' => $this->base() . '#org'));
+		foreach (array('date_added' => 'datePublished', 'date_modified' => 'dateModified') as $field => $property) {
+			$date = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $article[$field], new DateTimeZone('Europe/Moscow'));
+			if ($date && $date->format('Y-m-d H:i:s') === $article[$field]) {
+				$publication[$property] = $date->format(DATE_ATOM);
+			}
+		}
+		if (!empty($article['image'])) {
+			$publication['image'] = $this->base() . 'image/' . implode('/', array_map('rawurlencode', explode('/', $article['image'])));
+		}
+		return $publication;
+	}
+
+	private function contactCanonical() {
+		if (!$this->config->get('config_seo_url') || (int)$this->config->get('config_store_id') !== 0) {
+			return '';
+		}
+		$languageId = (int)$this->config->get('config_language_id');
+		$contact = $this->db->query("SELECT seo_url_id FROM " . DB_PREFIX . "seo_url WHERE store_id = 0
+			AND language_id = $languageId AND `query` = 'information/contact' AND keyword = 'kontakty' LIMIT 1");
+		return $contact->num_rows ? $this->base() . 'kontakty/' : '';
+	}
+
+	private function base() {
+		return rtrim((string)($this->config->get('config_ssl') ?: $this->config->get('config_url')), '/') . '/';
+	}
+
+	private function urlValue($url) {
+		$url = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+		if (!preg_match('#^https?://#i', $url)) {
+			return '';
+		}
+		if (strpos($url, $this->base()) === 0 && !strpbrk($url, '?#')) {
+			return rtrim($url, '/') . '/';
+		}
+		return $url;
+	}
+
+	private function encode(array $nodes) {
+		return json_encode(array('@context' => 'https://schema.org', '@graph' => $nodes),
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+	}
+}

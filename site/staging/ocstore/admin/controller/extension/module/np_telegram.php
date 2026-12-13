@@ -36,7 +36,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 			}
 		}
 		$data['heading_title'] = $this->language->get('heading_title');
-		foreach (array('text_edit', 'entry_email_to', 'entry_email_from', 'entry_telegram_status', 'entry_bot_token', 'entry_chat_id', 'help_bot_token', 'help_chat_id', 'help_test', 'button_test_email', 'button_test_telegram', 'button_save', 'button_cancel') as $key) {
+		foreach (array('text_edit', 'entry_email_to', 'entry_email_from', 'entry_telegram_status', 'entry_telegram_pd_confirmed', 'entry_bot_token', 'entry_chat_id', 'help_bot_token', 'help_chat_id', 'help_test', 'button_test_email', 'button_test_telegram', 'button_save', 'button_cancel') as $key) {
 			$data[$key] = $this->language->get($key);
 		}
 		$data['error_warning'] = $error === '' ? '' : $this->language->get($error);
@@ -45,6 +45,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		$data['np_lead_email_to'] = NpLeadNotification::emailTo($this->config);
 		$data['np_lead_email_from'] = NpLeadNotification::emailFrom($this->config);
 		$data['np_lead_telegram_status'] = $this->config->get('np_lead_telegram_status');
+		$data['np_lead_telegram_pd_confirmed'] = (int)$this->config->get('np_lead_telegram_pd_confirmed') === 1;
 		$data['np_lead_telegram_chat_id'] = $this->config->get('np_lead_telegram_chat_id');
 		$data['user_token'] = $userToken;
 		$data['action'] = $action;
@@ -74,6 +75,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		$this->load->model('setting/setting');
 		$this->model_setting_setting->editSetting('np_lead_telegram', array(
 			'np_lead_telegram_status' => (int)$enabled,
+			'np_lead_telegram_pd_confirmed' => (int)($this->posted('np_lead_telegram_pd_confirmed') === '1'),
 			'np_lead_telegram_bot_token' => $token,
 			'np_lead_telegram_chat_id' => $chatId
 		));

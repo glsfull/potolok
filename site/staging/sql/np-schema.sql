@@ -420,7 +420,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_lead_event` (
 CREATE TABLE IF NOT EXISTS `oc_np_lead_queue` (
   `queue_id`      INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `lead_id`       INT UNSIGNED NOT NULL,
-  `channel`       VARCHAR(16)  NOT NULL COMMENT 'telegram | email | sms | webhook',
+  `channel`       VARCHAR(16)  NOT NULL COMMENT 'crm | telegram | email | sms | webhook',
   `target`        VARCHAR(191) NOT NULL DEFAULT '' COMMENT 'chat_id, адрес e-mail или код вебхука; пусто — канал целиком',
   `status`        VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending | sent | retry | failed',
   `attempts`      TINYINT UNSIGNED NOT NULL DEFAULT 0,
