@@ -444,6 +444,10 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-article li { margin-bottom: 6px; }
 .np-article .np-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .np-article .np-table { margin: 10px 0 18px; }
+.np-blog-copy { max-width: 800px; margin: 0 auto; line-height: 1.65; }
+.np-blog-copy figure { margin: 24px 0; }
+.np-blog-copy img { display: block; max-width: 100%; max-height: 65vh; height: auto; width: auto; margin: 0 auto; border-radius: 12px; }
+.np-blog-copy figcaption { margin-top: 8px; color: var(--graphite-700); font-size: .9em; }
 .np-related-works { margin-top: 32px; }
 .np-works-group { border-bottom: 1px solid var(--border); }
 .np-works-group summary, .np-msd-archive summary { padding: 12px 0; cursor: pointer; font-weight: 700; }

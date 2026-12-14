@@ -70,6 +70,16 @@ class ControllerEventNpSeo extends Controller {
 			if ($this->model_catalog_information->getInformation($id)) {
 				$canonical = $canonical ?: $this->urlValue($this->url->link('information/information', 'information_id=' . $id, true));
 			}
+		} elseif (in_array($requestRoute, array('blog/latest', 'blog/category'), true)) {
+			$parameters = array();
+			if ($requestRoute === 'blog/category') {
+				$parameters['blog_category_id'] = $this->request->get['blog_category_id'] ?? '';
+			}
+			$page = (int)($this->request->get['page'] ?? 1);
+			if ($page > 1) {
+				$parameters['page'] = $page;
+			}
+			$canonical = $this->urlValue($this->url->link($requestRoute, http_build_query($parameters), true));
 		}
 		if ($canonical !== '') {
 			$data['og_url'] = $canonical;
