@@ -6,6 +6,7 @@ use Throwable;
 
 require_once __DIR__ . '/leadform.php';
 require_once __DIR__ . '/leadnotification.php';
+require_once __DIR__ . '/crmintake.php';
 
 class LeadQueue {
 	private $db;
@@ -119,20 +120,14 @@ class LeadQueue {
 				consent_pd_at = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_at), consent_pd_at)");
 			$contactId = (int)$db->query("SELECT contact_id FROM $contacts WHERE phone = $phone FOR UPDATE")->row['contact_id'];
 			$pipeline = in_array($lead['type'], array('b2b', 'service'), true) ? $lead['type'] : 'b2c';
-			$stage = $pipeline === 'service' ? 'request' : 'new';
-			$start = $db->query("SELECT p.pipeline_id, s.stage_id FROM " . $this->table('crm_pipeline') . " p
-				JOIN " . $this->table('crm_stage') . " s ON s.pipeline_id = p.pipeline_id
-				WHERE p.code = '$pipeline' AND p.active = 1 AND s.code = '$stage' AND s.is_won = 0 AND s.is_lost = 0")->row;
+			$start = CrmIntake::opening($db, $this->prefix, $pipeline);
 			if (!$start) {
 				throw new RuntimeException('CRM pipeline unavailable');
 			}
 			$pipelineId = (int)$start['pipeline_id'];
 			$stageId = (int)$start['stage_id'];
 			$deals = $this->table('crm_deal');
-			$existing = $db->query("SELECT deal_id FROM $deals
-				WHERE contact_id = $contactId AND pipeline_id = $pipelineId AND is_closed = 0
-				AND created_at >= DATE_SUB(" . $this->quote($lead['created_at']) . ", INTERVAL 30 DAY)
-				ORDER BY created_at DESC, deal_id DESC LIMIT 1 FOR UPDATE")->row;
+			$existing = CrmIntake::recent($db, $this->prefix, $contactId, $pipelineId, $lead['created_at']);
 			if ($existing) {
 				$dealId = (int)$existing['deal_id'];
 			} else {

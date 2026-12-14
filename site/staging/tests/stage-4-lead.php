@@ -644,6 +644,55 @@ try {
 		}
 	}
 
+	$crm->config = new class {
+		public function get($key) { return array('leader' => 10, 'manager' => 20, 'field' => 30, 'accountant' => 40); }
+	};
+	$crm->user->id = 2;
+	$intake = array(
+		'phone' => '8 (900) 000-04-56', 'name' => 'Проверочный контакт', 'address' => 'Проверочный адрес',
+		'consent' => '1', 'source' => 'phone', 'intake_key' => bin2hex(random_bytes(16)),
+	);
+	verify(refusesMove(static function () use ($crm, $pipeline, $intake) {
+		$crm->createDeal('field', $pipeline, 0, $intake);
+	}, 'Создание сделки недоступно.'), 'Visit-only users cannot initiate manual deals');
+	verify(refusesMove(static function () use ($crm, $pipeline, $intake) {
+		$crm->createDeal('manager', $pipeline, 0, array_replace($intake, array('consent' => '')));
+	}, 'Подтвердите'), 'Manual intake requires confirmed consent');
+	$manual = $crm->createDeal('manager', $pipeline, 3, $intake);
+	$manualId = (int)$manual['deal_id'];
+	$record = $crm->getDeal('manager', $manualId);
+	verify($manual['created'] && $record['phone'] === '+79000000456' && (int)$record['responsible_id'] === 2
+		&& $record['stage_code'] === 'new' && $record['consent_pd_version'] === NpLeadForm::CONSENT_VERSION
+		&& !empty($record['first_call_at']), 'Incoming call creates an owned deal and records consent and the call');
+	$submittedAgain = $crm->createDeal('manager', $pipeline, 0, array_replace($intake, array('phone' => '+79000000456')));
+	verify(!$submittedAgain['created'] && (int)$submittedAgain['deal_id'] === $manualId
+		&& $db->query("SELECT activity_id FROM oc_np_crm_activity WHERE deal_id = $manualId AND call_direction = 'in'")->num_rows === 1,
+		'Retried call opens the same deal and retains a single call activity');
+	$crm->user->id = 3;
+	verify(refusesMove(static function () use ($crm, $pipeline, $intake) {
+		$crm->createDeal('manager', $pipeline, 0, $intake);
+	}, 'Сделка недоступна.'), 'Managers cannot create duplicates or view another manager’s deal');
+	$servicePipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_pipeline WHERE code = 'service'")->row['pipeline_id'];
+	verify(refusesMove(static function () use ($crm, $servicePipeline, $intake) {
+		$crm->createDeal('manager', $servicePipeline, 0, $intake);
+	}, 'Сделка недоступна.'), 'Managers cannot acquire another contact through a different pipeline');
+	$crm->user->id = 1;
+	$manualService = $crm->createDeal('leader', $servicePipeline, 3, array_replace($intake, array('source' => 'manual')));
+	verify($manualService['created'] && $crm->getDeal('leader', $manualService['deal_id'])['stage_code'] === 'request',
+		'Leader can select a manager and open a service deal');
+
+	$form->request->post = array('form_id' => 'callback', 'phone' => '+79000000456', 'consent' => '1');
+	$form->request->server['REMOTE_ADDR'] = '192.0.2.77';
+	$form->index();
+	verify($form->response->body['ok'], 'Submit a site lead matching the manual contact');
+	$followUp = (int)$form->response->body['id'];
+	$delivery->run();
+	verify((int)$db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $followUp")->row['deal_id'] === $manualId,
+		'Manual and website intake share the same 30-day deduplication');
+	$db->query("UPDATE oc_np_crm_deal SET created_at = NOW() - INTERVAL 31 DAY WHERE deal_id = $manualId");
+	$outsideWindow = $crm->createDeal('leader', $pipeline, 0, array_replace($intake, array('source' => 'manual')));
+	verify($outsideWindow['created'] && (int)$outsideWindow['deal_id'] !== $manualId, 'More than 30 days opens a new deal');
+
 	echo json_encode(compact('estimates', 'promoEstimates', 'promoCases', 'promoPricing'), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

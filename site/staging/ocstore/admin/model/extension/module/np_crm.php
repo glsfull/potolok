@@ -5,6 +5,7 @@ use Np\CrmPayment;
 use Np\CrmDocument;
 use Np\CrmConversions;
 use Np\CrmSchedule;
+use Np\CrmIntake;
 
 require_once DIR_SYSTEM . 'library/np/crmschedule.php';
 
@@ -39,6 +40,110 @@ class ModelExtensionModuleNpCrm extends Model {
 
 	public function pipelines() {
 		return $this->db->query("SELECT pipeline_id, name FROM " . DB_PREFIX . "np_crm_pipeline WHERE active = 1 ORDER BY sort, pipeline_id")->rows;
+	}
+
+	public function createDeal(string $role, int $pipeline, int $manager, array $input): array {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
+			throw new InvalidArgumentException('Создание сделки недоступно.');
+		}
+		require_once DIR_SYSTEM . 'library/np/crmintake.php';
+		require_once DIR_SYSTEM . 'library/np/leadform.php';
+		$phone = $input['phone'] ?? '';
+		$source = $input['source'] ?? '';
+		$key = $input['intake_key'] ?? '';
+		if (!is_string($phone) || !preg_match('/\A[0-9+()\p{Zs}.\-]{10,40}\z/u', $phone) || !($phone = NpLeadForm::normalizePhone($phone))) {
+			throw new InvalidArgumentException('Укажите российский номер телефона, 10 цифр после +7.');
+		}
+		if (!in_array($source, array('phone', 'manual'), true) || !is_string($key) || !preg_match('/\A[a-f0-9]{32}\z/', $key)) {
+			throw new InvalidArgumentException('Обновите форму и выберите источник обращения.');
+		}
+		if (($input['consent'] ?? '') !== '1') {
+			throw new InvalidArgumentException('Подтвердите, что клиент дал согласие на обработку персональных данных.');
+		}
+		$fields = array();
+		foreach (array('name' => 100, 'address' => 500) as $field => $limit) {
+			$value = $input[$field] ?? '';
+			if (!is_string($value) || !preg_match('/\A[^\p{C}<>]*\z/u', $value) || mb_strlen($value) > $limit) {
+				throw new InvalidArgumentException('Проверьте имя и адрес клиента.');
+			}
+			$fields[$field] = trim($value) === '' ? 'NULL' : "'" . $this->db->escape(trim($value)) . "'";
+		}
+		$user = (int)$this->user->getId();
+		$managers = $role === 'manager' ? array($user) : array_map('intval', array_column($this->activeStaff('manager'), 'user_id'));
+		$manager = $role === 'manager' ? $user : $manager;
+		if ($manager && !in_array($manager, $managers, true)) {
+			throw new InvalidArgumentException('Выберите активного ответственного менеджера.');
+		}
+		$prefix = DB_PREFIX;
+		$deals = "`{$prefix}np_crm_deal`";
+		$contacts = "`{$prefix}np_crm_contact`";
+		$activities = "`{$prefix}np_crm_activity`";
+		$version = $this->db->escape(NpLeadForm::CONSENT_VERSION);
+		$managerId = $manager ?: 'NULL';
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("INSERT INTO $contacts (phone) VALUES ('$phone')
+				ON DUPLICATE KEY UPDATE contact_id = contact_id");
+			$newContact = $this->db->countAffected() > 0;
+			$contact = $this->db->query("SELECT contact_id, anonymized_at FROM $contacts WHERE phone = '$phone' FOR UPDATE")->row;
+			$contactId = (int)$contact['contact_id'];
+			$start = CrmIntake::opening($this->db, $prefix, $pipeline);
+			if (!$start) {
+				throw new InvalidArgumentException('Выберите активную воронку с начальным этапом.');
+			}
+			$recent = CrmIntake::recent($this->db, $prefix, $contactId, $pipeline);
+			$scope = $this->dealsScope($role);
+			$owned = $role !== 'manager' || $newContact || ($recent
+				? (int)$recent['responsible_id'] === $user
+				: (bool)$this->db->query("SELECT deal_id FROM $deals d WHERE contact_id = $contactId AND $scope LIMIT 1 FOR UPDATE")->row);
+			if (!$owned || $contact['anonymized_at']) {
+				throw new InvalidArgumentException('Сделка недоступна. Обратитесь к руководителю продаж.');
+			}
+			$stage = (int)$start['stage_id'];
+			$deal = (int)($recent['deal_id'] ?? 0);
+			$created = !$deal;
+			if ($created) {
+				$title = $source === 'phone' ? 'Входящий звонок' : 'Ручная сделка';
+				$this->db->query("INSERT INTO $deals SET pipeline_id = $pipeline, stage_id = $stage,
+					contact_id = $contactId, title = '$title', address = {$fields['address']},
+					source = '$source', responsible_id = $managerId");
+				$deal = (int)$this->db->getLastId();
+				$this->audit('deal', $deal, 'create', array('source' => $source));
+			}
+			$this->db->query("UPDATE $contacts SET name = COALESCE(name, {$fields['name']})
+				WHERE contact_id = $contactId AND name IS NULL");
+			$nameChanged = $this->db->countAffected() > 0;
+			$this->db->query("UPDATE $contacts SET consent_pd = 1, consent_pd_version = '$version',
+				consent_pd_at = CURRENT_TIMESTAMP, consent_lead_id = NULL, consent_revoked_at = NULL
+				WHERE contact_id = $contactId AND (consent_pd = 0 OR consent_pd_at IS NULL
+				OR NOT (consent_pd_version <=> '$version') OR consent_revoked_at IS NOT NULL)");
+			$consentRecorded = $this->db->countAffected() > 0;
+			if ($newContact || $consentRecorded || $nameChanged) {
+				$this->audit('contact', $contactId, $newContact ? 'create' : 'update',
+					array('consent_recorded' => $consentRecorded, 'source' => $source));
+			}
+			if ($source === 'phone') {
+				$request = $user . ':' . $key;
+				$this->db->query("INSERT INTO $activities (deal_id, contact_id, type, call_direction, user_id, provider, external_id)
+					VALUES ($deal, $contactId, 'call', 'in', $user, 'crm_manual', '$request')
+					ON DUPLICATE KEY UPDATE activity_id = activity_id");
+				if (!$this->db->countAffected()) {
+					$recorded = $this->db->query("SELECT deal_id FROM $activities
+						WHERE provider = 'crm_manual' AND external_id = '$request' FOR UPDATE")->row;
+					if ((int)$recorded['deal_id'] !== $deal) {
+						throw new InvalidArgumentException('Форма уже отправлена. Откройте новую форму сделки.');
+					}
+				} else {
+					$this->audit('deal', $deal, 'update', array('incoming_call' => true));
+				}
+				$this->db->query("UPDATE $deals SET first_call_at = CURRENT_TIMESTAMP WHERE deal_id = $deal AND first_call_at IS NULL");
+			}
+			$this->db->query('COMMIT');
+			return array('deal_id' => $deal, 'created' => $created);
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
 	}
 
 	public function listDeals($role, $pipelineId, $page, int $stage = 0, string $state = '') {

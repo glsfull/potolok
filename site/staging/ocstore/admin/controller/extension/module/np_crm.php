@@ -51,6 +51,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->fail('403 Forbidden', 'Календарь выездов недоступен для вашей роли.');
 			return;
 		}
+		$canCreate = $this->canMove($role);
+		if ($mode === 'new' && !$canCreate) {
+			$this->fail('403 Forbidden', 'Создание сделки недоступно для вашей роли.');
+			return;
+		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
 			$mode = 'calendar';
 		}
@@ -60,6 +65,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'heading_title' => $this->language->get('heading_title'),
 			'home' => $this->url(),
 			'board_url' => $this->url('section=board'),
+			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
@@ -74,7 +80,10 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		if ($supervisor && in_array($mode, array('', 'board'), true)) {
 			$data['overdue_call_alert'] = (bool)$crm->overdueFirstCalls($role, 1);
 		}
-		if ($mode === 'call_alerts') {
+		if ($mode === 'new') {
+			$this->newDeal($data, $role);
+			return;
+		} elseif ($mode === 'call_alerts') {
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
 			$data['call_alerts'] = $crm->overdueFirstCalls($role, 51, ($page - 1) * 50);
 			if (count($data['call_alerts']) > 50) {
@@ -276,6 +285,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['state_filter'] = in_array($this->request->get['state'] ?? '', array('open', 'closed'), true) ? $this->request->get['state'] : '';
 			$filters = 'pipeline_id=' . $pipeline . '&stage_id=' . $data['stage_filter'] . '&state=' . $data['state_filter'];
 			$data['board_url'] = $this->url('section=board&pipeline_id=' . $pipeline);
+			$data['new_deal_url'] = $data['new_deal_url'] ? $this->url('section=new&pipeline_id=' . $pipeline) : '';
 			if ($pipeline && in_array($role, array('admin', 'leader'), true)) {
 				$data['stages_url'] = $this->url('section=stages&pipeline_id=' . $pipeline);
 				$data['export_url'] = $this->url('section=export&pipeline_id=' . $pipeline);
@@ -298,6 +308,37 @@ class ControllerExtensionModuleNpCrm extends Controller {
 
 	private function canMove(string $role): bool {
 		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+	}
+
+	private function newDeal(array $data, string $role): void {
+		$crm = $this->model_extension_module_np_crm;
+		$data['pipelines'] = $crm->pipelines();
+		$data['pipeline'] = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
+		$data['manager_options'] = $role === 'manager' ? array() : $crm->activeStaff('manager');
+		$data['intake'] = array('source' => 'manual', 'intake_key' => bin2hex(random_bytes(16)));
+		$data['consent_href'] = (defined('HTTPS_CATALOG') && HTTPS_CATALOG ? HTTPS_CATALOG : HTTP_CATALOG)
+			. 'index.php?route=information/information&information_id=5';
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			$post = $this->request->post;
+			$data['pipeline'] = $this->id($post['pipeline_id'] ?? null);
+			$data['manager'] = $this->id($post['manager_id'] ?? null);
+			foreach (array('name', 'address', 'phone', 'source', 'consent', 'intake_key') as $field) {
+				if (isset($post[$field]) && is_string($post[$field])) {
+					$data['intake'][$field] = $post[$field];
+				}
+			}
+			try {
+				$result = $crm->createDeal($role, $data['pipeline'], $data['manager'], $post);
+				$this->session->data['np_crm_saved'] = $result['created'] ? 'Сделка создана.' : 'Открыта существующая сделка.';
+				$this->response->addHeader('Cache-Control: private, no-store');
+				$this->response->redirect($this->url('section=deal&deal_id=' . $result['deal_id']));
+				return;
+			} catch (InvalidArgumentException $exception) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $exception->getMessage();
+			}
+		}
+		$this->render($data);
 	}
 
 	private function documentSettings(array &$data): void {
@@ -379,6 +420,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$data['pipeline'] = $pipeline;
 		$data['home'] = $this->url('pipeline_id=' . $pipeline);
 		$data['board_url'] = $this->url('section=board&pipeline_id=' . $pipeline);
+		$data['new_deal_url'] = $data['new_deal_url'] ? $this->url('section=new&pipeline_id=' . $pipeline) : '';
 		$data['stages_url'] = $data['stages_url'] ? $this->url('section=stages&pipeline_id=' . $pipeline) : '';
 		$data['can_move'] = $this->canMove($role);
 		$data['can_edit_stages'] = $this->user->hasPermission('modify', self::ROUTE);
