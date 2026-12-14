@@ -682,3 +682,4 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-search input {display:block; width:100%; margin-top:.375rem}
 .np-search__suggestions {flex:0 0 100%; margin:0; padding:.75rem 1rem .75rem 2rem; background:#fff; border:1px solid #d5d0c8; border-radius:.5rem}
 .np-search__suggestions li, .np-search__results li {margin:.375rem 0}
+.np-sitemap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1.5rem; margin-top: 1.5rem; }

@@ -163,6 +163,7 @@ test('XML sitemap sections list canonical public routes in the CMS', { skip: !ba
   assert.deepEqual(index, ['pages', 'services', 'blog'].map((section) => new URL(`sitemap-${section}.xml`, base).href));
   const sections = await Promise.all(index.map((path) => locations(path, 'urlset')));
   assert(sections[0].includes(base.href));
+  assert(sections[0].includes(new URL('karta-sayta/', base).href));
   assert(sections[1].includes(new URL('paryashchie/', base).href));
   assert(sections[2].includes(new URL('blog/svetovye-linii-v-natyazhnom-potolke/', base).href));
   const urls = sections.flat();
@@ -175,4 +176,33 @@ test('XML sitemap sections list canonical public routes in the CMS', { skip: !ba
       assert.doesNotMatch(html, /<meta name="robots" content="noindex/, url);
     }));
   }
+});
+
+test('HTML sitemap shares the published routes and redirects the old sitemap URL', { skip: !basicFile }, async () => {
+  const canonical = new URL('karta-sayta/', base).href;
+  for (const source of [
+    'index.php?route=information/sitemap&utm_source=issue29',
+    'index.php?route=extension/feed/np_sitemap/html&utm_source=issue29',
+    'Karta-Sayta?utm_source=issue29',
+  ]) {
+    const response = await fetchPage(source);
+    assert.equal(response.status, 301, source);
+    assert.equal(response.headers.get('location'), canonical + '?utm_source=issue29');
+  }
+  const { html } = await graph('karta-sayta/?utm_source=issue29');
+  assert(html.includes(`<link href="${canonical}" rel="canonical"`));
+  assert.match(html, /<h1>Карта сайта<\/h1>/);
+  const navigation = html.match(/<nav class="np-sitemap"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(navigation, 'Sitemap navigation');
+  const linkUrls = [...navigation.matchAll(/<a href="([^"]+)">/g)].map((match) => match[1]);
+  const featuredUrls = [];
+  for (const section of ['pages', 'services', 'blog']) {
+    const response = await fetchPage(`sitemap-${section}.xml`);
+    assert.equal(response.status, 200);
+    const xml = await response.text();
+    featuredUrls.push(...[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]).filter((url) => url !== canonical));
+  }
+  assert.deepEqual(linkUrls, featuredUrls);
+  const home = await graph('');
+  assert.match(home.html, /<a href="karta-sayta\/">Карта сайта<\/a>/);
 });

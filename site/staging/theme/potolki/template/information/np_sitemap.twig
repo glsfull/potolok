@@ -1,0 +1,17 @@
+{{ header }}
+<main class="container np-sec" id="content">
+  <h1>Карта сайта</h1>
+  <nav class="np-sitemap" aria-label="Карта сайта">
+    {% for heading, links in sections %}
+    {% if links %}
+    <section>
+      <h2>{{ heading|e }}</h2>
+      <ul class="np-search__results">
+        {% for link in links %}<li><a href="{{ (base ~ link.path)|e }}">{{ link.title|e }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </nav>
+</main>
+{{ footer }}

@@ -2,12 +2,47 @@
 
 class ControllerExtensionFeedNpSitemap extends Controller {
 	private const FILES = array('sitemap.xml', 'sitemap-pages.xml', 'sitemap-services.xml', 'sitemap-blog.xml');
+	private const HTML_PATH = 'karta-sayta/';
 	private const NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
 	public function route(&$route) {
 		if (in_array($this->filename(), self::FILES, true)) {
 			$this->request->get['route'] = $route = 'extension/feed/np_sitemap';
 		}
+	}
+
+	public function htmlRoute(&$route) {
+		if (!in_array($this->request->server['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true)) {
+			return;
+		}
+		$path = $this->filename();
+		if ($route !== 'information/sitemap' && strcasecmp(trim($path, '/'), trim(self::HTML_PATH, '/')) !== 0) {
+			return;
+		}
+		$this->request->get['route'] = $route = 'extension/feed/np_sitemap/html';
+	}
+
+	public function html() {
+		if ($this->filename() !== self::HTML_PATH) {
+			$uri = html_entity_decode($this->request->server['REQUEST_URI'] ?? '', ENT_QUOTES, 'UTF-8');
+			parse_str(explode('?', $uri, 2)[1] ?? '', $parameters);
+			unset($parameters['route'], $parameters['_route_']);
+			$tail = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+			$this->response->redirect($this->base() . self::HTML_PATH . ($tail !== '' ? '?' . $tail : ''), 301);
+		}
+		$this->document->setTitle('Карта сайта — Натяжные потолки');
+		$this->document->setDescription('Страницы сайта, виды натяжных потолков, услуги и статьи блога.');
+		$this->document->addLink($this->base() . self::HTML_PATH, 'canonical');
+		$this->response->setOutput($this->load->view('information/np_sitemap', array(
+			'header' => $this->load->controller('common/header'),
+			'footer' => $this->load->controller('common/footer'),
+			'base' => $this->base(),
+			'sections' => array(
+				'Страницы' => iterator_to_array($this->pages(false)),
+				'Потолки и услуги' => iterator_to_array($this->pages(true)),
+				'Блог' => iterator_to_array($this->blog()),
+			)
+		)));
 	}
 
 	public function index() {
@@ -26,10 +61,12 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			}
 		} else {
 			$xml->startElementNS(null, 'urlset', self::NS);
-			if ($file === 'sitemap-blog.xml') {
-				$this->blog($xml);
-			} else {
-				$this->pages($xml, $file === 'sitemap-services.xml');
+			$entries = $file === 'sitemap-blog.xml' ? $this->blog() : $this->pages($file === 'sitemap-services.xml');
+			foreach ($entries as $entry) {
+				$this->location($xml, 'url', $entry['path'], $entry['changed'] ?? null);
+			}
+			if ($file === 'sitemap-pages.xml') {
+				$this->location($xml, 'url', self::HTML_PATH);
 			}
 		}
 		$xml->endDocument();
@@ -37,33 +74,33 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 		$this->response->setOutput($xml->outputMemory());
 	}
 
-	private function pages(XMLWriter $xml, $services) {
+	private function pages($services) {
 		if (!$services) {
-			$this->location($xml, 'url', '');
+			yield array('path' => '', 'title' => 'Главная');
 			$contact = $this->query("SELECT keyword FROM `" . DB_PREFIX . "seo_url` WHERE `query` = 'information/contact'
 				AND store_id = %d AND language_id = %d ORDER BY seo_url_id LIMIT 1");
 			if ($contact && $this->slug($contact[0]['keyword'])) {
-				$this->location($xml, 'url', $contact[0]['keyword'] . '/');
+				yield array('path' => $contact[0]['keyword'] . '/', 'title' => 'Контакты');
 			}
 		}
 		$prefix = DB_PREFIX;
 		// The approved service, ceiling type, room and price pages use these information IDs.
 		$group = $services ? '' : 'NOT';
-		foreach ($this->query("SELECT DISTINCT u.keyword FROM `{$prefix}information` i
+		foreach ($this->query("SELECT DISTINCT u.keyword, d.title FROM `{$prefix}information` i
 			JOIN `{$prefix}information_to_store` s USING (information_id)
 			JOIN `{$prefix}seo_url` u ON u.store_id = s.store_id AND u.`query` = CONCAT('information_id=', i.information_id)
 			JOIN `{$prefix}information_description` d ON d.information_id = i.information_id AND d.language_id = u.language_id
 			WHERE i.status = 1 AND i.noindex = 1 AND s.store_id = %d AND u.language_id = %d
 			AND $group (i.information_id BETWEEN 9 AND 28 OR i.information_id = 7)
-			ORDER BY u.keyword LIMIT 49998") as $row) {
+			ORDER BY u.keyword LIMIT 49997") as $row) {
 			if ($this->slug($row['keyword'])) {
-				$this->location($xml, 'url', $row['keyword'] . '/');
+				yield array('path' => $row['keyword'] . '/', 'title' => $this->title($row['title']));
 			}
 		}
 	}
 
-	private function blog(XMLWriter $xml) {
-		$this->location($xml, 'url', 'blog/');
+	private function blog() {
+		yield array('path' => 'blog/', 'title' => 'Все статьи');
 		$prefix = DB_PREFIX;
 		$sections = array('blog_category' => 'blog_category_id', 'article' => 'article_id');
 		$remaining = 49999;
@@ -71,7 +108,7 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 		foreach ($sections as $table => $id) {
 			$dates = $table === 'article' ? 'a.date_modified AS changed' : 'NULL AS changed';
 			$available = $table === 'article' ? 'AND a.date_available <= NOW()' : '';
-			foreach ($this->query("SELECT u.keyword, $dates FROM `{$prefix}{$table}` a
+			foreach ($this->query("SELECT u.keyword, d.name AS title, $dates FROM `{$prefix}{$table}` a
 				JOIN `{$prefix}{$table}_to_store` s USING ($id)
 				JOIN `{$prefix}{$table}_description` d USING ($id)
 				JOIN `{$prefix}seo_url` u ON u.store_id = s.store_id AND u.language_id = d.language_id
@@ -80,12 +117,16 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 				ORDER BY u.keyword LIMIT $remaining") as $row) {
 				$slug = preg_replace('#^blog/#', '', $row['keyword']);
 				if ($slug !== 'page' && !isset($visited[$slug]) && $this->slug($slug)) {
-					$this->location($xml, 'url', 'blog/' . $slug . '/', $row['changed']);
+					yield array('path' => 'blog/' . $slug . '/', 'title' => $this->title($row['title']), 'changed' => $row['changed']);
 					$visited[$slug] = true;
 					$remaining--;
 				}
 			}
 		}
+	}
+
+	private function title($title) {
+		return html_entity_decode($title, ENT_QUOTES, 'UTF-8');
 	}
 
 	private function query($sql) {
