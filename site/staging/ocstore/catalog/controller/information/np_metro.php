@@ -25,7 +25,7 @@ class ControllerInformationNpMetro extends Controller {
 		$lines = array();
 		$selected = null;
 		$prefix = DB_PREFIX;
-		$rows = $this->db->query("SELECT station_id, `system`, line_no, line_name, line_color, name, travel_min
+		$rows = $this->db->query("SELECT station_id, `system`, line_no, line_name, line_color, name, travel_min, visit_days
 			FROM `{$prefix}np_metro_station` WHERE active = 1
 			ORDER BY FIELD(`system`, 'metro', 'mck', 'mcd'), CAST(line_no AS UNSIGNED), line_no, sort, station_id")->rows;
 		foreach ($rows as $row) {

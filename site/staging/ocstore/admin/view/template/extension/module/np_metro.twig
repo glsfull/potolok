@@ -1,0 +1,80 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>{{ heading_title }}</h1></div></div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
+    {% if notice %}<div class="alert alert-success" role="status">{{ notice|e }}</div>{% endif %}
+    <div class="row">
+      <div class="col-md-6">
+        <form method="get" action="index.php" class="form-group">
+          <input type="hidden" name="route" value="extension/module/np_metro">
+          <input type="hidden" name="user_token" value="{{ user_token|e }}">
+          <label for="station_id">Станция</label>
+          <select id="station_id" name="station_id" class="form-control" required>
+            <option value="">Выберите станцию</option>
+            {% for item in stations %}
+            <option value="{{ item.station_id }}"{{ item.station_id == id ? ' selected' }}>{{ item.name|e }} · линия {{ item.line_no|e }}{% if not item.active %} · скрыта{% endif %}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-default">Открыть</button>
+        </form>
+        {% if station %}
+        <h2>{{ station.name|e }} · {{ station.line_name|e }}</h2>
+        <form method="post" action="{{ edit_action }}">
+          <input name="operation" value="service" type="hidden">
+          <fieldset{% if not can_edit %} disabled{% endif %}>
+            <div class="form-group"><label for="visit_days">Дни выезда</label>
+              <input class="form-control" id="visit_days" name="visit_days" maxlength="32" placeholder="Например, пн–пт" value="{{ station.visit_days|e }}"></div>
+            <div class="form-group"><label for="travel_min">Время в пути, мин</label>
+              <input class="form-control" id="travel_min" name="travel_min" type="number" min="0" max="65535" value="{{ station.travel_min|e }}"></div>
+            <div class="form-group"><label for="region_id">Район</label>
+              <select id="region_id" name="region_id" class="form-control"><option value="">Без района</option>
+                {% for region in regions %}<option value="{{ region.region_id }}"{{ region.region_id == station.region_id ? ' selected' }}>{{ region.name|e }}</option>{% endfor %}
+              </select></div>
+            <div class="checkbox"><label><input type="checkbox" name="active" value="1"{{ station.active ? ' checked' }}> Показывать на витрине</label></div>
+            {% if can_edit %}<button class="btn btn-primary" type="submit">Сохранить</button>{% endif %}
+          </fieldset>
+        </form>
+        {% elseif id %}
+        <p>Станция не найдена.</p>
+        {% endif %}
+      </div>
+      {% if can_edit %}
+      <div class="col-md-6">
+        <section aria-labelledby="np-metro-add">
+          <h2 id="np-metro-add">Добавить станцию</h2>
+          <form method="post" action="{{ action }}">
+            <input name="operation" value="add" type="hidden">
+            <div class="form-group"><label for="system">Система</label>
+              <select class="form-control" id="system" name="system">
+                {% for code, label in {'metro':'Метро','mck':'МЦК','mcd':'МЦД'} %}
+                <option value="{{ code }}"{{ code == values.system ? ' selected' }}>{{ label }}</option>
+                {% endfor %}
+              </select></div>
+            {% set labels = {'line_no':'Номер линии', 'line_name':'Название линии', 'line_color':'Цвет линии (#RRGGBB)', 'order':'Порядок станции на линии', 'station':'Название станции', 'lat':'Широта станции', 'lng':'Долгота станции'} %}
+            {% for field, label in labels %}
+            <div class="form-group">
+              <label for="np-station-{{ field }}">{{ label }}</label>
+              <input class="form-control" id="np-station-{{ field }}" name="{{ field }}" value="{{ values[field]|e }}" maxlength="{{ field in ['station', 'line_name'] ? 64 : 11 }}" required>
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary">Добавить</button>
+          </form>
+        </section>
+        <section aria-labelledby="np-metro-upload">
+          <h2 id="np-metro-upload">Импорт CSV</h2>
+          <form action="{{ action }}" method="post" enctype="multipart/form-data">
+            <input name="operation" value="import" type="hidden">
+            <p>Загрузите UTF-8 CSV с запятыми и первой строкой <code>{{ columns|join(',') }}</code>. Станции с тем же названием и линией сохраняют настройки выезда и видимость.</p>
+            <div class="form-group"><label for="stations_csv">Файл со станциями (до 256 КБ)</label>
+              <input id="stations_csv" name="stations_csv" type="file" accept=".csv,text/csv" required></div>
+            <button class="btn btn-primary" type="submit">Импортировать</button>
+          </form>
+        </section>
+      </div>
+      {% endif %}
+    </div>
+    <p><a href="{{ cancel }}">К списку модулей</a></p>
+  </div>
+</div>
+{{ footer }}

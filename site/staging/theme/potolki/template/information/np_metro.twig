@@ -15,6 +15,7 @@
       <div data-metro-selection{% if not selected %} hidden{% endif %}>
         <p aria-live="polite"><strong data-metro-name>{{ selected.name|e }}</strong> · <span data-metro-line>{{ selected.line_name|e }}</span></p>
         <p data-metro-travel{% if not selected.travel_min %} hidden{% endif %}>Время в пути от шоурума ≈ <strong>{{ selected.travel_min|e }}</strong> мин.</p>
+        <p data-metro-days{% if not selected.visit_days %} hidden{% endif %}>Дни выезда · <strong>{{ selected.visit_days|e }}</strong></p>
         <a class="np-btn np-btn--dark" href="{{ canonical|e }}{% if selected %}?station={{ selected.station_id }}{% endif %}#metro-zamer">Вызвать замерщика</a>
       </div>
     </section>
@@ -32,7 +33,7 @@
       <section id="line-{{ key|e }}" aria-labelledby="metro-line-{{ key|e }}">
         <h3 id="metro-line-{{ key|e }}"><span class="np-metro__dot" style="background:{{ line.color|e }}" aria-hidden="true"></span>{{ line.number|e }} · <span>{{ line.name|e }}</span></h3>
         <ul>
-          {% for station in line.stations %}<li><a href="metro/?station={{ station.station_id }}#metro-search" data-metro-station="{{ station.station_id }}" data-minutes="{{ station.travel_min }}">{{ station.name|e }}</a></li>{% endfor %}
+          {% for station in line.stations %}<li><a href="metro/?station={{ station.station_id }}#metro-search" data-metro-station="{{ station.station_id }}" data-minutes="{{ station.travel_min }}"{% if station.visit_days %} data-days="{{ station.visit_days|e }}"{% endif %}>{{ station.name|e }}</a></li>{% endfor %}
         </ul>
       </section>
       {% endfor %}
