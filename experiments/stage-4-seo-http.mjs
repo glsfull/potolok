@@ -14,7 +14,11 @@ if (basicFile) {
   assert(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname), 'Use a local disposable installation');
 }
 const fixtureArticle = Number(process.env.NP_PREVIEW_ARTICLE_ID || (basicFile ? 0 : 126));
-const fetchPage = (path) => fetch(new URL(path, base), { headers, redirect: 'manual' });
+function fetchPage(path) {
+  const url = new URL(path, base);
+  assert.ok(url.origin === base.origin && url.pathname.startsWith(base.pathname), 'Only request the test store');
+  return fetch(url, { headers, redirect: 'manual' });
+}
 
 async function graph(path) {
   const response = await fetchPage(path);
@@ -57,8 +61,50 @@ test('rendered metadata is valid JSON and uses the visible service and contacts'
 });
 
 test('published article metadata describes the visible article', { skip: !fixtureArticle }, async () => {
-  const article = await graph(`index.php?route=blog/article&article_id=${fixtureArticle}`);
+  const path = `index.php?route=blog/article&article_id=${fixtureArticle}`;
+  const response = await fetchPage(path);
+  const article = await graph(response.status === 301 ? response.headers.get('location') : path);
   assert(article.types.get('BlogPosting').headline);
   assert.match(article.types.get('BlogPosting').datePublished, /^\d{4}-\d{2}-\d{2}T/);
   assert(article.types.has('BreadcrumbList'));
+});
+
+test('the published editorial articles are discoverable below /blog/', { skip: !basicFile }, async () => {
+  const articles = JSON.parse(readFileSync(new URL('../docs/stage-4/blog/articles.json', import.meta.url), 'utf8'));
+  const listing = await graph('blog/');
+  assert(listing.html.includes(`<link href="${new URL('blog/', base)}" rel="canonical"`));
+  assert.match(listing.html, /<h1>Блог о натяжных потолках<\/h1>/);
+  for (const [source, target] of [
+    ['index.php?route=blog/latest&utm_source=issue29', 'blog/?utm_source=issue29'],
+    ['Blog', 'blog/'],
+    ['blog/?page=2', 'blog/page/2/'],
+    ['blog/page/1/', 'blog/'],
+  ]) {
+    const response = await fetchPage(source);
+    assert.equal(response.status, 301, source);
+    assert.equal(response.headers.get('location'), new URL(target, base).href);
+  }
+  assert.equal((await fetchPage('blog/absent-issue29/')).status, 404);
+  for (const { slug, title, category, cover } of articles) {
+    const path = `blog/${slug}/`;
+    const url = new URL(path, base).href;
+    const categoryPage = await graph(`blog/${category.slug}/`);
+    assert(categoryPage.html.includes(url));
+    assert(listing.html.includes(url));
+    const coverUrl = new URL(`image/catalog/blog/issue-29/${cover}`, base).href;
+    assert(listing.html.includes(`src="${coverUrl}"`));
+    assert(categoryPage.html.includes(`src="${coverUrl}"`));
+    const article = await graph(`${path}?utm_source=issue29`);
+    assert(article.html.includes(`<link href="${url}" rel="canonical"`));
+    assert.equal(article.types.get('BlogPosting').headline, title);
+    const photos = [...article.html.matchAll(/<img src="(image\/catalog\/blog\/issue-29\/[^"]+)"[^>]+alt="[^"]+"/g)]
+      .map((match) => match[1]);
+    assert.equal(new Set(photos).size, 5);
+    for (const photo of photos) {
+      const response = await fetchPage(photo);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'image/webp');
+      await response.body.cancel();
+    }
+  }
 });
