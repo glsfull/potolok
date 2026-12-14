@@ -1,4 +1,5 @@
 async (page) => {
+  const capture = { '#before': 'before', '#after': 'after' }[new URL(page.url()).hash];
   const grant = await page.request.post('http://127.0.0.1:25291/basic-auth');
   if (!grant.ok()) throw new Error('Local test credentials were unavailable');
   const basic = await grant.json();
@@ -21,10 +22,12 @@ async (page) => {
         .replace('const { scene, film', "performance.mark('scene-before-room');\n  const { scene, film")
         .replace('const pmrem = new ', "performance.mark('scene-after-room');\n  const pmrem = new ")
         .replace('const camera = new THREE.PerspectiveCamera', "performance.mark('scene-after-lighting');\n  const camera = new THREE.PerspectiveCamera")
-        .replace('composer.render();', "performance.mark('scene-before-draw');\n    composer.render();\n    performance.mark('scene-after-draw');");
+        .replace(/^    (.*composer\.render\(\);)$/m, "    performance.mark('scene-before-draw');\n    $1\n    performance.mark('scene-after-draw');");
       await route.fulfill({ status: original.status(), contentType: 'text/javascript', body: instrumented });
     });
     await tab.goto(base, { waitUntil: 'domcontentloaded' });
+    const necessary = tab.getByRole('button', { name: 'Только необходимые', exact: true });
+    if (await necessary.isVisible()) await Promise.all([tab.waitForNavigation(), necessary.click()]);
     step = 'open mobile scene';
     await tab.locator('[data-np-scene] > summary').click();
     const iframe = tab.locator('[data-np-scene] iframe');
@@ -32,6 +35,9 @@ async (page) => {
     const frame = iframe.contentFrame();
     await frame.locator('html[data-mode="3d"][data-ready="true"]').waitFor({ timeout: 60000 });
     step = 'collect first-frame measures';
+    if (capture) await frame.locator('#viewport').screenshot({
+      path: `docs/screenshots/issue-29-scene-lighting-${capture}.jpg`, type: 'jpeg', quality: 83,
+    });
     return await frame.locator('html').evaluate(() => {
       const times = Object.fromEntries([...new Set(performance.getEntriesByType('mark').map(mark => mark.name))]
         .map(name => [name, performance.getEntriesByName(name)[0].startTime]));

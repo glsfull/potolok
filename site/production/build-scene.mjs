@@ -49,7 +49,8 @@ const fallback = config.steps.map((step) => {
 const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('<body>', '<body data-storefront>')
   .replace('<head>', `<head>
-  <script>if (new URLSearchParams(location.search).get('embedded') === '1') document.documentElement.classList.add('is-embedded');</script>`)
+  <script>if (new URLSearchParams(location.search).get('embedded') === '1') document.documentElement.classList.add('is-embedded');</script>
+  <style>.is-embedded .hero { display: none; }</style>`)
   .replace('<meta name="robots" content="noindex, nofollow">', '<link rel="canonical" href="./">')
   .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
   .replace('Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11):', 'Интерактивная сцена «Потолок в разрезе»:')

@@ -324,7 +324,7 @@ function contactShadow(tex, x, z, sx, sz, y = 0.004, rot = 0) {
 }
 
 // ---------- Сцена ----------
-function buildRoom(cfg, shadowSize) {
+function buildRoom(cfg, compact) {
   const { w, d, h, gap, niche } = cfg.room;
   const X0 = -w / 2;
   const X1 = w / 2;
@@ -348,7 +348,6 @@ function buildRoom(cfg, shadowSize) {
   const film = new THREE.Group(); // полотно и всё, что на нём: опускается на шаге «Полотно»
   const fixed = new THREE.Group(); // закладные, проводка — остаются у плиты
   scene.add(film, fixed);
-  const lights = [];
 
   const tex = {
     parquet: TEX.parquet([w / 1.12, d / 1.12]),
@@ -458,7 +457,7 @@ function buildRoom(cfg, shadowSize) {
       .replace('uniform vec3 color;', 'uniform vec3 color;\nuniform float mixK;\nuniform float alpha;')
       .replace('gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );', 'gl_FragColor = vec4( mix( color, base.rgb, mixK ), alpha );'),
   };
-  const reflector = new Reflector(reflGeo, { color: new THREE.Color('#5a5a58'), textureWidth: 1024, textureHeight: 1024, shader: reflShader, multisample: 4 });
+  const reflector = new Reflector(reflGeo, { color: new THREE.Color('#5a5a58'), textureWidth: 1024, textureHeight: 1024, shader: reflShader, multisample: compact ? 0 : 4 });
   reflector.position.y = yFilm - 0.0025;
   reflector.material.transparent = true;
   reflector.visible = false;
@@ -588,11 +587,12 @@ function buildRoom(cfg, shadowSize) {
   const disc = (r, mat, x, z, y = below - 0.002) => { const m = mesh(new THREE.CircleGeometry(r, 40), mat, x, y, z, { cast: false }); m.rotation.x = Math.PI / 2; return m; };
   const ring = (r, x, z) => { const m = mesh(new THREE.TorusGeometry(r, 0.006, 10, 40), M.white, x, below - 0.003, z, { cast: false }); m.rotation.x = Math.PI / 2; return m; };
   const spotLight = (x, y, z, tx2, ty, tz2, intensity = 9, angle = 0.8) => {
+    // В компактном режиме светильники используют свечение материалов.
+    if (compact) return;
     const L = new THREE.SpotLight('#ffd6a3', intensity, 0, angle, 0.85, 2);
     L.position.set(x, y, z);
     L.target.position.set(tx2, ty, tz2);
     film.add(L, L.target);
-    lights.push(L);
   };
   // Настоящий источник света — у каждого второго светильника (каждый источник дорог для мобильной видеокарты);
   // остальные светятся сами (bloom), а освещённость комнаты добирают общий свет и окружение.
@@ -627,10 +627,12 @@ function buildRoom(cfg, shadowSize) {
   if (ll) {
     film.add(slab(M.lineLed, ll[0] - 0.025, ll[0] + 0.025, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }));
     film.add(slab(M.alu, ll[0] - 0.032, ll[0] - 0.025, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }), slab(M.alu, ll[0] + 0.025, ll[0] + 0.032, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }));
-    const L = new THREE.SpotLight('#fff0dc', 7, 0, 1.2, 1, 2);
-    L.position.set(ll[0], below - 0.02, ll[2]);
-    L.target.position.set(ll[0], 0, ll[2]);
-    film.add(L, L.target);
+    if (!compact) {
+      const L = new THREE.SpotLight('#fff0dc', 7, 0, 1.2, 1, 2);
+      L.position.set(ll[0], below - 0.02, ll[2]);
+      L.target.position.set(ll[0], 0, ll[2]);
+      film.add(L, L.target);
+    }
   }
   const [tr] = pts('track');
   if (tr) {
@@ -721,12 +723,12 @@ function buildRoom(cfg, shadowSize) {
   if (S.length > 3) run(...stops([0.0, 0.1], at2(chand) && [chand[0] + 0.6, chand[2] - 0.3], at2(S[3]), at2(cr)));
 
   // ---------- Свет ----------
-  scene.add(new THREE.HemisphereLight('#f3ece2', '#5f5144', 0.4));
+  scene.add(new THREE.HemisphereLight('#f3ece2', '#5f5144', compact ? 0.6 : 0.4));
   const key = new THREE.SpotLight('#ffe2bf', 9, 0, 1.3, 1, 1.6); // общий тёплый свет с мягкими тенями
   key.position.set(0.3, h - 0.1, -0.2);
   key.target.position.set(0.3, 0, -0.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(shadowSize, shadowSize);
+  key.castShadow = !compact;
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
   key.shadow.radius = 6;
@@ -735,8 +737,8 @@ function buildRoom(cfg, shadowSize) {
   const dusk = new THREE.DirectionalLight('#9db3dc', 0.9); // сумерки из окна
   dusk.position.set(X1 + 4, 3.2, mid + 0.6);
   dusk.target.position.set(0, 0.6, mid - 0.4);
-  dusk.castShadow = true;
-  dusk.shadow.mapSize.set(shadowSize, shadowSize);
+  dusk.castShadow = !compact;
+  dusk.shadow.mapSize.set(2048, 2048);
   Object.assign(dusk.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
   dusk.shadow.bias = -0.0005;
   dusk.shadow.normalBias = 0.02;
@@ -765,7 +767,7 @@ export function createRoom3d(container, cfg, {
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -774,7 +776,7 @@ export function createRoom3d(container, cfg, {
   container.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg, compact ? 1024 : 2048);
+  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg, compact);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = new RoomEnvironment();
   const environmentMap = pmrem.fromScene(environment, 0.04, 0.1, 100, { size: compact ? 128 : 256 });
