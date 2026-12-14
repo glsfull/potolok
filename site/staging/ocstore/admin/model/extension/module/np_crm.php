@@ -46,15 +46,86 @@ class ModelExtensionModuleNpCrm extends Model {
 		$id = (int)$id;
 		$deal = $this->db->query("SELECT d.deal_id, d.amount, d.address, d.calc_payload, d.responsible_id,
 				d.is_closed, s.name AS stage_name, p.name AS pipeline_name, c.name AS contact_name,
-				c.phone, c.consent_pd_version
+				p.code AS pipeline_code, c.contact_id, c.phone, c.email, c.messenger, c.messenger_handle,
+				c.consent_pd, c.consent_pd_version, c.consent_pd_at, c.consent_revoked_at,
+				company.company_id, company.name AS company_name, company.inn, company.kpp, company.ogrn,
+				company.address AS company_address, company.segment
 			FROM " . DB_PREFIX . "np_crm_deal d JOIN " . DB_PREFIX . "np_crm_stage s USING(stage_id)
 			JOIN " . DB_PREFIX . "np_crm_pipeline p ON p.pipeline_id = d.pipeline_id
 			LEFT JOIN " . DB_PREFIX . "np_crm_contact c ON c.contact_id = d.contact_id
+			LEFT JOIN " . DB_PREFIX . "np_crm_company company ON company.company_id = COALESCE(d.company_id, c.company_id)
 			WHERE $scope AND d.deal_id = $id")->row;
 		if ($deal) {
 			$this->audit('deal', $id, 'view_pd');
 		}
 		return $deal;
+	}
+
+	public function contactHistory($role, $dealId, $page) {
+		if ($role === 'accountant') {
+			return array();
+		}
+		$scope = $this->dealsScope($role);
+		$dealId = (int)$dealId;
+		$offset = (max(1, (int)$page) - 1) * 50;
+		$deals = DB_PREFIX . 'np_crm_deal';
+		return $this->db->query("SELECT d.deal_id, d.created_at, d.amount, p.name AS pipeline_name, s.name AS stage_name
+			FROM $deals d JOIN " . DB_PREFIX . "np_crm_stage s USING(stage_id)
+			JOIN " . DB_PREFIX . "np_crm_pipeline p ON p.pipeline_id = d.pipeline_id
+			JOIN $deals anchor_deal ON anchor_deal.contact_id = d.contact_id
+			WHERE $scope AND anchor_deal.deal_id = $dealId AND d.deal_id <> $dealId"
+			. ($role === 'manager' ? ' AND anchor_deal.responsible_id = ' . (int)$this->user->getId() : '') . "
+			ORDER BY d.deal_id DESC LIMIT 51 OFFSET $offset")->rows;
+	}
+
+	public function saveCompany($role, $dealId, array $fields) {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			return false;
+		}
+		$dealId = (int)$dealId;
+		$deals = DB_PREFIX . 'np_crm_deal';
+		$contacts = DB_PREFIX . 'np_crm_contact';
+		$companies = DB_PREFIX . 'np_crm_company';
+		$this->db->query('START TRANSACTION');
+		try {
+			$deal = $this->db->query("SELECT d.contact_id, COALESCE(d.company_id, c.company_id) AS company_id FROM $deals d
+				JOIN " . DB_PREFIX . "np_crm_pipeline p ON p.pipeline_id = d.pipeline_id
+				LEFT JOIN $contacts c ON c.contact_id = d.contact_id
+				WHERE d.deal_id = $dealId AND p.code = 'b2b' FOR UPDATE")->row;
+			if (!$deal) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$values = array();
+			foreach (array('name', 'inn', 'kpp', 'ogrn', 'address', 'segment') as $key) {
+				$value = $fields[$key];
+				$values[] = $key . ' = ' . ($value === '' ? 'NULL' : "'" . $this->db->escape($value) . "'");
+			}
+			$assignments = implode(', ', $values);
+			$companyId = (int)$deal['company_id'];
+			if ($companyId) {
+				$this->db->query("UPDATE $companies SET $assignments WHERE company_id = $companyId");
+				if ($this->db->countAffected()) {
+					$this->audit('company', $companyId, 'update');
+				}
+			} else {
+				$this->db->query("INSERT INTO $companies SET $assignments");
+				$companyId = (int)$this->db->getLastId();
+				$contactId = (int)$deal['contact_id'];
+				$this->db->query("UPDATE $deals SET company_id = $companyId WHERE deal_id = $dealId");
+				if ($contactId) {
+					$this->db->query("UPDATE $contacts SET company_id = $companyId WHERE contact_id = $contactId");
+					$this->audit('contact', $contactId, 'update', array('company_id' => $companyId));
+				}
+				$this->audit('company', $companyId, 'create');
+				$this->audit('deal', $dealId, 'update', array('company_id' => $companyId));
+			}
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+		return true;
 	}
 
 	public function activeStaff($role) {

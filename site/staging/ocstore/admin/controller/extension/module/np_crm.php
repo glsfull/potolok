@@ -2,6 +2,8 @@
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
 	const ROLES = array('leader' => 'Руководитель продаж', 'manager' => 'Менеджер', 'field' => 'Замерщик / бригадир', 'accountant' => 'Бухгалтер');
+	const COMPANY_SEGMENTS = array('office' => 'Офис', 'retail' => 'Розница', 'horeca' => 'HoReCa',
+		'medical' => 'Медицина и образование', 'developer' => 'Застройщик', 'government' => 'Госучреждение');
 
 	public function install() {
 		if (!$this->user->hasPermission('modify', 'extension/extension/module')) {
@@ -62,10 +64,28 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['visit_options'] = !$data['deal']['is_closed'] && $role !== 'accountant' ? $crm->activeStaff('field') : array();
 			$data['today'] = $today->format('Y-m-d');
 			$data['estimate'] = $this->estimate($data['deal']['calc_payload']);
+			$data['company_segments'] = self::COMPANY_SEGMENTS;
+			$data['can_edit_company'] = $data['deal']['pipeline_code'] === 'b2b'
+				&& in_array($role, array('admin', 'leader'), true) && $this->user->hasPermission('modify', self::ROUTE);
 			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
 					&& $this->editDeal($data, $role, $id, $today)) {
 				$this->response->redirect($data['deal_url']);
 				return;
+			}
+			if ($data['deal']['contact_id'] && $role !== 'accountant') {
+				$page = min(max(1, $this->id($this->request->get['history_page'] ?? null)), 100000);
+				$data['history'] = $crm->contactHistory($role, $id, $page);
+				foreach ($data['history'] as &$item) {
+					$item['href'] = $this->url('section=deal&deal_id=' . $item['deal_id']);
+				}
+				unset($item);
+				if (count($data['history']) > 50) {
+					array_pop($data['history']);
+					$data['history_next'] = $data['deal_url'] . '&history_page=' . ($page + 1) . '#np-crm-history';
+				}
+				if ($page > 1) {
+					$data['history_previous'] = $data['deal_url'] . '&history_page=' . ($page - 1) . '#np-crm-history';
+				}
 			}
 		} elseif ($mode === 'calendar') {
 			$day = $this->date($this->request->get['day'] ?? '', 'Y-m-d', $today->getTimezone()) ?? $today;
@@ -138,6 +158,19 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['error'] = 'Выберите активного менеджера.';
 			return false;
 		}
+		if (($post['action'] ?? '') === 'company') {
+			if (!$data['can_edit_company']) {
+				$data['error'] = 'Реквизиты может изменить руководитель продаж в сделке B2B.';
+				return false;
+			}
+			$fields = $this->companyFields($post['company'] ?? array());
+			if ($fields && $crm->saveCompany($role, $id, $fields)) {
+				$this->session->data['np_crm_saved'] = 'Реквизиты компании сохранены.';
+				return true;
+			}
+			$data['error'] = 'Укажите название компании и проверьте реквизиты.';
+			return false;
+		}
 		$start = $this->date($post['starts'] ?? '', 'Y-m-d\TH:i', $today->getTimezone());
 		if (($post['action'] ?? '') === 'book' && $start && $start >= $today
 				&& $crm->book($role, $id, $this->id($post['assignee'] ?? null), $post['type'] ?? null,
@@ -147,6 +180,29 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		}
 		$data['error'] = 'Выезд не назначен. Проверьте дату, исполнителя и свободное время. Открытый выезд того же типа можно назначить один раз.';
 		return false;
+	}
+
+	private function companyFields($input) {
+		if (!is_array($input)) {
+			return array();
+		}
+		$fields = array();
+		foreach (array('name' => 191, 'inn' => 12, 'kpp' => 9, 'ogrn' => 15, 'address' => 500, 'segment' => 16) as $key => $limit) {
+			$value = $input[$key] ?? '';
+			if (!is_string($value) || mb_strlen($value, 'UTF-8') > $limit) {
+				return array();
+			}
+			$fields[$key] = trim($value);
+		}
+		if ($fields['name'] === '' || ($fields['segment'] !== '' && !isset(self::COMPANY_SEGMENTS[$fields['segment']]))) {
+			return array();
+		}
+		foreach (array('inn' => '/\A(?:[0-9]{10}|[0-9]{12})\z/', 'kpp' => '/\A[0-9]{9}\z/', 'ogrn' => '/\A(?:[0-9]{13}|[0-9]{15})\z/') as $key => $pattern) {
+			if ($fields[$key] !== '' && !preg_match($pattern, $fields[$key])) {
+				return array();
+			}
+		}
+		return $fields;
 	}
 
 	private function settings(array &$data) {

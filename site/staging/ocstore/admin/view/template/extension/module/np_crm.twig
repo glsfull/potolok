@@ -35,10 +35,69 @@
       {% if role != 'accountant' %}
       <dt>Контакт</dt><dd>{{ deal.contact_name|default('—')|e }}</dd>
       <dt>Телефон</dt><dd>{% if deal.phone %}<a href="tel:{{ deal.phone|e }}">{{ deal.phone|e }}</a>{% else %}—{% endif %}</dd>
+      {% if deal.email %}<dt>Почта</dt><dd>{{ deal.email|e }}</dd>{% endif %}
+      {% if deal.messenger %}<dt>Мессенджер</dt><dd>{{ deal.messenger|e }} {{ deal.messenger_handle|e }}</dd>{% endif %}
+      {% if deal.contact_id %}
+      <dt>Согласие</dt><dd>{% if deal.consent_revoked_at %}Отозвано {{ deal.consent_revoked_at|e }}{% elseif deal.consent_pd %}Получено {{ deal.consent_pd_at|e }}{% else %}Отсутствует{% endif %}</dd>
       <dt>Версия согласия</dt><dd>{{ deal.consent_pd_version|default('—')|e }}</dd>
+      {% endif %}
       <dt>Адрес</dt><dd>{{ deal.address|default('—')|e }}</dd>
       {% endif %}
     </dl>
+    {% if role != 'accountant' and (deal.company_id or can_edit_company) %}
+    <section class="panel panel-default" aria-labelledby="np-crm-company-heading">
+      <h2 class="panel-heading" id="np-crm-company-heading">Компания</h2>
+      <div class="panel-body">
+        {% set company_fields = {
+          'name': {'label': 'Название', 'value': deal.company_name, 'length': 191},
+          'inn': {'label': 'ИНН', 'value': deal.inn, 'length': 12},
+          'kpp': {'label': 'КПП', 'value': deal.kpp, 'length': 9},
+          'ogrn': {'label': 'ОГРН', 'value': deal.ogrn, 'length': 15},
+          'address': {'label': 'Юридический адрес', 'value': deal.company_address, 'length': 500}
+        } %}
+        {% if can_edit_company %}
+        <form method="post" action="{{ deal_url }}">
+          <input type="hidden" name="action" value="company">
+          {% for key, field in company_fields %}
+          <div class="form-group">
+            <label for="np-crm-company-{{ key }}">{{ field.label }}</label>
+            <input class="form-control" id="np-crm-company-{{ key }}" name="company[{{ key }}]" value="{{ field.value|e }}" maxlength="{{ field.length }}"{% if key == 'name' %} required{% elseif key != 'address' %} inputmode="numeric"{% endif %}>
+          </div>
+          {% endfor %}
+          <div class="form-group">
+            <label for="np-crm-company-segment">Сегмент</label>
+            <select class="form-control" id="np-crm-company-segment" name="company[segment]">
+              <option value="">Не указан</option>
+              {% for key, label in company_segments %}<option value="{{ key }}"{% if deal.segment == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit">Сохранить реквизиты</button>
+        </form>
+        {% else %}
+        <dl class="dl-horizontal">
+          {% for field in company_fields %}<dt>{{ field.label }}</dt><dd>{{ field.value|default('—')|e }}</dd>{% endfor %}
+          <dt>Сегмент</dt><dd>{{ company_segments[deal.segment]|default('—') }}</dd>
+        </dl>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% if role != 'accountant' and deal.contact_id %}
+    <section class="panel panel-default" id="np-crm-history" aria-labelledby="np-crm-history-heading">
+      <h2 class="panel-heading" id="np-crm-history-heading">Другие сделки клиента</h2>
+      <div class="panel-body">
+        {% if history %}
+        <ul class="list-unstyled">
+          {% for item in history %}
+          <li><a href="{{ item.href }}">Сделка №{{ item.deal_id }}</a> · {{ item.created_at|e }} · {{ item.pipeline_name|e }} · {{ item.stage_name|e }}{% if item.amount is not null %} · {{ item.amount|e }} ₽{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}<p>Других доступных сделок нет.</p>{% endif %}
+        {% if history_previous %}<a class="btn btn-default" href="{{ history_previous }}">Назад</a>{% endif %}
+        {% if history_next %}<a class="btn btn-default" href="{{ history_next }}">Далее</a>{% endif %}
+      </div>
+    </section>
+    {% endif %}
     {% if manager_options %}
     <form class="panel panel-default" method="post" action="{{ deal_url }}">
       <div class="panel-heading">Ответственный менеджер</div>

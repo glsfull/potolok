@@ -162,6 +162,9 @@ try {
 			"Address and metro station from $formId");
 		verify($created['source'] === 'fixture' && $created['yclid'] === 'test-29'
 			&& json_decode($created['utm'], true)['utm_medium'] === 'cpc', "Attribution from $formId");
+		if ($formId === 'b2b') {
+			$companyDeal = (int)$created['deal_id'];
+		}
 	}
 	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 7, 'Seven distinct leads and one repeat create seven deals');
 	$db->query("UPDATE oc_np_metro_station SET active = 0 WHERE station_id = 29");
@@ -188,11 +191,34 @@ try {
 	$dealId = (int)$deal['deal_id'];
 	$otherDeal = (int)$created['deal_id'];
 	$pipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row['pipeline_id'];
+	$customer = $crm->getDeal($crm->role(), $dealId);
+	verify(preg_match('/\A\+7[0-9]{10}\z/', $customer['phone']) && $customer['consent_pd_version'] && $customer['consent_pd_at'],
+		'Customer has an E.164 phone and recorded consent version and date');
+	$company = array('name' => 'Проверочная компания', 'inn' => '0000000000', 'kpp' => '000000000',
+		'ogrn' => '0000000000000', 'address' => 'Тестовый адрес', 'segment' => 'office');
+	verify(!$crm->saveCompany($crm->role(), $dealId, $company), 'Company editor only accepts B2B deals');
+	verify($crm->saveCompany($crm->role(), $companyDeal, $company), 'Leader saves company data on a B2B deal');
+	$account = $crm->getDeal($crm->role(), $companyDeal);
+	verify($account['inn'] === $company['inn'] && $account['company_name'] === $company['name'], 'Company linked to the B2B deal');
+	$companyContact = (int)$account['contact_id'];
+	verify($db->query("SELECT company_id FROM oc_np_crm_contact WHERE contact_id = $companyContact")->row['company_id'] === $account['company_id'],
+		'B2B contact is associated with its company');
+	$company['segment'] = 'retail';
+	verify($crm->saveCompany($crm->role(), $companyDeal, $company), 'Company details can be edited');
+	$changed = $crm->getDeal($crm->role(), $companyDeal);
+	verify($changed['company_id'] === $account['company_id'] && $changed['segment'] === 'retail', 'Edit preserves the linked company');
+	$contactId = (int)$customer['contact_id'];
+	$db->query("UPDATE oc_np_crm_deal SET contact_id = $contactId WHERE deal_id = $companyDeal");
+	$history = $crm->contactHistory($crm->role(), $dealId, 1);
+	verify(count($history) === 1 && (int)$history[0]['deal_id'] === $companyDeal, 'Customer history spans pipelines');
 	verify($crm->role() === 'leader' && $crm->assignManager($crm->role(), $dealId, 2), 'Lead assigns deal to manager');
 	$crm->user->id = 2;
 	$crm->user->group = 20;
 	verify($crm->role() === 'manager' && count($crm->listDeals($crm->role(), $pipeline, 1)) === 1, 'Manager only sees one owned deal');
 	verify(!$crm->getDeal($crm->role(), $otherDeal) && $crm->getDeal($crm->role(), $dealId), 'Deal access filters direct lookup');
+	verify(!$crm->contactHistory($crm->role(), $dealId, 1) && !$crm->contactHistory($crm->role(), $companyDeal, 1),
+		'Manager cannot view unassigned deals through either side of customer history');
+	verify(!$crm->saveCompany($crm->role(), $companyDeal, $company), 'Manager cannot change company data');
 	verify(!$crm->assignManager($crm->role(), $dealId, 3), 'Manager cannot reassign deals');
 	$time = new DateTimeImmutable('2027-01-19 10:00:00', new DateTimeZone('Europe/Moscow'));
 	verify($crm->book($crm->role(), $dealId, 4, 'measure', $time, 60), 'Manager books a site visit');
