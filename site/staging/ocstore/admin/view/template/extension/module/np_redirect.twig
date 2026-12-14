@@ -1,0 +1,30 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>{{ heading_title }}</h1></div></div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success" role="status">Редиректы сохранены.</div>{% endif %}
+    {% if can_edit %}
+    <form method="post" action="{{ action }}">
+      <div class="form-group">
+        <label for="np-redirect-csv">Импорт CSV</label>
+        <textarea id="np-redirect-csv" class="form-control" name="csv" rows="6" maxlength="65536" required>{{ csv|e }}</textarea>
+        <p class="help-block">Один редирект на строку. Укажите исходный путь и конечный адрес через запятую. Заголовок <code>source,target</code> можно пропустить.</p>
+      </div>
+      <button class="btn btn-primary" type="submit">Импортировать</button>
+      <a class="btn btn-default" href="{{ cancel }}">К списку модулей</a>
+    </form>
+    {% endif %}
+    <h2>Частые ошибки 404</h2>
+    <div class="table-responsive"><table class="table table-striped">
+      <thead><tr><th scope="col">Путь</th><th scope="col">Запросы</th><th scope="col">Последний запрос</th></tr></thead>
+      <tbody>{% for row in missing %}<tr><td>{{ row.path|e }}</td><td>{{ row.hits }}</td><td>{{ row.updated_at }}</td></tr>{% else %}<tr><td colspan="3">Записей пока нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h2>Последние активные редиректы</h2>
+    <div class="table-responsive"><table class="table table-striped">
+      <thead><tr><th scope="col">Откуда</th><th scope="col">Куда</th><th scope="col">Переходы</th></tr></thead>
+      <tbody>{% for row in redirects %}<tr><td>{{ row.source_path|e }}</td><td>{{ row.target_path|e }}</td><td>{{ row.hits }}</td></tr>{% else %}<tr><td colspan="3">Редиректов пока нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{{ footer }}

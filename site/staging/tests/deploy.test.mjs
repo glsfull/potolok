@@ -75,6 +75,7 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
   assert.match(sql, /ALTER TABLE `qa_article_description` ADD FULLTEXT KEY np_search_text/);
   assert.match(sql, /table_name = REPLACE\('`qa_information_description`', '`', ''\)/);
   assert.match(sql, /np_sitemap_index.*catalog\/controller\/extension\/feed\/google_sitemap\/before/);
+  assert.match(sql, /np_redirect_missing.*catalog\/controller\/error\/not_found\/before/);
   assert.deepEqual(readFileSync(join(root, 'worker-args'), 'utf8').trim().split('\n'), [join(storage, 'np-lead-worker.php'), site]);
   assert.match(result.stdout, /Планировщик хостинга.*np-lead-worker\.php/);
 

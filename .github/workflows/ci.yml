@@ -37,7 +37,7 @@ jobs:
           extensions: mbstring, mysqli, pdo_mysql, curl, json, dom
           coverage: none
       - run: npm test
-      - run: node --test site/staging/tests/blog-content.test.mjs site/staging/tests/cookie-consent.test.mjs site/staging/tests/deploy.test.mjs
+      - run: node --test site/staging/tests/blog-content.test.mjs site/staging/tests/cookie-consent.test.mjs site/staging/tests/deploy.test.mjs site/staging/tests/redirect-path.test.mjs
       - run: node --test site/staging/tests/stage-4-lead.test.mjs
         env:
           NP_TEST_DB_HOST: '127.0.0.1'
