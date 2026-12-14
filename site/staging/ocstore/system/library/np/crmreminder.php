@@ -4,6 +4,7 @@ namespace Np;
 
 require_once __DIR__ . '/leadnotification.php';
 require_once __DIR__ . '/crmschedule.php';
+require_once __DIR__ . '/crmtask.php';
 
 final class CrmReminder {
 	public static function sendFirstCalls($db, $config, ?callable $send = null, ?int $now = null): int {
@@ -53,11 +54,11 @@ final class CrmReminder {
 			$rows = $db->query("SELECT t.task_id, t.deal_id, t.type, t.due_at FROM $tasks t
 				JOIN " . DB_PREFIX . "np_crm_deal d USING (deal_id)
 				WHERE t.remind_at <= $now AND t.due_at > $now AND t.status = 'open' AND t.reminded_at IS NULL
-					AND t.type IN ('measure', 'install') AND d.is_closed = 0
+					AND t.type IN ('call', 'measure', 'install', 'payment') AND d.is_closed = 0
 				ORDER BY t.remind_at, t.task_id LIMIT 6")->rows;
 			foreach ($rows as $row) {
 				$id = (int)$row['task_id'];
-				$type = $row['type'] === 'measure' ? 'Замер' : 'Монтаж';
+				$type = CrmTask::TYPES[$row['type']];
 				$send($config, "$type №$id по сделке №" . (int)$row['deal_id'] . " · " . substr($row['due_at'], 0, 16) . ' МСК');
 				$db->query("UPDATE $tasks SET reminded_at = $now WHERE task_id = $id AND reminded_at IS NULL");
 				$count++;

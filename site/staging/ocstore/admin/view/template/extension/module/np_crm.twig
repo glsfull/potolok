@@ -1,11 +1,12 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'tasks' %}Задачи CRM{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
       {% if new_deal_url and mode != 'new' %}<a class="btn btn-primary" href="{{ new_deal_url }}">Новая сделка</a>{% endif %}
+      {% if tasks_url and mode != 'tasks' %}<a class="btn btn-default" href="{{ tasks_url }}">Задачи</a>{% endif %}
       {% if role != 'accountant' %}<a class="btn btn-default" href="{{ calendar }}">Календарь</a>{% endif %}
       {% if reports %}<a class="btn btn-default" href="{{ reports }}">Отчёты</a>{% endif %}
       {% if call_alerts_url %}<a class="btn btn-default" href="{{ call_alerts_url }}">Первые звонки</a>{% endif %}
@@ -18,6 +19,7 @@
     {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
     {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
     {% if overdue_call_alert %}<p class="alert alert-warning" role="status"><a href="{{ call_alerts_url }}">Есть просроченные первые звонки.</a></p>{% endif %}
+    {% if overdue_task_alert %}<p class="alert alert-danger" role="status"><a href="{{ tasks_url }}">Есть просроченные задачи.</a></p>{% endif %}
 
     {% if mode == 'new' %}
     <form method="post" action="{{ new_deal_url }}" data-crm-intake aria-describedby="intake-match">
@@ -61,6 +63,9 @@
       <div class="checkbox"><label><input type="checkbox" name="consent" value="1" required{{ intake.consent == '1' ? ' checked' }}> Клиент подтвердил согласие на обработку персональных данных</label></div>
       <button class="btn btn-primary" type="submit">Сохранить сделку</button>
     </form>
+
+    {% elseif mode == 'tasks' %}
+    {% include 'extension/module/np_crm_tasks.twig' %}
 
     {% elseif mode == 'document_settings' %}
     <form method="post" action="{{ document_settings }}">
@@ -284,6 +289,7 @@
     {% endif %}
     {% if show_timeline %}
     {% include 'extension/module/np_crm_timeline.twig' %}
+    {% include 'extension/module/np_crm_tasks.twig' %}
     {% elseif stage_changes %}
     <section class="panel panel-default" aria-labelledby="np-crm-stage-history">
       <h2 class="panel-heading" id="np-crm-stage-history">Лента смены этапов</h2>

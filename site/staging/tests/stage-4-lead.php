@@ -702,6 +702,27 @@ try {
 	$crm->user->id = 3;
 	verify(!$crm->timeline('manager', $manualId) && !$crm->addNote('manager', $manualId, 'Чужая сделка', $noteKey)
 		&& !$crm->timeline('accountant', $manualId), 'Timeline reads and writes respect the deal scope');
+	$moscow = new DateTimeImmutable('now', new DateTimeZone('Europe/Moscow'));
+	verify(!$crm->createTask('manager', $manualId, 'payment', $moscow->modify('-15 minutes'), 3), 'Managers cannot book tasks on a foreign deal');
+	$crm->user->id = 2;
+	$deadline = $moscow->modify('-15 minutes');
+	verify($crm->createTask('manager', $manualId, 'payment', $deadline, 3)
+		&& $crm->createTask('manager', $manualId, 'payment', $deadline, 3), 'Task retry succeeds for the responsible manager');
+	$openTasks = $crm->tasks('manager', $manualId, 10);
+	$paymentTask = (int)$openTasks[0]['task_id'];
+	verify(count($openTasks) === 1 && (int)$openTasks[0]['assignee_id'] === 2 && (int)$openTasks[0]['overdue'] === 1
+		&& count($crm->tasks('manager', 0, 10, 0, true)) === 1, 'A payment task appears once and marks the dashboard overdue');
+	verify($crm->finishTask('manager', $manualId, $paymentTask, 'done') && $crm->finishTask('manager', $manualId, $paymentTask, 'done')
+		&& !$crm->finishTask('manager', $manualId, $paymentTask, 'canceled') && !$crm->tasks('manager', 0, 10, 0, true),
+		'Completion is idempotent and removes the overdue indicator');
+	verify($crm->createTask('manager', $manualId, 'call', $moscow->modify('+15 minutes'), 2)
+		&& (int)$crm->tasks('manager', $manualId, 10)[0]['due_soon'] === 1, 'An upcoming call is highlighted on the deal');
+	$sendTask = static function ($settings, $text) use ($manualId) {
+		verify(preg_match('/\AЗвонок №[0-9]+ по сделке №' . $manualId . ' · /u', $text) === 1,
+			'Call reminders reuse Telegram with the task and deal IDs');
+	};
+	verify(Np\CrmReminder::sendDue($db, $config, $sendTask) === 1 && Np\CrmReminder::sendDue($db, $config, $sendTask) === 0,
+		'The same ordinary task does not send a second Telegram reminder');
 	$crm->user->id = 1;
 	$db->query("UPDATE oc_np_crm_deal SET created_at = NOW() - INTERVAL 31 DAY WHERE deal_id = $manualId");
 	$outsideWindow = $crm->createDeal('leader', $pipeline, 0, array_replace($intake, array('source' => 'manual')));

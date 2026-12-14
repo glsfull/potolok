@@ -6,8 +6,10 @@ use Np\CrmDocument;
 use Np\CrmConversions;
 use Np\CrmSchedule;
 use Np\CrmIntake;
+use Np\CrmTask;
 
 require_once DIR_SYSTEM . 'library/np/crmschedule.php';
+require_once DIR_SYSTEM . 'library/np/crmtask.php';
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
@@ -932,6 +934,95 @@ class ModelExtensionModuleNpCrm extends Model {
 	public function overdueFirstCalls($role, int $limit, int $offset = 0): array {
 		return in_array($role, array('admin', 'leader'), true)
 			? CrmSchedule::overdueFirstCalls($this->db, time(), $limit, $offset) : array();
+	}
+
+	public function tasks(string $role, int $deal, int $limit, int $offset = 0, bool $overdue = false): array {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
+			return array();
+		}
+		$scope = $this->dealsScope($role);
+		$scope .= $deal ? " AND d.deal_id = $deal" : " AND d.is_closed = 0 AND t.status = 'open'";
+		$prefix = DB_PREFIX;
+		$now = CrmSchedule::moscowTime('UNIX_TIMESTAMP()');
+		if ($overdue) {
+			$scope .= " AND t.status = 'open' AND t.due_at < $now";
+		}
+		return $this->db->query("SELECT t.task_id, t.deal_id, t.type, t.due_at, t.status, t.assignee_id,
+			u.firstname, u.lastname,
+			(t.status = 'open' AND t.due_at < $now) AS overdue,
+			(t.status = 'open' AND t.remind_at <= $now AND t.due_at >= $now) AS due_soon
+			FROM `{$prefix}np_crm_task` t JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+			LEFT JOIN `{$prefix}user` u ON u.user_id = t.assignee_id
+			WHERE $scope AND t.type IN ('call', 'measure', 'install', 'payment')
+			ORDER BY (t.status = 'open') DESC, t.due_at IS NULL, t.due_at, t.task_id DESC LIMIT $limit OFFSET $offset")->rows;
+	}
+
+	public function createTask(string $role, int $deal, string $type, DateTimeImmutable $due, int $assignee): bool {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true) || !isset(CrmTask::MANUAL[$type])) {
+			return false;
+		}
+		$user = (int)$this->user->getId();
+		if ($role === 'manager') {
+			$assignee = $user;
+		}
+		if ($assignee !== $user && !in_array($assignee, array_map('intval', array_column($this->activeStaff('manager'), 'user_id')), true)) {
+			return false;
+		}
+		$due = $due->setTimezone(new DateTimeZone('Europe/Moscow'));
+		$deadline = $due->format('Y-m-d H:i:s');
+		$remind = $due->modify('-30 minutes')->format('Y-m-d H:i:s');
+		$scope = $this->dealsScope($role);
+		$prefix = DB_PREFIX;
+		$tasks = "`{$prefix}np_crm_task`";
+		$title = CrmTask::MANUAL[$type];
+		$this->db->query('START TRANSACTION');
+		try {
+			if (!$this->db->query("SELECT d.deal_id FROM `{$prefix}np_crm_deal` d
+				WHERE $scope AND d.deal_id = $deal AND d.is_closed = 0 FOR UPDATE")->num_rows) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$this->db->query("INSERT INTO $tasks (deal_id, type, title, due_at, assignee_id, remind_at, created_by)
+				SELECT $deal, '$type', '$title', '$deadline', $assignee, '$remind', $user FROM DUAL
+				WHERE NOT EXISTS (SELECT 1 FROM $tasks WHERE deal_id = $deal AND status = 'open'
+					AND type = '$type' AND assignee_id = $assignee AND due_at = '$deadline')");
+			if ($this->db->countAffected() > 0) {
+				$this->audit('task', $this->db->getLastId(), 'create', array('deal_id' => $deal, 'type' => $type, 'assignee_id' => $assignee));
+			}
+			$this->db->query('COMMIT');
+			return true;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
+	public function finishTask(string $role, int $deal, int $task, string $status): bool {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true) || !in_array($status, array('done', 'canceled'), true)) {
+			return false;
+		}
+		$scope = $this->dealsScope($role);
+		$prefix = DB_PREFIX;
+		$tasks = "`{$prefix}np_crm_task`";
+		$done = $status === 'done' ? 'CURRENT_TIMESTAMP' : 'NULL';
+		$this->db->query('START TRANSACTION');
+		try {
+			$row = $this->db->query("SELECT t.status FROM $tasks t JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+				WHERE $scope AND d.deal_id = $deal AND t.task_id = $task AND t.type IN ('call', 'payment') FOR UPDATE")->row;
+			if (!$row || !in_array($row['status'], array('open', $status), true)) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			if ($row['status'] === 'open') {
+				$this->db->query("UPDATE $tasks SET status = '$status', done_at = $done WHERE task_id = $task");
+				$this->audit('task', $task, 'update', array('status' => $status));
+			}
+			$this->db->query('COMMIT');
+			return true;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
 	}
 
 	public function getDeal($role, $id) {

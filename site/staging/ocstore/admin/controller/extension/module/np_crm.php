@@ -4,6 +4,7 @@ use Np\CrmStage;
 use Np\CrmPayment;
 use Np\CrmDocument;
 use Np\CrmConversions;
+use Np\CrmTask;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -52,8 +53,13 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		}
 		$canCreate = $this->canMove($role);
+		$sales = in_array($role, array('admin', 'leader', 'manager'), true);
 		if ($mode === 'new' && !$canCreate) {
 			$this->fail('403 Forbidden', 'Создание сделки недоступно для вашей роли.');
+			return;
+		}
+		if ($mode === 'tasks' && !$sales) {
+			$this->fail('403 Forbidden', 'Задачи CRM недоступны для вашей роли.');
 			return;
 		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
@@ -66,6 +72,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'home' => $this->url(),
 			'board_url' => $this->url('section=board'),
 			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
+			'tasks_url' => $sales ? $this->url('section=tasks') : '',
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
@@ -80,9 +87,14 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		if ($supervisor && in_array($mode, array('', 'board'), true)) {
 			$data['overdue_call_alert'] = (bool)$crm->overdueFirstCalls($role, 1);
 		}
+		if ($sales && in_array($mode, array('', 'board'), true)) {
+			$data['overdue_task_alert'] = (bool)$crm->tasks($role, 0, 1, 0, true);
+		}
 		if ($mode === 'new') {
 			$this->newDeal($data, $role);
 			return;
+		} elseif ($mode === 'tasks') {
+			$this->taskList($data, $role, 0);
 		} elseif ($mode === 'call_alerts') {
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
 			$data['call_alerts'] = $crm->overdueFirstCalls($role, 51, ($page - 1) * 50);
@@ -172,7 +184,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['can_record_call'] = !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
 				&& in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
 			$data['can_edit_stage_details'] = !$data['deal']['is_closed'] && $this->canMove($role);
-			$data['show_timeline'] = in_array($role, array('admin', 'leader', 'manager'), true);
+			$data['show_timeline'] = $sales;
 			$data['can_add_note'] = $data['show_timeline'] && $this->canMove($role);
 			$data['stage_changes'] = $data['show_timeline'] ? array() : $crm->stageChanges($role, $id);
 			if ($data['can_edit_stage_details']) {
@@ -189,12 +201,14 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			}
 			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
 					&& $this->editDeal($data, $role, $id, $today)) {
-				$anchor = ($this->request->post['action'] ?? '') === 'note' ? '#np-crm-timeline' : '';
-				$this->response->redirect($data['deal_url'] . $anchor);
+				$anchors = array('note' => '#np-crm-timeline', 'task_add' => '#np-crm-tasks', 'task_status' => '#np-crm-tasks');
+				$action = $this->request->post['action'] ?? '';
+				$this->response->redirect($data['deal_url'] . (is_string($action) ? ($anchors[$action] ?? '') : ''));
 				return;
 			}
 			if ($data['show_timeline']) {
 				$this->dealTimeline($data, $role, $id);
+				$this->taskList($data, $role, $id);
 			}
 			$this->dealDocuments($data, $role, $id);
 			require_once DIR_SYSTEM . 'library/np/crmpayment.php';
@@ -385,6 +399,31 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$data['note_key'] = bin2hex(random_bytes(16));
 	}
 
+	private function taskList(array &$data, string $role, int $deal): void {
+		$page = min(max(1, $this->id($this->request->get['task_page'] ?? null)), 100000);
+		$data['task_items'] = $this->model_extension_module_np_crm->tasks($role, $deal, 26, ($page - 1) * 25);
+		$url = $deal ? $data['deal_url'] : $data['tasks_url'];
+		if (count($data['task_items']) > 25) {
+			array_pop($data['task_items']);
+			$data['task_next'] = $url . '&task_page=' . ($page + 1) . '#np-crm-tasks';
+		}
+		if ($page > 1) {
+			$data['task_previous'] = $url . '&task_page=' . ($page - 1) . '#np-crm-tasks';
+		}
+		foreach ($data['task_items'] as &$item) {
+			$item['href'] = $this->url('section=deal&deal_id=' . (int)$item['deal_id']) . '#np-crm-tasks';
+			$item['visit_href'] = in_array($item['type'], array('measure', 'install'), true)
+				? $this->url('section=visit&task_id=' . (int)$item['task_id']) : '';
+		}
+		unset($item);
+		$data['task_types'] = CrmTask::TYPES;
+		$data['manual_task_types'] = CrmTask::MANUAL;
+		$data['task_statuses'] = CrmTask::STATUSES;
+		$data['can_edit_tasks'] = $deal && $this->canMove($role);
+		$data['can_add_task'] = $data['can_edit_tasks'] && !$data['deal']['is_closed'];
+		$data['task_self'] = (int)$this->user->getId();
+	}
+
 	private function dealDocuments(array &$data, string $role, int $id): void {
 		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
 		$crm = $this->model_extension_module_np_crm;
@@ -559,6 +598,28 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['note'] = mb_substr($note, 0, 1000);
 			$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
 			$data['error'] = 'Комментарий не сохранён. Проверьте права и длину текста до 1 000 символов.';
+			return false;
+		}
+		if (in_array($post['action'] ?? '', array('task_add', 'task_status'), true)) {
+			if ($this->canMove($role)) {
+				if ($post['action'] === 'task_add') {
+					$due = $this->date($post['due_at'] ?? '', 'Y-m-d\TH:i', $today->getTimezone());
+					$type = $post['type'] ?? '';
+					$assignee = $this->id($post['assignee'] ?? $this->user->getId());
+					if ($due && $due->format('Y') >= '2000' && is_string($type) && $crm->createTask($role, $id, $type, $due, $assignee)) {
+						$this->session->data['np_crm_saved'] = 'Задача сохранена.';
+						return true;
+					}
+				} else {
+					$status = $post['status'] ?? '';
+					if (is_string($status) && $crm->finishTask($role, $id, $this->id($post['task_id'] ?? null), $status)) {
+						$this->session->data['np_crm_saved'] = 'Статус задачи сохранён.';
+						return true;
+					}
+				}
+			}
+			$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+			$data['error'] = 'Задача не сохранена. Проверьте права, тип, срок и исполнителя.';
 			return false;
 		}
 		if (in_array($post['action'] ?? '', array('document_create', 'document_status'), true)) {

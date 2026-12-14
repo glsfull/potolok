@@ -42,7 +42,7 @@ $reminderFailed = false;
 try {
 	\Np\CrmReminder::sendDue($db, $config);
 } catch (Throwable $e) {
-	fwrite(STDERR, "Не удалось отправить напоминание о выезде CRM. Повтор при следующем запуске.\n");
+	fwrite(STDERR, "Не удалось отправить напоминание о задаче CRM. Повтор при следующем запуске.\n");
 	$reminderFailed = true;
 }
 try {
