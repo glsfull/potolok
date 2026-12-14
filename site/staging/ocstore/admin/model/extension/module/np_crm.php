@@ -27,6 +27,34 @@ class ModelExtensionModuleNpCrm extends Model {
 		return CrmAccess::visits($role, (int)$this->user->getId());
 	}
 
+	public function leadRows(string $role, array $filters, int $limit, int $offset = 0): array {
+		require_once DIR_SYSTEM . 'library/np/leadregistry.php';
+		return Np\LeadRegistry::rows($this->db, DB_PREFIX, CrmAccess::leads($role, (int)$this->user->getId()), $filters, $limit, $offset);
+	}
+
+	public function leadDetail(string $role, int $id): array {
+		require_once DIR_SYSTEM . 'library/np/leadregistry.php';
+		$lead = Np\LeadRegistry::detail($this->db, DB_PREFIX, CrmAccess::leads($role, (int)$this->user->getId()), $id);
+		if ($lead && !$lead['anonymized_at']) {
+			$this->audit('lead', $id, 'view_pd');
+		}
+		return $lead;
+	}
+
+	public function retryLeadDelivery(string $role, int $lead, int $queue): bool {
+		if (!in_array($role, array('admin', 'leader'), true)
+				|| !$this->user->hasPermission('modify', 'extension/module/np_crm')) {
+			return false;
+		}
+		require_once DIR_SYSTEM . 'library/np/leadqueue.php';
+		$worker = new Np\LeadQueue($this->db, DB_PREFIX, $this->config);
+		return $worker->retryFailed($lead, $queue, (int)$this->user->getId());
+	}
+
+	public function auditLeadExport(string $format, int $count): void {
+		$this->audit('lead_registry', 0, 'export', array('format' => $format, 'count' => $count));
+	}
+
 	public function pipelines() {
 		return $this->db->query("SELECT pipeline_id, name FROM " . DB_PREFIX . "np_crm_pipeline WHERE active = 1 ORDER BY sort, pipeline_id")->rows;
 	}

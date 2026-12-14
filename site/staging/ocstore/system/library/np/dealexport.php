@@ -10,21 +10,21 @@ final class DealExport {
 	private const NUMERIC = array('deal_id', 'amount', 'paid_amount', 'responsible_id');
 	private const SHEET_NAMESPACE = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
-	private static function rows(array $deals): iterable {
-		yield array_values(self::COLUMNS);
+	private static function rows(array $deals, array $columns, array $numeric): iterable {
+		yield array_values($columns);
 		foreach ($deals as $deal) {
 			$row = array();
-			foreach (self::COLUMNS as $column => $label) {
+			foreach ($columns as $column => $label) {
 				$value = $deal[$column] ?? '';
-				$row[] = in_array($column, self::NUMERIC, true) && is_numeric($value) ? $value + 0 : (string)$value;
+				$row[] = in_array($column, $numeric, true) && is_numeric($value) ? $value + 0 : (string)$value;
 			}
 			yield $row;
 		}
 	}
 
-	public static function csv(array $deals): string {
+	public static function csv(array $deals, array $columns = self::COLUMNS, array $numeric = self::NUMERIC): string {
 		$output = '';
-		foreach (self::rows($deals) as $row) {
+		foreach (self::rows($deals, $columns, $numeric) as $row) {
 			$fields = array_map(static function ($value) {
 				if (is_string($value) && preg_match('/\A(?:[\t\r\n]|[\p{Z}\s]*[=+@\-＝＋＠－])/u', $value)) {
 					$value = "'" . $value;
@@ -36,13 +36,13 @@ final class DealExport {
 		return $output;
 	}
 
-	public static function xlsx(array $deals): string {
+	public static function xlsx(array $deals, array $columns = self::COLUMNS, array $numeric = self::NUMERIC, string $sheetName = 'Сделки'): string {
 		$sheet = new \XMLWriter();
 		$sheet->openMemory();
 		$sheet->startDocument('1.0', 'UTF-8');
 		$sheet->startElementNS(null, 'worksheet', self::SHEET_NAMESPACE);
 		$sheet->startElement('sheetData');
-		foreach (self::rows($deals) as $row) {
+		foreach (self::rows($deals, $columns, $numeric) as $row) {
 			$sheet->startElement('row');
 			foreach ($row as $value) {
 				$sheet->startElement('c');
@@ -83,7 +83,7 @@ final class DealExport {
 				'_rels/.rels' => '<Relationships xmlns="' . $package . '">'
 					. '<Relationship Id="workbook" Type="' . $relationship . '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
 				'xl/workbook.xml' => '<workbook xmlns="' . self::SHEET_NAMESPACE . '" xmlns:r="' . $relationship . '">'
-					. '<sheets><sheet name="Сделки" sheetId="1" r:id="deals"/></sheets></workbook>',
+					. '<sheets><sheet name="' . htmlspecialchars($sheetName, ENT_QUOTES | ENT_XML1, 'UTF-8') . '" sheetId="1" r:id="deals"/></sheets></workbook>',
 				'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="' . $package . '">'
 					. '<Relationship Id="deals" Type="' . $relationship . '/worksheet" Target="worksheets/deals.xml"/></Relationships>',
 				'xl/worksheets/deals.xml' => $sheet->outputMemory()

@@ -241,6 +241,42 @@ try {
 	};
 	$dealId = (int)$deal['deal_id'];
 	$otherDeal = (int)$created['deal_id'];
+	$queueId = (int)$db->query("SELECT queue_id FROM oc_np_lead_queue WHERE lead_id = $id AND channel = 'telegram'")->row['queue_id'];
+	$db->query("UPDATE oc_np_lead_queue SET status = 'retry', attempts = 7, next_try_at = NOW() WHERE queue_id = $queueId");
+	$db->query("UPDATE oc_np_lead SET utm_source = '=SUM(1,2)' WHERE lead_id = $id");
+	$recovery = new Np\LeadQueue($db, DB_PREFIX, $config, static function ($channel, $row) use ($id, $dealId, &$counts) {
+		verify($channel === 'telegram' && (int)$row['lead_id'] === $id && (int)$row['deal_id'] === $dealId,
+			'Manual recovery sends exactly the selected channel and the existing deal');
+		if (++$counts[$channel] === 3) {
+			throw new RuntimeException('Last automatic retry failed');
+		}
+		return '52';
+	});
+	verify($recovery->run() === 1 && $db->query("SELECT status FROM oc_np_lead_queue WHERE queue_id = $queueId")->row['status'] === 'failed',
+		'The worker stops after eight unsuccessful attempts');
+	$now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+	$leadFilters = array('start' => $now->modify('-1 day'), 'end' => $now->modify('+1 day'),
+		'type' => 'calc', 'source' => '=SUM(1,2)', 'manager' => 0, 'spam' => '0', 'delivery' => 'failed', 'channel' => 'telegram');
+	$leadRows = $crm->leadRows('leader', $leadFilters, 50);
+	verify(count($leadRows) === 1 && (int)$leadRows[0]['lead_id'] === $id && $leadRows[0]['email_label'] === 'Доставлено',
+		'The registry filters by date, type, source, spam, delivery status and channel');
+	verify(!$crm->leadRows('leader', array_replace($leadFilters, array('channel' => 'email')), 50)
+		&& !$crm->leadRows('leader', array_replace($leadFilters, array('spam' => '1')), 50)
+		&& !$crm->leadRows('leader', array_replace($leadFilters, array('manager' => 2)), 50)
+		&& !$crm->leadDetail('manager', $id) && !$crm->leadDetail('accountant', $id) && !$crm->leadDetail('field', $id)
+		&& (int)$crm->leadDetail('leader', $id)['deal_id'] === $dealId, 'Registry details follow sales scopes and delivery filters');
+	$leadCsv = Np\DealExport::csv($leadRows, Np\LeadRegistry::EXPORT_COLUMNS, Np\LeadRegistry::EXPORT_NUMERIC);
+	verify(strpos($leadCsv, "\"'=SUM(1,2)\"") !== false && strpos($leadCsv, $lead['phone']) === false, 'Registry export protects spreadsheet cells and omits the phone');
+	verify(!$crm->retryLeadDelivery('leader', $id, $queueId)
+		&& !$recovery->retryFailed($repeat, $queueId, 1)
+		&& $recovery->retryFailed($id, $queueId, 1) && !$recovery->retryFailed($id, $queueId, 1)
+		&& $recovery->run() === 1 && !$recovery->retryFailed($id, $queueId, 1) && $recovery->run() === 0,
+		'Only a failed channel on that lead can be requeued, once per failure');
+	verify($counts === array('email' => 1, 'telegram' => 4)
+		&& $db->query("SELECT 1 FROM oc_np_crm_deal WHERE lead_id=$id")->num_rows === 1
+		&& $db->query("SELECT 1 FROM oc_np_lead_event WHERE lead_id=$id AND type='delivery_requeued'")->num_rows === 1
+		&& $db->query("SELECT 1 FROM oc_np_audit_log WHERE module='np_leads' AND entity_id=$id AND action='retry_delivery'")->num_rows === 1,
+		'Registry recovery leaves the CRM deal and previous delivery intact and records one audit');
 	require_once DIR_SYSTEM . 'library/np/crmapi.php';
 	$apiGroups = $crm->config->get('module_np_crm_groups');
 	$apiToken = Np\CrmApi::rotate($db, 2, 1);

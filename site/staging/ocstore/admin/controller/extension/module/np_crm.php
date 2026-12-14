@@ -8,6 +8,7 @@ use Np\CrmTask;
 use Np\CrmApi;
 use Np\CrmContactImport;
 use Np\CrmPrivacy;
+use Np\LeadRegistry;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -71,6 +72,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		}
 		$canCreate = $this->canMove($role);
 		$sales = in_array($role, array('admin', 'leader', 'manager'), true);
+		if (in_array($mode, array('leads', 'lead', 'lead_export'), true)
+				&& (!$sales || ($mode === 'lead_export' && !$supervisor))) {
+			$this->fail('403 Forbidden', 'Реестр заявок недоступен для вашей роли.');
+			return;
+		}
 		if ($mode === 'new' && !$canCreate) {
 			$this->fail('403 Forbidden', 'Создание сделки недоступно для вашей роли.');
 			return;
@@ -90,6 +96,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'board_url' => $this->url('section=board'),
 			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
+			'leads_url' => $sales ? $this->url('section=leads') : '',
 			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
 			'contacts_import_url' => $canImport ? $this->url('section=contacts_import') : '',
 			'privacy_url' => $canErase ? $this->url('section=privacy') : '',
@@ -115,6 +122,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		} elseif ($mode === 'tasks') {
 			$this->taskList($data, $role, 0);
+		} elseif (in_array($mode, array('leads', 'lead', 'lead_export'), true)) {
+			$this->leadRegistry($data, $role, $supervisor, $today);
+			return;
 		} elseif ($mode === 'api_tokens') {
 			$this->apiTokens($data);
 			return;
@@ -668,6 +678,119 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['stage_action'] = $data['stages_url'] . ($stage ? '&stage_id=' . $stage : '');
 		}
 		$this->render($data);
+	}
+
+	private function leadRegistry(array $data, string $role, bool $supervisor, DateTimeImmutable $today): void {
+		require_once DIR_SYSTEM . 'library/np/leadregistry.php';
+		$crm = $this->model_extension_module_np_crm;
+		$data['lead_types'] = LeadRegistry::TYPES;
+		$data['delivery_statuses'] = LeadRegistry::DELIVERY;
+		$data['lead_channels'] = LeadRegistry::CHANNELS;
+		$method = $this->request->server['REQUEST_METHOD'] ?? 'GET';
+		if ($data['mode'] === 'lead') {
+			$id = $this->id($this->request->get['lead_id'] ?? null);
+			$data['can_retry'] = $supervisor && $this->user->hasPermission('modify', self::ROUTE);
+			$data['lead_action'] = $this->url('section=lead&lead_id=' . $id);
+			if ($method === 'POST') {
+				if (!$data['can_retry']) {
+					$this->fail('403 Forbidden', 'Повтор доставки доступен руководителю и администратору.');
+					return;
+				}
+				if ($crm->retryLeadDelivery($role, $id, $this->id($this->request->post['queue_id'] ?? null))) {
+					$this->session->data['np_crm_saved'] = 'Канал снова в очереди.';
+					$this->response->redirect($data['lead_action']);
+					return;
+				}
+				$this->response->addHeader('HTTP/1.1 409 Conflict');
+				$data['error'] = 'Канал недоступен для повтора. Обновите заявку и проверьте его статус.';
+			}
+			$data['lead'] = $crm->leadDetail($role, $id);
+			if (!$data['lead']) {
+				$this->fail('404 Not Found', 'Заявка недоступна.');
+				return;
+			}
+			$data['lead_deal_url'] = $data['lead']['deal_id'] ? $this->url('section=deal&deal_id=' . (int)$data['lead']['deal_id']) : '';
+			$this->render($data);
+			return;
+		}
+
+		$export = $data['mode'] === 'lead_export';
+		if ($export && $method !== 'POST') {
+			$this->response->addHeader('Allow: POST');
+			$this->fail('405 Method Not Allowed', 'Запустите выгрузку из реестра заявок.');
+			return;
+		}
+		$get = $this->request->get;
+		$zone = $today->getTimezone();
+		$from = $this->date($get['from'] ?? $today->modify('-29 days')->format('Y-m-d'), 'Y-m-d', $zone);
+		$through = $this->date($get['through'] ?? $today->format('Y-m-d'), 'Y-m-d', $zone);
+		$filters = array(
+			'manager' => $supervisor ? $this->id($get['manager'] ?? null) : 0,
+			'source' => is_string($get['source'] ?? null) ? mb_substr(html_entity_decode($get['source'], ENT_QUOTES, 'UTF-8'), 0, 255) : '',
+		);
+		foreach (array('type' => LeadRegistry::TYPES, 'channel' => LeadRegistry::CHANNELS,
+			'delivery' => LeadRegistry::DELIVERY, 'spam' => array('0' => true, '1' => true)) as $key => $values) {
+			$value = $get[$key] ?? '';
+			$filters[$key] = is_string($value) && isset($values[$value]) ? $value : '';
+		}
+		$data['leader_view'] = $supervisor;
+		$data['lead_filters'] = array('from' => $from ? $from->format('Y-m-d') : '',
+			'through' => $through ? $through->format('Y-m-d') : '') + $filters;
+		if (!$from || !$through || $from > $through || $through > $from->modify('+365 days')) {
+			$data['error'] = 'Выберите период до 366 дней включительно.';
+			if ($export) {
+				$this->fail('422 Unprocessable Entity', $data['error']);
+			} else {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$this->render($data);
+			}
+			return;
+		}
+
+		$utc = new DateTimeZone('UTC');
+		$filters['start'] = $from->setTimezone($utc);
+		$filters['end'] = $through->modify('+1 day')->setTimezone($utc);
+		if ($export) {
+			$this->exportLeadRows($crm, $role, $filters);
+			return;
+		}
+		$query = http_build_query($data['lead_filters'], '', '&', PHP_QUERY_RFC3986);
+		$data['lead_export'] = $supervisor ? $this->url('section=lead_export&' . $query) : '';
+		$page = min(100000, max(1, $this->id($get['page'] ?? null)));
+		$data['leads'] = $crm->leadRows($role, $filters, 51, ($page - 1) * 50);
+		if (count($data['leads']) > 50) {
+			array_pop($data['leads']);
+			$data['lead_next'] = $this->url('section=leads&' . $query . '&page=' . ($page + 1));
+		}
+		if ($page > 1) {
+			$data['lead_previous'] = $this->url('section=leads&' . $query . '&page=' . ($page - 1));
+		}
+		foreach ($data['leads'] as &$lead) {
+			$lead['href'] = $this->url('section=lead&lead_id=' . (int)$lead['lead_id']);
+		}
+		unset($lead);
+		$this->render($data);
+	}
+
+	private function exportLeadRows($crm, string $role, array $filters): void {
+		$format = $this->request->post['format'] ?? '';
+		if (!in_array($format, array('csv', 'xlsx'), true)) {
+			$this->fail('400 Bad Request', 'Выберите формат CSV или XLSX.');
+			return;
+		}
+		$rows = $crm->leadRows($role, $filters, 5001);
+		if (count($rows) > 5000) {
+			$this->fail('422 Unprocessable Entity', 'Сузьте период. Один файл содержит до 5 000 заявок.');
+			return;
+		}
+		require_once DIR_SYSTEM . 'library/np/dealexport.php';
+		$columns = LeadRegistry::EXPORT_COLUMNS;
+		$numeric = LeadRegistry::EXPORT_NUMERIC;
+		$output = $format === 'csv' ? Np\DealExport::csv($rows, $columns, $numeric)
+			: Np\DealExport::xlsx($rows, $columns, $numeric, 'Заявки');
+		$type = $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+		$crm->auditLeadExport($format, count($rows));
+		$this->exportResponse($output, $type, 'leads.' . $format);
 	}
 
 	private function exportDeals($crm, $role) {

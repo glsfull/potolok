@@ -54,6 +54,41 @@ class LeadQueue {
 		return hash('sha224', DB_DATABASE . ':' . $prefix . ':np_lead_queue');
 	}
 
+	public function retryFailed(int $leadId, int $queueId, int $actor): bool {
+		$db = $this->db;
+		$lock = $this->quote(self::lockName($this->prefix));
+		if ((int)$db->query("SELECT GET_LOCK($lock, 0) AS acquired")->row['acquired'] !== 1) {
+			return false;
+		}
+		$queue = $this->table('lead_queue');
+		$leads = $this->table('lead');
+		try {
+			$db->query('START TRANSACTION');
+			$job = $db->query("SELECT q.channel FROM $queue q JOIN $leads l USING(lead_id)
+				WHERE q.queue_id = $queueId AND l.lead_id = $leadId AND q.status = 'failed'
+				AND q.channel IN ('email', 'telegram') AND l.is_spam = 0 AND l.phone IS NOT NULL
+				AND l.anonymized_at IS NULL FOR UPDATE")->row;
+			if (!$job) {
+				$db->query('ROLLBACK');
+				return false;
+			}
+			$db->query("UPDATE $queue SET status = 'pending', attempts = 0, next_try_at = UTC_TIMESTAMP(),
+				locked_until = NULL WHERE queue_id = $queueId");
+			$channel = $this->quote($job['channel']);
+			$db->query("INSERT INTO " . $this->table('lead_event') . " (lead_id, type, user_id, payload)
+				VALUES ($leadId, 'delivery_requeued', $actor, JSON_OBJECT('channel', $channel))");
+			$db->query("INSERT INTO " . $this->table('audit_log') . " (user_id, actor, module, entity_type, entity_id, action, changes)
+				VALUES ($actor, 'admin', 'np_leads', 'lead', $leadId, 'retry_delivery', JSON_OBJECT('channel', $channel))");
+			$db->query('COMMIT');
+			return true;
+		} catch (Throwable $e) {
+			$db->query('ROLLBACK');
+			throw $e;
+		} finally {
+			$db->query("DO RELEASE_LOCK($lock)");
+		}
+	}
+
 	private function process(array $job) {
 		$db = $this->db;
 		$id = (int)$job['queue_id'];

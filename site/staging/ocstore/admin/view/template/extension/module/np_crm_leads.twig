@@ -1,0 +1,143 @@
+{% if mode == 'lead' %}
+  {% if lead_deal_url %}<p><a href="{{ lead_deal_url }}">Сделка №{{ lead.deal_id }}</a></p>{% endif %}
+  {% if lead.anonymized_at %}<p>Данные клиента обезличены.</p>{% endif %}
+  {% if lead.is_spam %}<p>Заявка отмечена как спам.</p>{% endif %}
+  <dl>
+    <dt>Принята, МСК</dt><dd>{{ lead.created_at|e }}</dd>
+    <dt>Тип</dt><dd>{{ lead.type_label|e }}</dd>
+    <dt>Форма</dt><dd>{{ lead.form_id|e }}</dd>
+    <dt>Источник</dt><dd>{{ lead.source|e }}</dd>
+    {% if lead.name %}<dt>Имя</dt><dd>{{ lead.name|e }}</dd>{% endif %}
+    {% if lead.phone %}<dt>Телефон</dt><dd><a href="tel:{{ lead.phone|e }}">{{ lead.phone|e }}</a></dd>{% endif %}
+    {% if lead.email %}<dt>E-mail</dt><dd>{{ lead.email|e }}</dd>{% endif %}
+    {% if lead.address %}<dt>Адрес</dt><dd>{{ lead.address|e }}</dd>{% endif %}
+    {% if lead.comment %}<dt>Комментарий</dt><dd>{{ lead.comment|e|nl2br }}</dd>{% endif %}
+    {% if lead.calc_total %}<dt>Расчёт сервера</dt><dd>{{ lead.calc_total|e }} ₽</dd>{% endif %}
+    {% if lead.consent_pd_at %}
+      <dt>Согласие, МСК</dt><dd>{{ lead.consent_pd_at|e }}</dd>
+      <dt>Версия согласия</dt><dd>{{ lead.consent_pd_version|e }}</dd>
+    {% endif %}
+  </dl>
+  <h2>Доставка</h2>
+  {% if lead.delivery %}
+  <div class="table-responsive">
+    <table class="table table-bordered" data-lead-delivery>
+      <thead><tr><th scope="col">Канал</th><th scope="col">Доставка, МСК</th></tr></thead>
+      <tbody>
+      {% for job in lead.delivery %}
+        <tr><th scope="row">{{ (lead_channels[job.channel] ?? job.channel)|e }}</th>
+          <td>
+          <strong>{{ (delivery_statuses[job.status] ?? job.status)|e }}</strong> · Попытки {{ job.attempts }}
+          {% if job.sent_at or job.status in ['pending','retry'] %}<div>{{ (job.sent_at ?: job.next_try_at)|e }}</div>{% endif %}
+          {% if can_retry and job.status == 'failed' and job.channel in ['email','telegram'] and not lead.is_spam and lead.phone %}
+            <form method="post" action="{{ lead_action }}">
+              <button type="submit" class="btn btn-default btn-sm" name="queue_id" value="{{ job.queue_id }}">Повторить отправку</button>
+            </form>
+          {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>Очередь пуста.</p>{% endif %}
+  <h2>Последние события</h2>
+  {% set event_names = {'created':'Принята','repeat':'Привязана к прежней сделке','deal_created':'Сделка создана',
+    'delivered':'Доставлена','delivery_failed':'Ошибка доставки','delivery_requeued':'Возвращена в очередь',
+    'spam':'Отмечена как спам','restored':'Восстановлена','anonymized':'Обезличена','status':'Статус изменён'} %}
+  <ul data-lead-events>
+    {% for event in lead.events %}
+    <li>{{ event.created_at|e }} · {{ (event_names[event.type] ?? event.type)|e }}{% if event.channel %} · {{ (lead_channels[event.channel] ?? event.channel)|e }}{% endif %}</li>
+    {% else %}<li>История пуста.</li>{% endfor %}
+  </ul>
+{% else %}
+  <form method="get" action="index.php" data-lead-filters>
+    <input type="hidden" name="route" value="{{ crm_route|e }}">
+    <input type="hidden" name="user_token" value="{{ token|e }}">
+    <input type="hidden" name="section" value="leads">
+    <div class="row">
+      <div class="col-xs-6 col-sm-3 form-group">
+        <label for="lead-from">С даты, МСК</label>
+        <input id="lead-from" class="form-control" type="date" name="from" value="{{ lead_filters.from|e }}" required>
+      </div>
+      <div class="col-xs-6 col-sm-3 form-group">
+        <label for="lead-through">По дату, МСК</label>
+        <input id="lead-through" class="form-control" type="date" name="through" value="{{ lead_filters.through|e }}" required>
+      </div>
+      <div class="col-sm-3 form-group">
+        <label for="lead-type">Тип заявки</label>
+        <select id="lead-type" class="form-control" name="type">
+          <option value="">Все типы</option>
+          {% for code,label in lead_types %}<option value="{{ code }}"{{ lead_filters.type == code ? ' selected' }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-3 form-group">
+        <label for="lead-source">Источник (utm_source)</label>
+        <input id="lead-source" class="form-control" name="source" maxlength="255" value="{{ lead_filters.source|e }}">
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-sm-3 form-group">
+        <label for="lead-channel">Канал доставки</label>
+        <select id="lead-channel" class="form-control" name="channel">
+          <option value="">Все каналы</option>
+          {% for code,label in lead_channels %}<option value="{{ code }}"{{ lead_filters.channel == code ? ' selected' }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-3 form-group">
+        <label for="lead-status">Статус доставки</label>
+        <select id="lead-status" class="form-control" name="delivery">
+          <option value="">Все статусы</option>
+          {% for code,label in delivery_statuses %}<option value="{{ code }}"{{ lead_filters.delivery == code ? ' selected' }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-3 form-group">
+        <label for="lead-spam">Спам</label>
+        <select id="lead-spam" class="form-control" name="spam">
+          <option value="">Все заявки</option>
+          <option value="0"{{ lead_filters.spam is same as('0') ? ' selected' }}>Без спама</option>
+          <option value="1"{{ lead_filters.spam is same as('1') ? ' selected' }}>Только спам</option>
+        </select>
+      </div>
+      {% if leader_view %}
+      <div class="col-sm-3 form-group">
+        <label for="lead-manager">Номер ответственного</label>
+        <input id="lead-manager" class="form-control" name="manager" inputmode="numeric" pattern="[0-9]+"
+          value="{{ lead_filters.manager ?: '' }}">
+      </div>
+      {% endif %}
+    </div>
+    <button type="submit" class="btn btn-primary">Найти заявки</button>
+  </form>
+  {% if lead_export %}
+  <form method="post" action="{{ lead_export }}" class="pull-right" style="margin-block: 10px">
+    <button type="submit" class="btn btn-default" name="format" value="csv">Скачать CSV</button>
+    <button type="submit" class="btn btn-default" name="format" value="xlsx">Скачать XLSX</button>
+  </form>
+  {% endif %}
+  {% if not error %}
+  <div class="table-responsive" style="clear: both">
+    <table class="table table-bordered" data-lead-registry>
+      <thead>
+        <tr><th scope="col">Заявка</th><th scope="col">Принята, МСК</th><th scope="col">Тип</th><th scope="col">Источник</th>
+          <th scope="col">Ответственный</th><th scope="col">CRM</th><th scope="col">E-mail</th><th scope="col">Telegram</th></tr>
+      </thead>
+      <tbody>
+      {% for row in leads %}
+        <tr><th scope="row"><a href="{{ row.href }}">№{{ row.lead_id }}</a>
+          {% if row.is_spam %}<br>Спам{% elseif row.anonymized_at %}<br>Обезличена{% endif %}</th>
+          <td>{{ row.created_at|e }}</td><td>{{ row.type_label|e }}</td><td>{{ row.source|e }}</td>
+          <td>{{ row.manager_id ?: '—' }}</td><td>{{ (row.crm_label ?: '—')|e }}</td>
+          <td>{{ (row.email_label ?: '—')|e }}</td><td>{{ (row.telegram_label ?: '—')|e }}</td></tr>
+      {% else %}<tr><td colspan="8">Заявки по фильтрам не найдены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if lead_previous or lead_next %}
+  <nav aria-label="Страницы реестра">
+    {% if lead_previous %}<a class="btn btn-default" href="{{ lead_previous }}">Предыдущая</a>{% endif %}
+    {% if lead_next %}<a class="btn btn-default" href="{{ lead_next }}">Следующая</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% endif %}
+{% endif %}

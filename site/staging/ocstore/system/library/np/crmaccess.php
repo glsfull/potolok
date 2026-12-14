@@ -30,4 +30,8 @@ final class CrmAccess {
 		}
 		return $role === 'accountant' ? '1=0' : self::deals($role, $user);
 	}
+
+	public static function leads(string $role, int $user): string {
+		return $role === 'accountant' ? '1=0' : self::deals($role, $user);
+	}
 }
