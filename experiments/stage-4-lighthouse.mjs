@@ -79,7 +79,8 @@ try {
           const iframe = await page.waitForSelector('[data-np-scene] iframe');
           await iframe.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
           const frame = await iframe.contentFrame();
-          await frame.waitForSelector('html[data-mode="3d"][data-ready="true"]');
+          await frame.waitForSelector('html[data-ready="true"]', { timeout: 60000 });
+          assert.equal(await frame.$eval('html', node => node.dataset.mode), '3d', 'Expected the WebGL scene');
         }
       };
       const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target.href, {
