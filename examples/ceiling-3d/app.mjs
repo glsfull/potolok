@@ -134,7 +134,7 @@ function hotspotButtons(h, positions = [[h.left, h.top], ...(h.copies || [])]) {
     return b;
   });
 }
-function placeButton(b, pt) {
+function placeButton(b, pt, view) {
   const on = Boolean(pt?.visible);
   const hidden = String(!on);
   if (b.getAttribute('aria-hidden') !== hidden) {
@@ -143,8 +143,12 @@ function placeButton(b, pt) {
     b.setAttribute('aria-hidden', hidden);
   }
   if (!on) return;
-  b.style.left = `${pt.left}%`;
-  b.style.top = `${pt.top}%`;
+  if (view) {
+    b.style.transform = `translate(${pt.left * view.width / 100}px, ${pt.top * view.height / 100}px)`;
+  } else {
+    b.style.left = `${pt.left}%`;
+    b.style.top = `${pt.top}%`;
+  }
   b.style.zIndex = String(1000 - Math.round((pt.depth || 0) * 100));
   b.classList.toggle('is-left', pt.left > 70); // подпись не уходит за правый край
 }
@@ -229,14 +233,18 @@ function scrollToEntryStep(section) {
   const run = section.offsetHeight - innerHeight;
   scrollTo({ top: section.offsetTop + (run * (k + 0.5)) / cfg.steps.length, behavior: 'instant' });
 }
-/** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — в каждом кадре. */
+/** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — при изменении прокрутки. */
 function watchScroll(section, { onStep, onProgress = () => {}, onVisibility = () => {} }) {
   const n = cfg.steps.length;
   let current = -1;
+  let progress;
   const update = () => {
     const rect = section.getBoundingClientRect();
     const p = scrollProgress(rect.top, rect.height, innerHeight);
-    onProgress(p);
+    if (p !== progress) {
+      progress = p;
+      onProgress(p);
+    }
     const i = stepIndex(p, n);
     if (i === current) return;
     current = i;
@@ -414,6 +422,7 @@ async function start3d() {
   const buttons = new Map(); // code → { h, list }
   for (const h of cfg.hotspots) {
     const list = hotspotButtons(h);
+    for (const button of list) placeButton(button, null);
     layer.append(...list);
     buttons.set(h.code, { h, list });
   }
@@ -422,7 +431,7 @@ async function start3d() {
     for (const { h, list } of buttons.values()) {
       const on = active.has(h.code);
       const pts = on ? hotspotPoints(cfg.room, h, view.explode) : [];
-      list.forEach((b, k) => placeButton(b, on ? projectPoint(view.pose, view, pts[k]) : null));
+      list.forEach((b, k) => placeButton(b, on ? projectPoint(view.pose, view, pts[k]) : null, view));
     }
   };
 

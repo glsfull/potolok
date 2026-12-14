@@ -884,7 +884,7 @@ export function createRoom3d(container, cfg, {
     reflector.material.uniforms.alpha.value = filmMat.opacity;
     filmMesh.visible = !glossy;
     composer.render();
-    view = { pose, fov, aspect, shiftX: layout.shiftX, shiftY: layout.shiftY, explode: cur.explode };
+    view = { pose, fov, aspect, width: W, height: H, shiftX: layout.shiftX, shiftY: layout.shiftY, explode: cur.explode };
     onFrame(view);
   }
 

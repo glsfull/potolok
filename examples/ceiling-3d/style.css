@@ -38,6 +38,7 @@ a { color: var(--accent-text); }
 /* Точки (hotspots): слой поверх холста, положение пересчитывается в каждом кадре из 3D-координат */
 .c3d__hotspots { position: absolute; inset: 0; pointer-events: none; }
 .hs { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+#hotspots .hs { left: 0; top: 0; }
 .hs .ring { position: absolute; width: 26px; height: 26px; left: -13px; top: -13px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: transform .2s; }
 .hs .ring::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--pulse-color, var(--accent)); opacity: 0; pointer-events: none; animation: pulse 2.2s ease-out infinite; }
 .hs .ring::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--accent-ink); }

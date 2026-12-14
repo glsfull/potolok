@@ -9,8 +9,14 @@ async (page) => {
     viewport: { width: 360, height: 800 }, deviceScaleFactor: 3,
     isMobile: true, hasTouch: true, reducedMotion: 'no-preference',
   });
+  let releaseScene;
+  const sceneScriptReady = new Promise(resolve => { releaseScene = resolve; });
   try {
     await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+    await context.route(url => url.pathname === '/staging/potolok-v-razreze/scene/app.mjs', async route => {
+      await sceneScriptReady;
+      await route.continue();
+    });
     await context.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       window.webglContexts = 0;
@@ -49,6 +55,10 @@ async (page) => {
       node.open = true;
     });
     const frame = scene.locator('iframe').contentFrame();
+    const hero = frame.locator('.hero');
+    await hero.waitFor({ state: 'attached' });
+    if (await hero.isVisible()) throw new Error('Embedded hero is visible before the scene script loads');
+    releaseScene();
     const root = frame.locator('html[data-mode="3d"][data-ready="true"]');
     await root.waitFor({ timeout: 60000 });
     const elapsed = Date.now() - start;
@@ -59,6 +69,16 @@ async (page) => {
     if (specs.contexts !== 1 || specs.width !== specs.displayedWidth) {
       throw new Error(`Unexpected mobile scene resources ${JSON.stringify(specs)}`);
     }
+    await tab.waitForFunction(() => document.querySelector('[data-np-scene] iframe').contentWindow.sceneInView === true);
+    const stationary = await root.evaluate(async () => {
+      const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await nextPaint();
+      const before = window.drawCalls;
+      window.dispatchEvent(new Event('scroll'));
+      await nextPaint();
+      return before > 0 && before === window.drawCalls;
+    });
+    if (!stationary) throw new Error('A scroll event with the same position redrew the camera');
 
     for (const [index, step] of ['room', 'canvas', 'baguette', 'floating', 'niche'].entries()) {
       await frame.locator('#ceiling3d').evaluate((node, index) => {
@@ -101,8 +121,9 @@ async (page) => {
     await scene.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await frame.locator('html[data-step="niche"]').waitFor();
     await tab.waitForFunction(draws => document.querySelector('[data-np-scene] iframe').contentWindow.drawCalls > draws, offscreenDraws);
-    return { ...specs, elapsed, steps: 5, pausedWhenHidden: true, pausedOffscreen: true };
+    return { ...specs, elapsed, steps: 5, stationary, pausedWhenHidden: true, pausedOffscreen: true };
   } finally {
+    releaseScene();
     await context.close();
   }
 }

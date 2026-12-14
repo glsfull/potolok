@@ -1,0 +1,52 @@
+async (page) => {
+  const grant = await page.request.post('http://127.0.0.1:25291/basic-auth');
+  if (!grant.ok()) throw new Error('Local test credentials were unavailable');
+  const basic = await grant.json();
+  const context = await page.context().browser().newContext({
+    viewport: { width: 360, height: 800 }, deviceScaleFactor: 1.5, isMobile: true,
+    httpCredentials: { ...basic, origin: 'https://naketano.ru' },
+  });
+  const tab = await context.newPage();
+  const base = 'https://naketano.ru/staging/';
+  const modulePath = new URL('potolok-v-razreze/scene/room3d.mjs', base).pathname;
+  let step = 'load storefront';
+  try {
+    await context.route('**/*', async route => {
+      const url = route.request().url();
+      if (!url.startsWith(base)) return route.abort();
+      if (new URL(url).pathname !== modulePath) return route.continue();
+      const original = await route.fetch();
+      const source = await original.text();
+      const instrumented = source
+        .replace('const { scene, film', "performance.mark('scene-before-room');\n  const { scene, film")
+        .replace('const pmrem = new ', "performance.mark('scene-after-room');\n  const pmrem = new ")
+        .replace('const camera = new THREE.PerspectiveCamera', "performance.mark('scene-after-lighting');\n  const camera = new THREE.PerspectiveCamera")
+        .replace('composer.render();', "performance.mark('scene-before-draw');\n    composer.render();\n    performance.mark('scene-after-draw');");
+      await route.fulfill({ status: original.status(), contentType: 'text/javascript', body: instrumented });
+    });
+    await tab.goto(base, { waitUntil: 'domcontentloaded' });
+    step = 'open mobile scene';
+    await tab.locator('[data-np-scene] > summary').click();
+    const iframe = tab.locator('[data-np-scene] iframe');
+    await iframe.scrollIntoViewIfNeeded();
+    const frame = iframe.contentFrame();
+    await frame.locator('html[data-mode="3d"][data-ready="true"]').waitFor({ timeout: 60000 });
+    step = 'collect first-frame measures';
+    return await frame.locator('html').evaluate(() => {
+      const times = Object.fromEntries([...new Set(performance.getEntriesByType('mark').map(mark => mark.name))]
+        .map(name => [name, performance.getEntriesByName(name)[0].startTime]));
+      const delta = (start, end) => Math.round(times[end] - times[start]);
+      const metrics = {
+        buildRoom: delta('scene-before-room', 'scene-after-room'),
+        environment: delta('scene-after-room', 'scene-after-lighting'),
+        firstDraw: delta('scene-before-draw', 'scene-after-draw'),
+      };
+      if (Object.values(metrics).some(value => !Number.isFinite(value))) throw new Error('Missing frame timings');
+      return metrics;
+    });
+  } catch {
+    throw new Error(`Scene profile failed at ${step}`);
+  } finally {
+    await context.close();
+  }
+}
