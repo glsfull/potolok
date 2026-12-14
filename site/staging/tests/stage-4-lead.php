@@ -45,6 +45,15 @@ function verify($condition, $message) {
 	}
 }
 
+function refusesMove(callable $move, string $message): bool {
+	try {
+		$move();
+	} catch (InvalidArgumentException $exception) {
+		return strpos($exception->getMessage(), $message) !== false;
+	}
+	return false;
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $db = new TestDb();
 $db->connection = new mysqli(getenv('NP_TEST_DB_HOST') ?: 'localhost', getenv('NP_TEST_DB_USER') ?: 'root',
@@ -54,7 +63,7 @@ $db->query('CREATE DATABASE ' . DB_DATABASE . ' CHARACTER SET utf8mb4');
 try {
 	$db->connection->select_db(DB_DATABASE);
 	$db->query('CREATE TABLE oc_setting (store_id INT, code VARCHAR(128), `key` VARCHAR(128), value TEXT, serialized TINYINT)');
-	foreach (array('np-schema.sql', 'np-seed.sql', 'np-calc-prices.sql', 'np-calc-prices.sql') as $file) {
+	foreach (array('np-schema.sql', 'np-seed.sql', 'np-crm-stages.sql', 'np-crm-stages.sql', 'np-calc-prices.sql', 'np-calc-prices.sql') as $file) {
 		$db->connection->multi_query(file_get_contents(__DIR__ . '/../sql/' . $file));
 		while ($db->connection->more_results()) {
 			$db->connection->next_result();
@@ -259,6 +268,41 @@ try {
 	$calls = $db->query("SELECT type, call_direction, user_id, created_at FROM oc_np_crm_activity WHERE deal_id = $dealId AND type = 'call'")->rows;
 	verify(count($calls) === 1 && (int)$calls[0]['user_id'] === 2 && $calls[0]['created_at'] === $firstCall
 		&& $calls[0]['call_direction'] === 'out', 'First call and its activity are added exactly once');
+	$stages = array_column($crm->pipelineStages($pipeline), 'stage_id', 'code');
+	$new = (int)$stages['new'];
+	$contacted = (int)$stages['contacted'];
+	$scheduled = (int)$stages['measure_scheduled'];
+	$lost = (int)$stages['lost'];
+	$reason = (int)$crm->lostReasons($pipeline)[0]['lost_reason_id'];
+	$otherPipelineStage = (int)$crm->getDeal('leader', $companyDeal)['stage_id'];
+	verify(count($crm->board('manager', $pipeline)[$new]['deals']) === 1, 'Manager board uses deal ownership scope');
+	verify(refusesMove(static function () use ($crm, $pipeline, $dealId, $new, $contacted) {
+		$crm->moveStage('accountant', $pipeline, $dealId, $new, $contacted, 0);
+	}, 'нет прав'), 'Read-only role cannot move a deal');
+	verify(refusesMove(static function () use ($crm, $pipeline, $otherDeal, $new, $contacted) {
+		$crm->moveStage('manager', $pipeline, $otherDeal, $new, $contacted, 0);
+	}, 'недоступна'), 'Manager cannot move another deal');
+	verify(refusesMove(static function () use ($crm, $pipeline, $dealId, $new, $otherPipelineStage) {
+		$crm->moveStage('manager', $pipeline, $dealId, $new, $otherPipelineStage, 0);
+	}, 'этой воронки'), 'Deals cannot move between pipelines');
+	$crm->moveStage('manager', $pipeline, $dealId, $new, $contacted, 0);
+	verify(refusesMove(static function () use ($crm, $pipeline, $dealId, $new, $contacted) {
+		$crm->moveStage('manager', $pipeline, $dealId, $new, $contacted, 0);
+	}, 'недоступна'), 'A stale board post does not duplicate the move');
+	verify(refusesMove(static function () use ($crm, $pipeline, $dealId, $contacted, $scheduled) {
+		$crm->moveStage('manager', $pipeline, $dealId, $contacted, $scheduled, 0);
+	}, 'удобные даты замера'), 'Leaving a stage requires configured fields');
+	verify(count($crm->stageChanges('manager', $dealId)) === 1, 'Rejected moves preserve the activity history');
+	$crm->saveStageDetails('manager', $dealId, array('address' => 'Проверочный адрес', 'area_m2' => '21.50',
+		'amount' => '30000', 'measure_dates' => 'В рабочие дни'));
+	$crm->moveStage('manager', $pipeline, $dealId, $contacted, $scheduled, 0);
+	$changes = $crm->stageChanges('manager', $dealId);
+	verify(count($changes) === 2 && $changes[0]['next_stage'] === 'Замер назначен', 'Moves append ordered changes in the timeline');
+	verify(count($crm->listDeals('manager', $pipeline, 1, $scheduled, 'open')) === 1
+		&& !$crm->listDeals('manager', $pipeline, 1, $contacted, 'open'), 'List filters scope by stage and state');
+	verify(refusesMove(static function () use ($crm, $pipeline, $dealId, $scheduled, $lost) {
+		$crm->moveStage('manager', $pipeline, $dealId, $scheduled, $lost, 0);
+	}, 'причину провала'), 'Loss requires a valid reason');
 	$time = new DateTimeImmutable('2027-01-19 10:00:00', new DateTimeZone('Europe/Moscow'));
 	verify($crm->book($crm->role(), $dealId, 4, 'measure', $time, 60), 'Manager books a site visit');
 	verify(!$crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+30 minutes'), 60), 'Overlapping time rejected');
@@ -282,13 +326,27 @@ try {
 	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE entity_type = 'task' AND entity_id = $task AND action IN ('create', 'view_pd', 'update')")->num_rows === 4,
 		'Creation, personal-data views and completion logged');
 
+	$crm->user->group = 20;
+	$crm->user->id = 2;
+	$crm->moveStage('leader', $pipeline, $dealId, $scheduled, $lost, $reason);
+	$closed = $db->query("SELECT is_closed, closed_at, lost_reason_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row;
+	verify((int)$closed['is_closed'] === 1 && $closed['closed_at'] && (int)$closed['lost_reason_id'] === $reason
+		&& empty($crm->board('manager', $pipeline)[$lost]['deals']), 'Closing a lost deal records its reason and removes it from the board');
+	verify(count($crm->listDeals('manager', $pipeline, 1, $lost, 'closed')) === 1, 'Closed deals remain on the list');
+
 	$db->query("INSERT INTO oc_np_crm_pipeline SET code = 'report_fixture', name = 'Test reports'");
 	$reportPipeline = $db->getLastId();
 	$db->query("INSERT INTO oc_np_crm_stage (pipeline_id, code, name, sort, sla_hours, is_won, is_lost) VALUES
 		($reportPipeline, 'new', 'Новая', 10, 0.25, 0, 0),
-		($reportPipeline, 'won', 'Оплачено', 20, NULL, 1, 0),
+		($reportPipeline, 'paid', 'Оплачено', 20, NULL, 1, 0),
 		($reportPipeline, 'lost', 'Провал', 30, NULL, 0, 1)");
 	$reportStages = array_column($db->query("SELECT code, stage_id FROM oc_np_crm_stage WHERE pipeline_id = $reportPipeline")->rows, 'stage_id', 'code');
+	$crm->saveStage('leader', (int)$reportPipeline, (int)$reportStages['new'], array(
+		'name' => 'Входящая', 'color' => '#6955AA', 'sort' => '11', 'sla_hours' => '0.25', 'required' => array('address')));
+	$incoming = $crm->pipelineStages((int)$reportPipeline)[0];
+	verify($incoming['name'] === 'Входящая' && $incoming['color'] === '#6955AA' && (int)$incoming['sort'] === 11
+		&& $incoming['sla_hours'] == 0.25 && json_decode($incoming['required_fields'], true) === array('address'),
+		'Leader configures stage label, color, order, SLA and mandatory data');
 	$db->query("INSERT INTO oc_np_crm_lost_reason SET pipeline_id = $reportPipeline, code = 'cost', name = 'Бюджет'");
 	$reason = $db->getLastId();
 	$openOffice = $time->setTime(9, 0)->getTimestamp();
@@ -296,7 +354,7 @@ try {
 	$midday = $time->setTime(12, 0)->getTimestamp();
 	$lateCall = $time->setTime(12, 20)->getTimestamp();
 	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, source, lost_reason_id, created_at, first_call_at) VALUES
-		($reportPipeline, {$reportStages['won']}, 'Report paid', 'organic_yandex', NULL, FROM_UNIXTIME($openOffice), FROM_UNIXTIME($earlyCall)),
+		($reportPipeline, {$reportStages['paid']}, 'Report paid', 'organic_yandex', NULL, FROM_UNIXTIME($openOffice), FROM_UNIXTIME($earlyCall)),
 		($reportPipeline, {$reportStages['lost']}, 'Report lost', 'organic_yandex', $reason, FROM_UNIXTIME($midday), FROM_UNIXTIME($lateCall)),
 		($reportPipeline, {$reportStages['new']}, 'Report open', NULL, NULL, '2027-01-19 23:59:59', NULL),
 		($reportPipeline, {$reportStages['new']}, 'Report before', '', NULL, '2027-01-18 23:59:59', NULL),
@@ -335,6 +393,15 @@ try {
 	foreach (array('manager', 'field', 'accountant', '') as $denied) {
 		verify(!$crm->report($denied, $reportPipeline, $time, $time), 'Other roles cannot read CRM reports');
 	}
+	$unpaid = (int)$reportDeals['Report open'];
+	$crm->saveStageDetails('leader', $unpaid, array('address' => 'Проверочный адрес', 'area_m2' => '', 'amount' => '2000.10'));
+	$db->query("UPDATE oc_np_crm_deal SET paid_amount = 2000.09 WHERE deal_id = $unpaid");
+	verify(refusesMove(static function () use ($crm, $reportPipeline, $unpaid, $reportStages) {
+		$crm->moveStage('leader', $reportPipeline, $unpaid, (int)$reportStages['new'], (int)$reportStages['paid'], 0);
+	}, 'полная оплата'), 'The Paid stage refuses an underpaid deal to the kopek');
+	$db->query("UPDATE oc_np_crm_deal SET paid_amount = 2000.10 WHERE deal_id = $unpaid");
+	$crm->moveStage('leader', $reportPipeline, $unpaid, (int)$reportStages['new'], (int)$reportStages['paid'], 0);
+	verify((int)$crm->getDeal('leader', $unpaid)['is_closed'] === 1, 'Full payment closes the deal');
 
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {

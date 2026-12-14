@@ -1,16 +1,18 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
+      {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
       {% if role != 'accountant' %}<a class="btn btn-default" href="{{ calendar }}">Календарь</a>{% endif %}
       {% if reports %}<a class="btn btn-default" href="{{ reports }}">Отчёты</a>{% endif %}
+      {% if stages_url %}<a class="btn btn-default" href="{{ stages_url }}">Этапы воронки</a>{% endif %}
       {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Группы CRM</a>{% endif %}
     </p>
   </div></div>
   <div class="container-fluid">
-    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
     {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
 
     {% if mode == 'settings' %}
@@ -27,6 +29,9 @@
       {% endfor %}
       <button class="btn btn-primary" type="submit">Сохранить группы</button>
     </form>
+
+    {% elseif mode in ['board', 'stages'] %}
+    {% include 'extension/module/np_crm_pipeline.twig' %}
 
     {% elseif mode == 'reports' %}
     <form class="form-inline" action="index.php" method="get" aria-label="Период отчёта">
@@ -110,6 +115,62 @@
     <form method="post" action="{{ deal_url }}" style="margin-bottom: 15px">
       <button class="btn btn-default" name="action" value="first_call" type="submit">Записать первый звонок</button>
     </form>
+    {% endif %}
+    {% if can_edit_stage_details %}
+    <details class="well well-sm">
+      <summary>Данные для перехода по этапам</summary>
+      <form method="post" action="{{ deal_url }}" class="row">
+        <input type="hidden" name="action" value="stage_details">
+        <div class="form-group col-sm-6">
+          <label for="stage-detail-address">Адрес объекта</label>
+          <input class="form-control" id="stage-detail-address" name="details[address]" value="{{ deal.address|e }}" maxlength="500">
+        </div>
+        <div class="form-group col-sm-3">
+          <label for="stage-detail-area">Площадь, м²</label>
+          <input class="form-control" id="stage-detail-area" name="details[area_m2]" type="number" step="0.01"
+            min="0.01" max="999999.99" value="{{ deal.area_m2|e }}">
+        </div>
+        <div class="form-group col-sm-3">
+          <label for="stage-detail-amount">Сумма, ₽</label>
+          <input class="form-control" id="stage-detail-amount" name="details[amount]" type="number" step="0.01"
+            min="0" max="9999999999.99" value="{{ deal.amount|e }}">
+        </div>
+        {% if crews %}
+        <div class="form-group col-sm-6">
+          <label for="stage-detail-crew">Бригада</label>
+          <select class="form-control" id="stage-detail-crew" name="details[crew_id]">
+            <option value="">Не назначена</option>
+            {% for crew in crews %}<option value="{{ crew.crew_id }}"{{ crew.crew_id == deal.crew_id ? ' selected' }}>{{ crew.name|e }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        {% for key, field in detail_fields %}
+        <div class="form-group col-sm-6">
+          <label for="stage-detail-{{ key }}">{{ requirements[key]|capitalize }}</label>
+          {% if field.options %}
+          <select class="form-control" id="stage-detail-{{ key }}" name="details[{{ key }}]">
+            <option value="">Не указано</option>
+            {% for code, label in field.options %}<option value="{{ code }}"{{ code == detail_values[key] ? ' selected' }}>{{ label }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input class="form-control" id="stage-detail-{{ key }}" name="details[{{ key }}]" type="{{ field.type }}"
+            value="{{ detail_values[key]|e }}" maxlength="{{ field.length }}">
+          {% endif %}
+        </div>
+        {% endfor %}
+        <div class="col-xs-12"><button class="btn btn-primary" type="submit">Сохранить данные этапа</button></div>
+      </form>
+    </details>
+    {% endif %}
+    {% if stage_changes %}
+    <section class="panel panel-default" aria-labelledby="np-crm-stage-history">
+      <h2 class="panel-heading" id="np-crm-stage-history">Лента смены этапов</h2>
+      <ul class="list-group">
+        {% for change in stage_changes %}
+        <li class="list-group-item"><time>{{ change.created_at|e }}</time> · {{ change.previous_stage|e }} → {{ change.next_stage|e }}</li>
+        {% endfor %}
+      </ul>
+    </section>
     {% endif %}
     {% if deal.company_id or can_edit_company %}
     <section class="panel panel-default" aria-labelledby="np-crm-company-heading">
@@ -250,6 +311,17 @@
       <label for="np-crm-pipeline">Воронка</label>
       <select class="form-control" id="np-crm-pipeline" name="pipeline_id">
         {% for item in pipelines %}<option value="{{ item.pipeline_id }}"{% if pipeline == item.pipeline_id %} selected{% endif %}>{{ item.name|e }}</option>{% endfor %}
+      </select>
+      <label for="np-crm-stage-filter">Этап</label>
+      <select class="form-control" id="np-crm-stage-filter" name="stage_id">
+        <option value="0">Все этапы</option>
+        {% for stage in stages %}<option value="{{ stage.stage_id }}"{{ stage_filter == stage.stage_id ? ' selected' }}>{{ stage.name|e }}</option>{% endfor %}
+      </select>
+      <label for="np-crm-state-filter">Статус</label>
+      <select class="form-control" id="np-crm-state-filter" name="state">
+        <option value="">Все сделки</option>
+        <option value="open"{{ state_filter == 'open' ? ' selected' }}>Открытые</option>
+        <option value="closed"{{ state_filter == 'closed' ? ' selected' }}>Закрытые</option>
       </select>
       <button class="btn btn-default" type="submit">Показать</button>
     </form>

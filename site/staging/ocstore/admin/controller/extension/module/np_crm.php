@@ -1,4 +1,7 @@
 <?php
+
+use Np\CrmStage;
+
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
 	const ROLES = array('leader' => 'Руководитель продаж', 'manager' => 'Менеджер', 'field' => 'Замерщик / бригадир', 'accountant' => 'Бухгалтер');
@@ -36,8 +39,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->exportDeals($crm, $role);
 			return;
 		}
-		if ($mode === 'reports' && !in_array($role, array('admin', 'leader'), true)) {
-			$this->fail('403 Forbidden', 'Отчёты доступны администратору и руководителю продаж.');
+		$supervisor = in_array($role, array('admin', 'leader'), true);
+		if (in_array($mode, array('reports', 'stages'), true) && !$supervisor) {
+			$this->fail('403 Forbidden', 'Раздел доступен администратору и руководителю продаж.');
 			return;
 		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
@@ -48,8 +52,10 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'mode' => $mode,
 			'heading_title' => $this->language->get('heading_title'),
 			'home' => $this->url(),
+			'board_url' => $this->url('section=board'),
 			'calendar' => $this->url('section=calendar'),
-			'reports' => in_array($role, array('admin', 'leader'), true) ? $this->url('section=reports') : '',
+			'reports' => $supervisor ? $this->url('section=reports') : '',
+			'stages_url' => $supervisor ? $this->url('section=stages') : '',
 			'settings' => $this->url('section=settings'),
 			'token' => $this->session->data['user_token'],
 			'crm_route' => self::ROUTE,
@@ -61,6 +67,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				return;
 			}
 			$this->settings($data);
+		} elseif (in_array($mode, array('board', 'stages'), true)) {
+			$this->pipelineView($data, $role);
+			return;
 		} elseif ($mode === 'reports') {
 			$data['pipelines'] = $crm->pipelines();
 			$data['pipeline'] = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
@@ -92,6 +101,19 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				&& in_array($role, array('admin', 'leader'), true) && $this->user->hasPermission('modify', self::ROUTE);
 			$data['can_record_call'] = !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
 				&& in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+			$data['can_edit_stage_details'] = !$data['deal']['is_closed'] && $this->canMove($role);
+			$data['stage_changes'] = $crm->stageChanges($role, $id);
+			if ($data['can_edit_stage_details']) {
+				require_once DIR_SYSTEM . 'library/np/crmstage.php';
+				$data['crews'] = $crm->activeCrews();
+				$data['detail_values'] = json_decode($data['deal']['stage_data'] ?? 'null', true) ?? array();
+				$required = array();
+				foreach ($crm->pipelineStages((int)$data['deal']['pipeline_id']) as $stage) {
+					$required = array_merge($required, json_decode($stage['required_fields'] ?: '[]', true) ?? array());
+				}
+				$data['detail_fields'] = array_intersect_key(CrmStage::DETAILS, array_flip($required));
+				$data['requirements'] = CrmStage::REQUIREMENTS;
+			}
 			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
 					&& $this->editDeal($data, $role, $id, $today)) {
 				$this->response->redirect($data['deal_url']);
@@ -152,21 +174,90 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$pipeline = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
 			$data['pipeline'] = $pipeline;
+			$data['stages'] = $crm->pipelineStages($pipeline);
+			$data['stage_filter'] = $this->id($this->request->get['stage_id'] ?? null);
+			if (!in_array($data['stage_filter'], array_map('intval', array_column($data['stages'], 'stage_id')), true)) {
+				$data['stage_filter'] = 0;
+			}
+			$data['state_filter'] = in_array($this->request->get['state'] ?? '', array('open', 'closed'), true) ? $this->request->get['state'] : '';
+			$filters = 'pipeline_id=' . $pipeline . '&stage_id=' . $data['stage_filter'] . '&state=' . $data['state_filter'];
+			$data['board_url'] = $this->url('section=board&pipeline_id=' . $pipeline);
 			if ($pipeline && in_array($role, array('admin', 'leader'), true)) {
+				$data['stages_url'] = $this->url('section=stages&pipeline_id=' . $pipeline);
 				$data['export_url'] = $this->url('section=export&pipeline_id=' . $pipeline);
 			}
-			$data['deals'] = $crm->listDeals($role, $pipeline, $page);
+			$data['deals'] = $crm->listDeals($role, $pipeline, $page, $data['stage_filter'], $data['state_filter']);
 			if (count($data['deals']) > 50) {
 				array_pop($data['deals']);
-				$data['next'] = $this->url('pipeline_id=' . $pipeline . '&page=' . ($page + 1));
+				$data['next'] = $this->url($filters . '&page=' . ($page + 1));
 			}
 			if ($page > 1) {
-				$data['previous'] = $this->url('pipeline_id=' . $pipeline . '&page=' . ($page - 1));
+				$data['previous'] = $this->url($filters . '&page=' . ($page - 1));
 			}
 			foreach ($data['deals'] as &$deal) {
 				$deal['href'] = $this->url('section=deal&deal_id=' . $deal['deal_id']);
 			}
 			unset($deal);
+		}
+		$this->render($data);
+	}
+
+	private function canMove(string $role): bool {
+		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+	}
+
+	private function pipelineView(array $data, string $role): void {
+		$crm = $this->model_extension_module_np_crm;
+		$board = $data['mode'] === 'board';
+		$data['pipelines'] = $crm->pipelines();
+		$pipeline = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
+		if (!in_array($pipeline, array_map('intval', array_column($data['pipelines'], 'pipeline_id')), true)) {
+			$data['error'] = 'Выберите активную воронку.';
+			$this->render($data);
+			return;
+		}
+		$data['pipeline'] = $pipeline;
+		$data['home'] = $this->url('pipeline_id=' . $pipeline);
+		$data['board_url'] = $this->url('section=board&pipeline_id=' . $pipeline);
+		$data['stages_url'] = $data['stages_url'] ? $this->url('section=stages&pipeline_id=' . $pipeline) : '';
+		$data['can_move'] = $this->canMove($role);
+		$data['can_edit_stages'] = $this->user->hasPermission('modify', self::ROUTE);
+		$data['stage_deal_url'] = $this->url('section=deal&deal_id=');
+		$stage = $this->id($this->request->get['stage_id'] ?? null);
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			try {
+				if ($board && $data['can_move']) {
+					$post = $this->request->post;
+					$crm->moveStage($role, $pipeline, $this->id($post['deal'] ?? null), $this->id($post['from'] ?? null),
+						$this->id($post['to'] ?? null), $this->id($post['reason'] ?? null));
+					$this->session->data['np_crm_saved'] = 'Этап сделки изменён.';
+					$this->response->redirect($data['board_url']);
+					return;
+				}
+				if (!$board && $data['can_edit_stages']) {
+					$crm->saveStage($role, $pipeline, $stage, $this->request->post);
+					$this->session->data['np_crm_saved'] = 'Настройки этапа сохранены.';
+					$this->response->redirect($data['stages_url']);
+					return;
+				}
+				$this->fail('403 Forbidden', 'У вашей роли нет прав редактирования.');
+				return;
+			} catch (InvalidArgumentException $exception) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $exception->getMessage();
+			}
+		}
+		if ($board) {
+			$data['stages'] = $crm->board($role, $pipeline);
+			$data['lost_reasons'] = $crm->lostReasons($pipeline);
+			$this->document->addScript('view/javascript/np-crm-board.js');
+		} else {
+			require_once DIR_SYSTEM . 'library/np/crmstage.php';
+			$data['requirements'] = CrmStage::REQUIREMENTS;
+			$data['stages'] = array_column($crm->pipelineStages($pipeline), null, 'stage_id');
+			$data['editing_stage'] = $data['stages'][$stage] ?? array();
+			$data['required_fields'] = json_decode($data['editing_stage']['required_fields'] ?? '[]', true) ?? array();
+			$data['stage_action'] = $data['stages_url'] . ($stage ? '&stage_id=' . $stage : '');
 		}
 		$this->render($data);
 	}
@@ -235,6 +326,19 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			}
 			$data['error'] = 'Укажите название компании и проверьте реквизиты.';
 			return false;
+		}
+		if (($post['action'] ?? '') === 'stage_details') {
+			try {
+				if (!$data['can_edit_stage_details'] || !is_array($post['details'] ?? null)) {
+					throw new InvalidArgumentException('Данные можно изменить только в доступной открытой сделке.');
+				}
+				$crm->saveStageDetails($role, $id, $post['details']);
+				$this->session->data['np_crm_saved'] = 'Данные этапа сохранены.';
+				return true;
+			} catch (InvalidArgumentException $exception) {
+				$data['error'] = $exception->getMessage();
+				return false;
+			}
 		}
 		$start = $this->date($post['starts'] ?? '', 'Y-m-d\TH:i', $today->getTimezone());
 		if (($post['action'] ?? '') === 'book' && $start && $start >= $today
