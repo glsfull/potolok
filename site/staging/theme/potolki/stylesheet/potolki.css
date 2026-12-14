@@ -725,7 +725,7 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-project-text p { white-space: pre-line; overflow-wrap: anywhere; }
 .np-project-filters, .np-project-pages { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-block: 24px; }
 .np-project-filters details { min-width: 125px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
-.np-project-filters summary { cursor: pointer; font-weight: 600; }
+.np-project-filters summary { cursor: pointer; font-weight: 700; }
 .np-project-filters__choices { display: grid; gap: 6px; margin-top: 8px; }
 .np-project-filters__choices label { margin: 0; font-weight: 400; }
 .np-project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px; }
