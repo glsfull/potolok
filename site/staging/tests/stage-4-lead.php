@@ -138,7 +138,7 @@ try {
 	verify($db->query("SELECT * FROM oc_np_lead_event WHERE lead_id = $id AND type = 'delivery_failed'")->num_rows === 1, 'Failure is recorded');
 
 	$db->query("INSERT INTO oc_np_metro_station SET station_id = 29, line_no = 'test', line_name = 'Тест', name = 'Тестовая'");
-	$forms = array('callback' => 'b2c', 'zamer' => 'b2c', 'contact' => 'b2c', 'b2b' => 'b2b', 'service' => 'service');
+	$forms = array('callback' => 'b2c', 'zamer' => 'b2c', 'contact' => 'b2c', 'b2b' => 'b2b', 'service' => 'service', 'metro_zamer' => 'b2c');
 	$index = 0;
 	foreach ($forms as $formId => $pipeline) {
 		++$index;
@@ -163,7 +163,11 @@ try {
 		verify($created['source'] === 'fixture' && $created['yclid'] === 'test-29'
 			&& json_decode($created['utm'], true)['utm_medium'] === 'cpc', "Attribution from $formId");
 	}
-	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 6, 'Six distinct leads and one repeat create six deals');
+	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 7, 'Seven distinct leads and one repeat create seven deals');
+	$db->query("UPDATE oc_np_metro_station SET active = 0 WHERE station_id = 29");
+	$form->index();
+	verify(!$form->response->body['ok'] && isset($form->response->body['errors']['metro_station_id']), 'Metro form rejects inactive stations');
+	verify($db->query("SELECT lead_id FROM oc_np_lead")->num_rows === 8, 'Rejected metro form does not create a lead');
 
 	require DIR_SYSTEM . '../admin/model/extension/module/np_crm.php';
 	$db->query("CREATE TABLE oc_user (user_id INT PRIMARY KEY, user_group_id INT, status INT, firstname VARCHAR(32), lastname VARCHAR(32))");

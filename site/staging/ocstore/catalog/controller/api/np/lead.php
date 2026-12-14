@@ -47,7 +47,8 @@ class ControllerApiNpLead extends Controller {
 		}
 
 		$queued = (bool)$this->config->get('np_lead_queue_status');
-		if ($queued) {
+		$metro = $lead['form_id'] === 'metro_zamer';
+		if ($queued || $metro) {
 			try {
 				$lead = $this->prepareQueuedLead($lead, $input);
 			} catch (DomainException $e) {
@@ -56,6 +57,10 @@ class ControllerApiNpLead extends Controller {
 				$this->log->write('np lead: server estimate unavailable');
 				return $this->reply(500, array('ok' => false, 'message' => 'Не удалось рассчитать стоимость. Позвоните нам, пожалуйста.'), $wantsJson);
 			}
+		}
+		if ($metro && $lead['metro_station_id'] === null) {
+			return $this->reply(422, array('ok' => false, 'errors' => array('metro_station_id' => 'Выберите станцию.'),
+				'message' => 'Выберите станцию и повторите отправку.'), $wantsJson);
 		}
 
 		$ip = isset($server['REMOTE_ADDR']) ? $server['REMOTE_ADDR'] : '';
@@ -235,9 +240,10 @@ class ControllerApiNpLead extends Controller {
 		$lead['email'] = filter_var($post['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: null;
 		$area = $post['area_m2'] ?? '';
 		$lead['area_m2'] = is_numeric($area) && $area > 0 && $area <= 999999 ? (float)$area : null;
-		$metroId = (int)($post['metro_station_id'] ?? 0);
+		$station = $post['metro_station_id'] ?? '';
+		$metroId = ctype_digit($station) ? (int)$station : 0;
 		$lead['metro_station_id'] = $metroId > 0 && $this->db->query("SELECT station_id FROM `" . DB_PREFIX
-			. "np_metro_station` WHERE station_id = " . $metroId)->num_rows ? $metroId : null;
+			. "np_metro_station` WHERE active = 1 AND station_id = " . $metroId)->num_rows ? $metroId : null;
 		return $lead;
 	}
 

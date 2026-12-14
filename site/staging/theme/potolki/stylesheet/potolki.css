@@ -139,9 +139,9 @@ img { max-width: 100%; height: auto; }
 .np-burger[aria-expanded="true"] .np-burger__lines { background: transparent; }
 .np-burger[aria-expanded="true"] .np-burger__lines::before { transform: translateY(6px) rotate(45deg); }
 .np-burger[aria-expanded="true"] .np-burger__lines::after { transform: translateY(-6px) rotate(-45deg); }
-.np-nav { flex: 1; }
+.np-nav { flex: 1; min-width: 0; }
 .np-nav__contacts { display: none; }
-.np-nav__list { display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.np-nav__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .np-nav__item { position: relative; }
 .np-nav__link { display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px; white-space: nowrap; border-radius: 10px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
 .np-nav__link:hover, .np-nav__link:focus, .np-nav__item:hover > .np-nav__link { background: rgba(255, 255, 255, .08); color: var(--cta-hover); text-decoration: none; }
@@ -292,6 +292,15 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 
 .np-sec { padding: 64px 0; }
 .np-sec--paper { background: var(--paper-2); }
+.np-metro.np-sec { padding-inline: 15px; }
+.np-metro [data-metro-selection] .np-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.np-metro__mode { margin-top: 40px; }
+.np-metro__lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.np-metro__lines section { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
+.np-metro__lines h3 { margin-top: 4px; }
+.np-metro__lines ul { padding-left: 18px; }
+.np-metro__lines li { margin: 4px 0; }
+.np-metro__dot { display: inline-block; border-radius: 50%; width: .65em; height: .65em; margin-right: .4em; }
 .np-sec--dark { background: var(--graphite-900); color: #fff; }
 .np-sec--dark h2, .np-sec--dark h3 { color: #fff; }
 .np-sec--dark p { color: #D6DAE0; }

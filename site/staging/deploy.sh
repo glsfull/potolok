@@ -53,10 +53,11 @@ node "$ROOT/site/production/build-scene.mjs" "$STAGE/potolok-v-razreze"
 sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/remove-ocstore-demo.sql" > "$STAGE/sql/remove-ocstore-demo.sql"
 sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/stage-4.sql" > "$STAGE/sql/stage-4.sql"
 if [ "$WITH_SQL" = 1 ]; then
-  for f in np-schema.sql np-seed.sql np-calc-prices.sql np-blog.sql np-seo.sql np-search.sql np-sitemap.sql np-redirect.sql; do
+  for f in np-schema.sql np-seed.sql np-calc-prices.sql np-blog.sql np-seo.sql np-search.sql np-sitemap.sql np-redirect.sql np-metro.sql; do
     # Только имена таблиц в обратных кавычках: `oc_np_…` → `stg_np_…`.
     sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/$f" > "$STAGE/sql/$f"
   done
+  node "$HERE/sql/build-metro.mjs" | sed "s/\`oc_/\`$DB_PREFIX/g" > "$STAGE/sql/np-metro-stations.sql"
   for f in potolki-frame.sql potolki-pages.sql; do
     sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/$f" > "$STAGE/sql/$f"
   done
@@ -131,6 +132,8 @@ if [ "$WITH_SQL" = 1 ]; then
   "${mysql[@]}" < "$NEW/sql/np-search.sql"
   "${mysql[@]}" < "$NEW/sql/np-sitemap.sql"
   "${mysql[@]}" < "$NEW/sql/np-redirect.sql"
+  "${mysql[@]}" < "$NEW/sql/np-metro-stations.sql"
+  "${mysql[@]}" < "$NEW/sql/np-metro.sql"
   if [ ! -f "$STORAGE_DIR/.stage-4-approved-pages" ]; then
     for f in potolki-frame.sql potolki-pages.sql; do
       "${mysql[@]}" < "$NEW/sql/$f"

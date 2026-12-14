@@ -82,6 +82,9 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			if ($contact && $this->slug($contact[0]['keyword'])) {
 				yield array('path' => $contact[0]['keyword'] . '/', 'title' => 'Контакты');
 			}
+			if ($this->db->query("SELECT 1 FROM `" . DB_PREFIX . "np_metro_station` WHERE active = 1 LIMIT 1")->num_rows) {
+				yield array('path' => 'metro/', 'title' => 'Метро');
+			}
 		}
 		$prefix = DB_PREFIX;
 		// The approved service, ceiling type, room and price pages use these information IDs.
@@ -92,7 +95,7 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			JOIN `{$prefix}information_description` d ON d.information_id = i.information_id AND d.language_id = u.language_id
 			WHERE i.status = 1 AND i.noindex = 1 AND s.store_id = %d AND u.language_id = %d
 			AND $group (i.information_id BETWEEN 9 AND 28 OR i.information_id = 7)
-			ORDER BY u.keyword LIMIT 49997") as $row) {
+			ORDER BY u.keyword LIMIT 49996") as $row) {
 			if ($this->slug($row['keyword'])) {
 				yield array('path' => $row['keyword'] . '/', 'title' => $this->title($row['title']));
 			}

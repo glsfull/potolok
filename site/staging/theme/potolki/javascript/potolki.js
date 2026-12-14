@@ -171,7 +171,15 @@ function initForm(form) {
         form.classList.add('is-sent');
         status.classList.add('is-ok');
         status.textContent = data.message || 'Спасибо! Перезвоним в рабочее время.';
-        if (window.ym && window.np_ym_id) window.ym(window.np_ym_id, 'reachGoal', `lead_${form.elements.namedItem('form_id').value}`);
+        if (window.ym && window.np_ym_id) {
+          const formId = form.elements.namedItem('form_id').value;
+          if (formId === 'metro_zamer') {
+            window.ym(window.np_ym_id, 'reachGoal', 'lead_zamer');
+            window.ym(window.np_ym_id, 'reachGoal', 'metro_zamer');
+          } else {
+            window.ym(window.np_ym_id, 'reachGoal', `lead_${formId}`);
+          }
+        }
       } else {
         showErrors(form, data.errors || {});
         status.classList.add('is-err');

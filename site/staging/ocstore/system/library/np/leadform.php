@@ -13,6 +13,7 @@ class NpLeadForm {
 	const FORMS = array(
 		'callback' => 'callback', // «Перезвоните мне» в шапке
 		'zamer'    => 'zamer',    // «Вызвать замерщика»
+		'metro_zamer' => 'zamer', // «Замер у станции метро»
 		'calc'     => 'calc',     // калькулятор на главной
 		'question' => 'question', // «Задать вопрос», FAQ
 		'contact'  => 'question', // страница «Контакты»

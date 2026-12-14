@@ -1,0 +1,56 @@
+{{ header }}
+<main class="container np-sec np-metro" id="content">
+  <ul class="breadcrumb"><li><a href="{{ base|e }}">Главная</a></li><li aria-current="page">Метро</li></ul>
+  <h1>{{ title|e }}</h1>
+  <p class="np-sec__lead">Выезжаем на замер к любой станции метро, МЦК и МЦД. Шоурум — у метро Люблино.</p>
+  <div class="np-split">
+    <section id="metro-search" aria-labelledby="metro-search-title">
+      <h2 id="metro-search-title">Найдите свою станцию</h2>
+      <div class="np-form__field" data-metro-search hidden>
+        <label for="metro-station">Станция метро, МЦК или МЦД</label>
+        <input class="np-input" type="search" id="metro-station" list="metro-suggestions" autocomplete="off" placeholder="Например, Марьино">
+        <datalist id="metro-suggestions"></datalist>
+      </div>
+      <p data-metro-empty{% if selected %} hidden{% endif %}>Выберите станцию в списке по линиям.</p>
+      <div data-metro-selection{% if not selected %} hidden{% endif %}>
+        <p aria-live="polite"><strong data-metro-name>{{ selected.name|e }}</strong> · <span data-metro-line>{{ selected.line_name|e }}</span></p>
+        <p data-metro-travel{% if not selected.travel_min %} hidden{% endif %}>Время в пути от шоурума ≈ <strong>{{ selected.travel_min|e }}</strong> мин.</p>
+        <a class="np-btn np-btn--dark" href="{{ canonical|e }}{% if selected %}?station={{ selected.station_id }}{% endif %}#metro-zamer">Вызвать замерщика</a>
+      </div>
+    </section>
+    <section id="metro-zamer" aria-labelledby="metro-zamer-title"{% if not selected %} hidden{% endif %}>
+      <h2 id="metro-zamer-title">Замер у станции метро</h2>
+      {% include 'potolki/template/np/lead_form.twig' with {uid: 'metro', form_id: 'metro_zamer', station_id: selected.station_id, page_url: canonical, submit: 'Вызвать замерщика'} %}
+    </section>
+  </div>
+  {% for code, label in modes %}
+  {% if lines[code] %}
+  <section class="np-metro__mode" aria-labelledby="metro-mode-{{ code }}">
+    <h2 id="metro-mode-{{ code }}">{{ label|e }}</h2>
+    <div class="np-metro__lines">
+      {% for key, line in lines[code] %}
+      <section id="line-{{ key|e }}" aria-labelledby="metro-line-{{ key|e }}">
+        <h3 id="metro-line-{{ key|e }}"><span class="np-metro__dot" style="background:{{ line.color|e }}" aria-hidden="true"></span>{{ line.number|e }} · <span>{{ line.name|e }}</span></h3>
+        <ul>
+          {% for station in line.stations %}<li><a href="metro/?station={{ station.station_id }}#metro-search" data-metro-station="{{ station.station_id }}" data-minutes="{{ station.travel_min }}">{{ station.name|e }}</a></li>{% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% endfor %}
+  <section class="np-metro__mode">
+    <h2>Работаем по всей Москве и ближнему Подмосковью</h2>
+    <p><a href="rayony/">Узнать о выезде в ваш район</a></p>
+  </section>
+  <section class="np-metro__mode">
+    <h2>Вопросы о замере</h2>
+    <div class="np-faq">
+      {% for question, answer in faq %}<details><summary>{{ question|e }}</summary><p>{{ answer|e }}</p></details>{% endfor %}
+    </div>
+  </section>
+  <script type="application/ld+json">{{ structured }}</script>
+</main>
+<script defer src="catalog/view/theme/potolki/javascript/metro.js"></script>
+{{ footer }}

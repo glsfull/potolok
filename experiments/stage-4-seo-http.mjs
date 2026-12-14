@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
+import { parseCsv } from '../examples/n8n-autoblog/csv.mjs';
 
 const basicFile = process.env.NP_STAGING_BASIC_FILE;
 const base = new URL(basicFile ? 'https://naketano.ru/staging/' : process.env.NP_PREVIEW_URL || 'http://127.0.0.1:8188/');
@@ -164,6 +165,7 @@ test('XML sitemap sections list canonical public routes in the CMS', { skip: !ba
   const sections = await Promise.all(index.map((path) => locations(path, 'urlset')));
   assert(sections[0].includes(base.href));
   assert(sections[0].includes(new URL('karta-sayta/', base).href));
+  assert(sections[0].includes(new URL('metro/', base).href));
   assert(sections[1].includes(new URL('paryashchie/', base).href));
   assert(sections[2].includes(new URL('blog/svetovye-linii-v-natyazhnom-potolke/', base).href));
   const urls = sections.flat();
@@ -205,4 +207,53 @@ test('HTML sitemap shares the published routes and redirects the old sitemap URL
   assert.deepEqual(linkUrls, featuredUrls);
   const home = await graph('');
   assert.match(home.html, /<a href="karta-sayta\/">Карта сайта<\/a>/);
+});
+
+test('storefront scene has readable step and hotspot content without JavaScript', { skip: !basicFile }, async () => {
+  const scene = 'potolok-v-razreze/?mode=2d';
+  const response = await fetchPage(scene);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('x-robots-tag'), /noindex/);
+  const html = await response.text();
+  assert.match(html, /<link rel="canonical" href="\.\/"/);
+  assert.doesNotMatch(html, /<meta name="robots" content="noindex/);
+  const fallback = html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1];
+  assert.ok(fallback, 'The storefront build includes content for browsers without JavaScript');
+  const config = JSON.parse(readFileSync(new URL('../examples/ceiling-3d/scene-config.json', import.meta.url), 'utf8'));
+  const headings = [...fallback.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
+  assert.deepEqual(headings, config.steps.map((step) => step.title));
+  for (const hotspot of config.hotspots) assert(fallback.includes(hotspot.title), hotspot.code);
+  const unauthenticated = await fetch(new URL(scene, base), { redirect: 'manual' });
+  assert.equal(unauthenticated.status, 401);
+});
+
+test('metro lists every station in its CSV order without JavaScript', { skip: !basicFile }, async () => {
+  const rows = parseCsv(readFileSync(new URL('../docs/appendix/metro-stations.csv', import.meta.url), 'utf8'));
+  const expected = new Map();
+  for (const row of rows) {
+    const id = row.line_no.toLowerCase().replace('а', 'a');
+    if (!expected.has(id)) expected.set(id, []);
+    expected.get(id).push(row.station);
+  }
+  const metro = new URL('metro/', base).href;
+  const { html, types } = await graph('metro/');
+  assert(Buffer.byteLength(html) <= 150_000, 'HTML up to 150 kB');
+  assert(html.includes(`<link href="${metro}" rel="canonical"`));
+  assert.equal(types.get('BreadcrumbList').itemListElement.at(-1).item, metro);
+  assert.equal(types.get('FAQPage').mainEntity.length, 3);
+  const lines = [...html.matchAll(/<section id="line-([a-z0-9]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+  assert.equal(lines.length, expected.size);
+  for (const [, id, line] of lines) {
+    const stations = [...line.matchAll(/<li><a[^>]*data-metro-station="\d+"[^>]*>([^<]+)<\/a><\/li>/g)];
+    assert.deepEqual(stations.map(station => station[1]), expected.get(id), id);
+  }
+  const chosenPath = html.match(/href="(metro\/\?station=\d+)#metro-search" data-metro-station="\d+"/)[1];
+  const selected = await graph(chosenPath);
+  assert(selected.html.includes(`<link href="${metro}" rel="canonical"`));
+  assert(selected.html.includes(`name="metro_station_id" value="${chosenPath.split('=')[1]}"`));
+  const redirect = await fetchPage('Metro?utm_source=issue29');
+  assert.equal(redirect.status, 301);
+  assert.equal(redirect.headers.get('location'), metro + '?utm_source=issue29');
+  const unauthenticated = await fetch(metro, { redirect: 'manual' });
+  assert.equal(unauthenticated.status, 401);
 });
