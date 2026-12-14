@@ -48,6 +48,7 @@ const fallback = config.steps.map((step) => {
 
 const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('<body>', '<body data-storefront>')
+  .replace('<meta name="robots" content="noindex, nofollow">', '<link rel="canonical" href="./">')
   .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
   .replace('Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11):', 'Интерактивная сцена «Потолок в разрезе»:')
   .replace('href="style.css"', 'href="scene/style.css"')
