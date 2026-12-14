@@ -1,0 +1,21 @@
+<nav class="np-home-actions" aria-label="Быстрые действия">
+  {% if np_contacts.phone %}<a class="np-home-actions__mobile" href="{{ np_contacts.phone.href|e }}">Позвонить</a>{% endif %}
+  <details class="np-home-actions__contact">
+    <summary>Написать</summary>
+    <div class="np-home-actions__links">
+      {% for id, channel in np_contacts %}
+        {% if id == 'chat' %}
+          {% if np_cookie %}
+            <button type="button" class="np-contact-link" data-np-chat{% if np_cookie.marketing %} data-widget="{{ channel.widget|e }}"{% endif %}>{{ channel.label }}</button>
+            <p class="np-contact-status" data-np-chat-status hidden role="status"></p>
+          {% endif %}
+        {% else %}
+          <a class="np-contact-link" href="{{ channel.href|e }}"{% if id != 'phone' %} rel="noopener" target="_blank"{% endif %}>{{ channel.label }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if not np_contacts.phone and not np_contacts.tg and not np_contacts.wa and not np_contacts.max and not np_cookie %}<a class="np-contact-link" href="{{ contact }}">Контакты</a>{% endif %}
+    </div>
+  </details>
+  <a class="np-home-actions__mobile" href="{{ np_contacts_calc|e }}">Рассчитать</a>
+  {% if np_contacts_home %}<a class="np-home-actions__mobile np-lead-open" href="{{ contact }}" data-form="zamer">Замерщик</a>{% endif %}
+</nav>

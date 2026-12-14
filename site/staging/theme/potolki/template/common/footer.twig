@@ -9,6 +9,7 @@
    на те же места (те же имена файлов в image/photo), а строки этих фото убирают из credits.html.
    Здесь же — модальное окно формы заявки (кнопки .np-lead-open по всему сайту) и скрипты модулей. #}
 {% set info = 'index.php?route=information/information&amp;information_id=' %}
+{% if np_contacts %}{% include 'potolki/template/np/contacts.twig' %}{% endif %}
 <footer class="np-footer">
   <div class="np-footer__band">
     <div class="container np-footer__band-in">
@@ -29,8 +30,12 @@
         <p>Натяжные потолки в Москве и ближнем Подмосковье под ключ: собственная бригада, полотна MSD, монтаж за 1 день.</p>
         <p><a class="np-footer__phone" href="tel:+79969771843">+7 (996) 977-18-43</a></p>
         <p class="np-footer__msg">
+          {% if np_contacts is defined %}
+          {% include 'potolki/template/np/messengers.twig' %}
+          {% else %}
           <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
           <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+          {% endif %}
         </p>
         <p class="np-footer__addr">Шоурум: Москва, ул. Люблинская, д. 141 (м. Люблино)<br>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</p>
       </div>

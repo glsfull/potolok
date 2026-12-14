@@ -370,8 +370,12 @@
           <li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg>Пн–Пт с 9:00 до 18:00, сб и вс — выходные</li>
         </ul>
         <p class="np-footer__msg">
+          {% if np_contacts is defined %}
+          {% include 'potolki/template/np/messengers.twig' %}
+          {% else %}
           <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
           <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+          {% endif %}
         </p>
       </div>
       <div class="np-panel">
@@ -381,6 +385,7 @@
     </div>
   </section>
 </main>
+{% if np_contacts is not defined %}
 <nav class="np-home-actions" aria-label="Быстрые действия">
   <a class="np-home-actions__mobile" href="tel:+79969771843">Позвонить</a>
   <details class="np-home-actions__contact">
@@ -393,4 +398,5 @@
   <a class="np-home-actions__mobile" href="#calc">Рассчитать</a>
   <a class="np-home-actions__mobile np-lead-open" href="{{ contact }}" data-form="zamer">Замерщик</a>
 </nav>
+{% endif %}
 {{ footer }}

@@ -1,0 +1,8 @@
+{% for id, channel in np_contacts %}
+  {% if id in ['tg','wa','max'] %}
+    <a class="np-msg np-msg--{{ id }}" href="{{ channel.href|e }}" rel="noopener" target="_blank">
+      {% if id != 'max' %}<svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-{{ id }}"/></svg>{% endif %}
+      <span>{{ channel.label }}</span>
+    </a>
+  {% endif %}
+{% endfor %}

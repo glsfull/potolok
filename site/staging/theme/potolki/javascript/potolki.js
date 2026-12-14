@@ -9,6 +9,7 @@
 //    (javascript/calculator.js — его копия, совпадение проверяет тест темы).
 import { calculate, DEFAULT_PRICING } from './calculator.js';
 import './search.js';
+import './contacts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -50,18 +51,6 @@ if (burger && nav) {
       nav.classList.remove('is-open');
       burger.focus();
     }
-  });
-}
-
-const contactMenu = $('.np-home-actions__contact');
-if (contactMenu) {
-  document.addEventListener('click', (e) => {
-    if (!contactMenu.contains(e.target)) contactMenu.open = false;
-  });
-  contactMenu.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !contactMenu.open) return;
-    contactMenu.open = false;
-    $('summary', contactMenu).focus();
   });
 }
 

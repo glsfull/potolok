@@ -103,6 +103,7 @@ img { max-width: 100%; height: auto; }
 .np-msg:hover, .np-msg:focus { color: #fff; text-decoration: none; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, .2); filter: brightness(1.06); }
 .np-msg--tg { background: var(--tg); }
 .np-msg--wa { background: #1FAF55; }
+.np-msg--max { background: #4B36AA; }
 .np-msg svg { flex: none; border-radius: 50%; background: #fff; }
 
 /* ---------- шапка ---------- */
@@ -512,13 +513,16 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-footer__docs a:hover, .np-footer__docs a:focus { color: #fff; }
 .np-footer__copy { margin: 0; max-width: 620px; }
 
-/* ---------- быстрые действия главной ---------- */
+/* ---------- быстрые действия ---------- */
 .np-home-actions { position: fixed; z-index: 40; right: 20px; bottom: 20px; color: var(--paper); font-size: 14px; font-weight: 700; }
 .np-home-actions__mobile { display: none; }
 .np-home-actions summary { display: grid; place-items: center; min-height: 48px; padding: 0 16px; list-style: none; border: 2px solid var(--led); border-radius: 999px; background: var(--graphite-900); cursor: pointer; }
 .np-home-actions summary::-webkit-details-marker { display: none; }
 .np-home-actions__links { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; gap: 6px; min-width: 155px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: var(--shadow-up); }
 .np-home-actions__links .np-msg { min-height: 44px; color: var(--graphite-900); }
+.np-contact-link { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 6px; background: var(--paper); color: var(--graphite-900); font: inherit; text-align: left; }
+.np-contact-link:hover, .np-contact-link:focus-visible { background: var(--led); color: var(--graphite-900); }
+.np-contact-status { max-width: 220px; margin: 4px; color: var(--graphite-900); font-weight: 400; }
 
 /* ---------- адаптив ---------- */
 /* 1200–1299 px: телефон в шапке выталкивал кнопку «Вызвать замерщика» за край — номер остаётся в верхней строке. */
@@ -546,6 +550,8 @@ ul.np-works-grid, .np-article ul.np-works-grid {
   .np-bar__contacts .np-topbar__msg { margin-left: 0; gap: 0; }
   .np-bar__contacts .np-msg { justify-content: center; width: 44px; min-height: 44px; padding: 0; background: transparent; }
   .np-bar__contacts .np-msg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .np-bar__contacts .np-msg--max { background: #4B36AA; }
+  .np-bar__contacts .np-msg--max span { position: static; width: auto; height: auto; clip-path: none; font-size: 11px; }
   .np-burger { display: inline-flex; margin-left: 0; }
   .np-bar__actions { display: none; }
   .np-nav { grid-column: 1 / -1; grid-row: 2; display: none; padding-bottom: 14px; align-self: start; }
@@ -570,7 +576,7 @@ ul.np-works-grid, .np-article ul.np-works-grid {
   .np-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .np-footer__col--brand { grid-column: 1 / -1; }
   html:has(.np-home-actions) { scroll-padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
-  .np-home-actions { inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--graphite-900); border-top: 1px solid #5A6270; font-size: 12px; }
+  .np-home-actions { inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--graphite-900); border-top: 1px solid #5A6270; font-size: 12px; }
   .np-home-actions__mobile, .np-home-actions summary { display: grid; place-items: center; min-height: 54px; padding: 4px; border: 0; border-right: 1px solid var(--graphite-700); border-radius: 0; color: var(--paper); text-align: center; }
   .np-home-actions :is(a, summary):focus-visible { outline-offset: -3px; }
   .np-home-actions__mobile:first-child { color: var(--led); }
