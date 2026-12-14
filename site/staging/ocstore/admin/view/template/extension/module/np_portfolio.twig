@@ -1,0 +1,116 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid">
+    <h1>{{ heading_title|e }}</h1>
+    {% if edit %}<a href="{{ list }}" class="btn btn-default">К списку проектов</a>
+    {% elseif can_edit %}<a href="{{ new }}" class="btn btn-primary">Добавить проект</a>{% endif %}
+  </div></div>
+  <div class="container-fluid">
+    {% if error %}<p class="alert alert-danger" role="alert">{{ error|e }}</p>{% endif %}
+    {% if notice %}<p class="alert alert-success" role="status">{{ notice|e }}</p>{% endif %}
+    {% if edit %}
+    {% if id and project.status %}<p><a href="{{ public|e }}">Открыть на витрине</a></p>{% endif %}
+    <form action="{{ action }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="updated_at" value="{{ project.updated_at|e }}">
+      <input type="hidden" name="operation" value="save">
+      <fieldset{% if not can_edit %} disabled{% endif %}>
+        <legend>{{ id ? 'Карточка проекта' : 'Новый проект' }}</legend>
+        <div class="row">
+          {% for field, label in {title: 'Название', slug: 'ЧПУ', h1: 'Заголовок страницы', meta_title: 'Title', meta_description: 'Description', address_district: 'Район или ЖК без номера дома и квартиры'} %}
+          <div class="form-group col-sm-6">
+            <label for="portfolio-{{ field }}">{{ label }}</label>
+            <input id="portfolio-{{ field }}" class="form-control" name="{{ field }}" value="{{ project[field]|e }}"
+              maxlength="{{ {'slug': 128, 'meta_description': 500, 'address_district': 128}[field]|default(255) }}"{% if field in ['title', 'slug'] %} required{% endif %}{% if field == 'slug' and id %} readonly{% endif %}>
+          </div>
+          {% endfor %}
+          <div class="form-group col-sm-6">
+            <label for="portfolio-region">Район для фильтра</label>
+            <select class="form-control" name="region_id" id="portfolio-region">
+              <option value="0">Выберите район</option>
+              {% for region in choices.district %}<option value="{{ region.id|e }}"{% if region.id == project.region_id %} selected{% endif %}>{{ region.name|e }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group col-sm-6"><label for="portfolio-date">Дата монтажа</label><input id="portfolio-date" class="form-control" type="date" name="completed_at" value="{{ project.completed_at|e }}"></div>
+          {% for field, label in {area_m2: 'Площадь, м²', price_total: 'Стоимость, ₽', duration_days: 'Длительность, дней', sort: 'Порядок показа'} %}
+          <div class="form-group col-sm-3"><label for="portfolio-{{ field }}">{{ label }}</label><input id="portfolio-{{ field }}" class="form-control" type="number" min="0" step="{{ field in ['area_m2', 'price_total'] ? '0.01' : '1' }}" name="{{ field }}" value="{{ project[field]|e }}"></div>
+          {% endfor %}
+          {% for field, label in {task_text: 'Задача', solution_text: 'Решение', materials: 'Материалы'} %}
+          <div class="form-group col-sm-4"><label for="portfolio-{{ field }}">{{ label }}</label><textarea id="portfolio-{{ field }}" rows="4" maxlength="{{ field == 'solution_text' ? 8000 : 4000 }}" name="{{ field }}" class="form-control">{{ project[field]|e }}</textarea></div>
+          {% endfor %}
+        </div>
+
+        <div class="row">
+          {% for key, entity in relation_keys %}
+          <fieldset class="col-sm-4">
+            <legend>{{ filters[key]|e }}</legend>
+            {% for choice in choices[key] %}
+            <div class="checkbox"><label><input type="checkbox" name="{{ key }}[]" value="{{ choice.id|e }}"{% if choice.id in relations[entity]|default([]) %} checked{% endif %}> {{ choice.name|e }}</label></div>
+            {% endfor %}
+          </fieldset>
+          {% endfor %}
+        </div>
+
+        <fieldset>
+          <legend>Фотографии и видео</legend>
+          <div class="well" data-project-upload>
+            <label for="portfolio-upload">Выберите фотографии или перетащите их сюда</label>
+            <input type="file" name="photos[]" id="portfolio-upload" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="portfolio-upload-help">
+            <p class="help-block" id="portfolio-upload-help">JPEG, PNG или WebP, до 10 за загрузку и до 40 на проект. До 5 МБ и 6 Мп на файл.</p>
+            <output for="portfolio-upload" aria-live="polite"></output>
+          </div>
+          {% for image in images %}
+          <div class="well" data-project-image="{{ image.image_id|e }}">
+            <img src="{{ image.url }}" width="120" alt="{{ image.alt|e }}" loading="lazy">
+            <div class="form-group"><label for="portfolio-image-alt-{{ image.image_id }}">Описание фотографии</label><input id="portfolio-image-alt-{{ image.image_id }}" class="form-control" maxlength="255" name="images[{{ image.image_id }}][alt]" value="{{ image.alt|e }}"></div>
+            <div class="form-group"><label for="portfolio-image-kind-{{ image.image_id }}">Этап</label><select class="form-control" id="portfolio-image-kind-{{ image.image_id }}" name="images[{{ image.image_id }}][kind]">
+              {% for key, label in kinds %}<option value="{{ key }}"{% if key == image.kind %} selected{% endif %}>{{ label|e }}</option>{% endfor %}
+            </select></div>
+            <label><input type="radio" name="cover" value="{{ image.image_id }}"{% if image.is_cover %} checked{% endif %}> Обложка</label>
+            <label><input type="checkbox" name="images[{{ image.image_id }}][remove]" value="1"> Удалить фотографию при сохранении</label>
+          </div>
+          {% endfor %}
+          <div class="form-group"><label for="portfolio-video">Видео Rutube или VK Видео</label><input id="portfolio-video" class="form-control" type="url" name="video_url" maxlength="255" value="{{ project.video_url|e }}"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Смета и параметры калькулятора</legend>
+          <div class="form-group"><label for="portfolio-estimate">Текст сметы</label><textarea id="portfolio-estimate" class="form-control" rows="3" name="estimate" maxlength="4000">{{ project.estimate|e }}</textarea></div>
+          <div class="checkbox"><label><input type="checkbox" name="estimate_consent" value="1"{% if project.estimate_consent %} checked{% endif %}> Клиент согласился на публикацию сметы</label></div>
+          <div class="row">
+          {% set numeric_names = {area: 'Площадь, м²', perimeter: 'Периметр, м', corners: 'Углы', spotLight: 'Светильники', chandelier: 'Люстры', pipe: 'Обводы труб'} %}
+          {% for key, bounds in calc_numbers %}
+            <div class="form-group col-sm-4"><label for="portfolio-calc-{{ key }}">{{ numeric_names[key] }}</label><input id="portfolio-calc-{{ key }}" class="form-control" type="number" min="{{ bounds[0] }}" max="{{ bounds[1] }}" step="{{ key in ['area', 'perimeter'] ? '0.1' : '1' }}" name="calc[{{ key }}]" value="{{ preset[key]|e }}"></div>
+          {% endfor %}
+          {% set option_names = {canvas: 'Полотно', profile: 'Профиль', wall: 'Материал стен', heightOver3m: 'Высота больше 3 м'} %}
+          {% set names = {matte: 'Матовое MSD', satin: 'Сатиновое MSD', glossy: 'Глянцевое MSD', coldStretch: 'Cold Stretch', descor: 'Descor', clipso: 'Clipso', standard: 'Стандартный', floating: 'Парящий', shadow: 'Теневой', seamless: 'Бесщелевой', concrete: 'Бетон или кирпич', drywall: 'ГКЛ', tile: 'Кафель', porcelain: 'Керамогранит', '0': 'Нет', '1': 'Да'} %}
+          {% for key, values in calc_choices %}
+            <div class="form-group col-sm-3"><label for="portfolio-calc-{{ key }}">{{ option_names[key] }}</label><select id="portfolio-calc-{{ key }}" class="form-control" name="calc[{{ key }}]"><option value="">По умолчанию</option>
+              {% for value in values %}<option value="{{ value }}"{% if preset[key] is defined and preset[key] == value %} selected{% endif %}>{{ names[value] }}</option>{% endfor %}
+            </select></div>
+          {% endfor %}
+          </div>
+        </fieldset>
+        <div class="checkbox"><label><input type="checkbox" name="show_on_home" value="1"{% if project.show_on_home %} checked{% endif %}> Показывать на главной</label></div>
+        <div class="checkbox"><label><input type="checkbox" name="status" value="1"{% if project.status %} checked{% endif %}> Опубликован</label></div>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </fieldset>
+    </form>
+    {% if id and not project.status and can_edit %}
+    <form action="{{ action }}" method="post" class="well">
+      <input type="hidden" name="operation" value="delete">
+      <div class="checkbox"><label><input type="checkbox" name="confirm_delete" value="1" required> Удалить черновик и его фотографии</label></div>
+      <button type="submit" class="btn btn-danger">Удалить черновик</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <div class="table-responsive"><table class="table">
+      <thead><tr><th>Проект</th><th>Адрес</th><th>Статус</th><th>Изменён</th></tr></thead>
+      <tbody>{% for project in projects %}<tr><td><a href="{{ project.url }}">{{ project.title|e }}</a></td><td>{{ project.slug|e }}</td><td>{{ project.status ? 'Опубликован' : 'Черновик' }}</td><td>{{ project.updated_at|e }}</td></tr>
+      {% else %}<tr><td colspan="4">Проектов пока нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if previous %}<a href="{{ previous }}" class="btn btn-default">Предыдущая</a>{% endif %}
+    {% if next %}<a href="{{ next }}" class="btn btn-default">Следующая</a>{% endif %}
+    {% endif %}
+  </div>
+</div>
+{{ footer }}

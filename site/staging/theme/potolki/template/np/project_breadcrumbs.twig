@@ -1,0 +1,5 @@
+<ol class="breadcrumb" aria-label="Хлебные крошки">
+  {% for crumb in breadcrumbs %}
+    <li{% if loop.last %} aria-current="page"{% endif %}>{% if loop.last %}{{ crumb.name|e }}{% else %}<a href="{{ crumb.url|e }}">{{ crumb.name|e }}</a>{% endif %}</li>
+  {% endfor %}
+</ol>

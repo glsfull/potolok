@@ -717,3 +717,28 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-reviews__form { max-width: 560px; margin-top: 40px; }
 .np-reviews__form textarea { height: auto; }
 .np-reviews__form input[type="file"] { max-width: 100%; }
+
+/* Портфолио */
+.np-portfolio.np-sec { padding-inline: 15px; }
+.np-portfolio .breadcrumb > li { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.np-project-section { margin-block: 36px; }
+.np-project-text p { white-space: pre-line; overflow-wrap: anywhere; }
+.np-project-filters, .np-project-pages { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-block: 24px; }
+.np-project-filters details { min-width: 125px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.np-project-filters summary { cursor: pointer; font-weight: 600; }
+.np-project-filters__choices { display: grid; gap: 6px; margin-top: 8px; }
+.np-project-filters__choices label { margin: 0; font-weight: 400; }
+.np-project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px; }
+.np-project-card { overflow: hidden; min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+.np-project-card img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.np-project-card__body { padding: 16px; }
+.np-project-card h3 { margin-top: 0; overflow-wrap: anywhere; }
+.np-project-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-block: 12px; }
+.np-project-facts dt { color: var(--muted); font-size: .9em; }
+.np-project-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.np-project-photos img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.np-project-photos figcaption { margin-top: 6px; color: var(--muted); }
+.np-project-lightbox { max-width: min(94vw, 1040px); max-height: 92vh; padding: 16px; background: #fff; border: 0; border-radius: 12px; }
+.np-project-lightbox::backdrop { background: rgb(17 20 24 / 85%); }
+.np-project-lightbox img { display: block; max-width: 100%; max-height: 65vh; margin-inline: auto; object-fit: contain; }
+.np-project-lightbox > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }

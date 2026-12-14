@@ -89,7 +89,14 @@
               point: scene_points[cover]|default(''), texture: cover in ['matte', 'satin', 'glossy'] ? cover : ''} %}
           </section>
           {% endif %}
-          {% include 'potolki/template/np/related_works.twig' %}
+          {% if np_portfolio_cards %}
+          <section class="np-related-works">
+            <div class="np-sec__head"><h2>Выполненные проекты</h2><a class="np-more" href="portfolio/">Все проекты →</a></div>
+            {% include 'potolki/template/np/project_cards.twig' with {projects: np_portfolio_cards} %}
+          </section>
+          {% else %}
+            {% include 'potolki/template/np/related_works.twig' %}
+          {% endif %}
           {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
           <section class="np-related-works" id="msd">
             <h2>Сертификаты и протоколы испытаний MSD</h2>

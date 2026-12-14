@@ -319,6 +319,15 @@ if (calcForm) {
   }
   const item = params.get('item');
   if (['spotLight', 'chandelier', 'pipe'].includes(item)) calcForm.elements.namedItem(item).value = '1';
+  for (const name of ['area', 'perimeter', 'corners', 'spotLight', 'chandelier', 'pipe']) {
+    const field = calcForm.elements.namedItem(name);
+    const value = params.get(name);
+    if (value !== null && /^\d+(?:\.\d+)?$/.test(value) && Number(value) >= Number(field.min) && Number(value) <= Number(field.max)) {
+      field.value = value;
+    }
+  }
+  const high = params.get('heightOver3m');
+  if (high === '0' || high === '1') calcForm.elements.namedItem('heightOver3m').checked = high === '1';
   if (area.value !== '') slider.value = area.value;
   slider.hidden = false;
   function updateCalc(event) {

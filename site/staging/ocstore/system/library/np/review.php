@@ -3,7 +3,6 @@
 namespace Np;
 
 use InvalidArgumentException;
-use RuntimeException;
 use Throwable;
 
 final class Review {
@@ -102,43 +101,9 @@ final class Review {
 	}
 
 	private static function convertPhoto(string $source): string {
-		$info = @getimagesize($source);
-		if (!$info || !in_array($info[2], array(IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP), true)
-			|| $info[0] * $info[1] > 6000000) {
-			throw new InvalidArgumentException('Поддерживаются JPEG, PNG и WebP, до 6 мегапикселей.');
-		}
-		if (!function_exists('imagewebp')) {
-			throw new RuntimeException('GD WebP unavailable');
-		}
-		$image = @imagecreatefromstring(file_get_contents($source));
-		if (!$image) {
-			throw new InvalidArgumentException('Не удалось прочитать фотографию.');
-		}
-		$scale = min(1, 1280 / max($info[0], $info[1]));
-		$width = max(1, (int)round($info[0] * $scale));
-		$height = max(1, (int)round($info[1] * $scale));
-		$resized = imagecreatetruecolor($width, $height);
-		$directory = dirname(self::photoPath('file.webp'));
-		$storage = realpath(DIR_STORAGE);
-		$web = realpath(dirname(DIR_APPLICATION));
+		require_once __DIR__ . '/photo.php';
 		$file = bin2hex(random_bytes(16)) . '.webp';
-		$path = self::photoPath($file);
-		try {
-			if (!$storage || !$web || strpos($storage . '/', $web . '/') === 0 || is_link($directory)
-				|| (!is_dir($directory) && !@mkdir($directory, 0700) && !is_dir($directory))) {
-				throw new RuntimeException('Review photo directory unavailable');
-			}
-			if (!$resized || !imagecopyresampled($resized, $image, 0, 0, 0, 0, $width, $height, $info[0], $info[1])
-				|| !imagewebp($resized, $path, 82) || !filesize($path) || !chmod($path, 0600)) {
-				@unlink($path);
-				throw new RuntimeException('WebP conversion failed');
-			}
-			return $file;
-		} finally {
-			imagedestroy($image);
-			if ($resized) {
-				imagedestroy($resized);
-			}
-		}
+		Photo::webp($source, array(self::photoPath($file) => 1280));
+		return $file;
 	}
 }

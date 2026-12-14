@@ -312,8 +312,12 @@
 
   <section class="np-sec" id="works">
     <div class="container">
-      <h2>Наши работы</h2>
-      {% include 'potolki/template/np/works.twig' %}
+      <div class="np-sec__head"><h2>Наши работы</h2><a class="np-more" href="portfolio/">Все проекты →</a></div>
+      {% if np_portfolio_cards %}
+        {% include 'potolki/template/np/project_cards.twig' with {projects: np_portfolio_cards} %}
+      {% else %}
+        {% include 'potolki/template/np/works.twig' %}
+      {% endif %}
     </div>
   </section>
 

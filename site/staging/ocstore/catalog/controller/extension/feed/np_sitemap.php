@@ -44,6 +44,7 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			'sections' => array(
 				'Страницы' => iterator_to_array($this->pages(false)),
 				'Потолки и услуги' => iterator_to_array($this->pages(true)),
+				'Портфолио' => iterator_to_array($this->portfolio()),
 				'Блог' => iterator_to_array($this->blog()),
 			)
 		)));
@@ -71,6 +72,9 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			}
 			if ($file === 'sitemap-pages.xml') {
 				$this->location($xml, 'url', self::HTML_PATH);
+				foreach ($this->portfolio() as $project) {
+					$this->location($xml, 'url', $project['path'], $project['changed'] ?? null);
+				}
 			}
 		}
 		$xml->endDocument();
@@ -129,6 +133,23 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 					$remaining--;
 				}
 			}
+		}
+	}
+
+	private function portfolio() {
+		$prefix = DB_PREFIX;
+		$entries = $this->db->query("SELECT slug, title, updated_at FROM `{$prefix}np_project`
+			WHERE status = 1 ORDER BY sort, project_id DESC LIMIT 10000")->rows;
+		$catalog = false;
+		foreach ($entries as $row) {
+			if (!$this->slug($row['slug'])) {
+				continue;
+			}
+			if (!$catalog) {
+				yield array('path' => 'portfolio/', 'title' => 'Портфолио');
+				$catalog = true;
+			}
+			yield array('path' => 'portfolio/' . $row['slug'] . '/', 'title' => $row['title'], 'changed' => $row['updated_at']);
 		}
 	}
 
