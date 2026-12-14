@@ -273,6 +273,45 @@ try {
 	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE entity_type = 'task' AND entity_id = $task AND action IN ('create', 'view_pd', 'update')")->num_rows === 4,
 		'Creation, personal-data views and completion logged');
 
+	$db->query("INSERT INTO oc_np_crm_pipeline SET code = 'report_fixture', name = 'Test reports'");
+	$reportPipeline = $db->getLastId();
+	$db->query("INSERT INTO oc_np_crm_stage (pipeline_id, code, name, sort, sla_hours, is_won, is_lost) VALUES
+		($reportPipeline, 'new', 'Новая', 10, 0.25, 0, 0),
+		($reportPipeline, 'won', 'Оплачено', 20, NULL, 1, 0),
+		($reportPipeline, 'lost', 'Провал', 30, NULL, 0, 1)");
+	$reportStages = array_column($db->query("SELECT code, stage_id FROM oc_np_crm_stage WHERE pipeline_id = $reportPipeline")->rows, 'stage_id', 'code');
+	$db->query("INSERT INTO oc_np_crm_lost_reason SET pipeline_id = $reportPipeline, code = 'cost', name = 'Бюджет'");
+	$reason = $db->getLastId();
+	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, source, lost_reason_id, created_at, first_call_at) VALUES
+		($reportPipeline, {$reportStages['won']}, 'Report paid', 'organic_yandex', NULL, '2027-01-19 00:00:00', '2027-01-19 00:10:00'),
+		($reportPipeline, {$reportStages['lost']}, 'Report lost', 'organic_yandex', $reason, '2027-01-19 11:00:00', '2027-01-19 11:20:00'),
+		($reportPipeline, {$reportStages['new']}, 'Report open', NULL, NULL, '2027-01-19 23:59:59', NULL),
+		($reportPipeline, {$reportStages['new']}, 'Report before', '', NULL, '2027-01-18 23:59:59', NULL),
+		($reportPipeline, {$reportStages['new']}, 'Report after', '', NULL, '2027-01-20 00:00:00', NULL)");
+	$reportDeals = array_column($db->query("SELECT deal_id, title FROM oc_np_crm_deal WHERE pipeline_id = $reportPipeline")->rows, 'deal_id', 'title');
+	$db->query("INSERT INTO oc_np_crm_payment (deal_id, kind, amount, status, paid_at) VALUES
+		({$reportDeals['Report paid']}, 'prepay', 850, 'paid', '2027-01-19 12:00:00'),
+		({$reportDeals['Report paid']}, 'refund', 50, 'paid', '2027-01-19 12:30:00'),
+		({$reportDeals['Report before']}, 'surcharge', 200, 'paid', '2027-01-19 13:15:00'),
+		({$reportDeals['Report paid']}, 'installment', 300, 'planned', '2027-01-19 14:00:00'),
+		({$reportDeals['Report paid']}, 'prepay', 450, 'paid', '2027-01-20 11:00:00')");
+	$db->query("INSERT INTO oc_np_crm_task (deal_id, type, title, due_at, status, duration_min) VALUES
+		({$reportDeals['Report open']}, 'measure', 'Report visit', '2027-01-19 12:00:00', 'done', 30),
+		({$reportDeals['Report open']}, 'measure', 'Report visit', '2027-01-19 13:00:00', 'open', 60),
+		({$reportDeals['Report open']}, 'measure', 'Report visit', '2027-01-19 14:00:00', 'canceled', 90)");
+	$report = $crm->report('leader', $reportPipeline, $time, $time);
+	verify($report['total'] === 3 && $report['won'] === 1 && $report['conversion'] === 33.3, 'Report conversion uses the selected cohort');
+	verify($report['sources'][0]['source'] === 'organic_yandex' && (int)$report['sources'][0]['deals'] === 2
+		&& $report['reasons'][0]['name'] === 'Бюджет', 'Report groups deals by source and loss reason');
+	verify((int)$report['revenue'] === 1000, 'Revenue is by payment date, excluding plans and subtracting refunds');
+	verify((int)$report['calls']['recorded'] === 2 && (float)$report['calls']['average_minutes'] === 15.0
+		&& (int)$report['calls']['on_time'] === 1 && $report['sla_minutes'] == 15, 'First call average and SLA use recorded calls');
+	verify(count($report['visits']) === 1 && (int)$report['visits'][0]['minutes'] === 90 && (int)$report['visits'][0]['visits'] === 2,
+		'The crew report excludes canceled visits');
+	foreach (array('manager', 'field', 'accountant', '') as $denied) {
+		verify(!$crm->report($denied, $reportPipeline, $time, $time), 'Other roles cannot read CRM reports');
+	}
+
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

@@ -1,10 +1,11 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'accountant' %}<a class="btn btn-default" href="{{ calendar }}">Календарь</a>{% endif %}
+      {% if reports %}<a class="btn btn-default" href="{{ reports }}">Отчёты</a>{% endif %}
       {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Группы CRM</a>{% endif %}
     </p>
   </div></div>
@@ -26,6 +27,59 @@
       {% endfor %}
       <button class="btn btn-primary" type="submit">Сохранить группы</button>
     </form>
+
+    {% elseif mode == 'reports' %}
+    <form class="form-inline" action="index.php" method="get" aria-label="Период отчёта">
+      <input type="hidden" name="route" value="{{ crm_route }}">
+      <input type="hidden" name="user_token" value="{{ token|e }}">
+      <input type="hidden" name="section" value="reports">
+      <div class="form-group">
+        <label for="report-pipeline">Воронка</label>
+        <select class="form-control" name="pipeline_id" id="report-pipeline" required>
+          {% for item in pipelines %}<option value="{{ item.pipeline_id }}"{{ item.pipeline_id == pipeline ? ' selected' }}>{{ item.name|e }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label for="report-from">С</label> <input class="form-control" name="from" id="report-from" type="date" value="{{ from|e }}" required></div>
+      <div class="form-group"><label for="report-through">По</label> <input class="form-control" name="through" id="report-through" type="date" value="{{ through|e }}" required></div>
+      <button class="btn btn-primary" type="submit">Показать</button>
+    </form>
+    {% if report %}
+    <h2>Сделки, созданные за период</h2>
+    <dl class="dl-horizontal">
+      <dt>Всего</dt><dd data-crm-total>{{ report.total }}</dd>
+      <dt>Успешные</dt><dd>{{ report.won }}</dd>
+      <dt>Конверсия</dt><dd data-crm-conversion>{% if report.conversion is not null %}{{ report.conversion|number_format(1, ',', ' ') }}%{% else %}—{% endif %}</dd>
+      <dt>Первый звонок</dt><dd>Записан по {{ report.calls.recorded }} из {{ report.calls.total }} сделок{% if report.calls.average_minutes is not null %}, в среднем {{ report.calls.average_minutes|number_format(1, ',', ' ') }} мин{% endif %}.</dd>
+      {% if report.sla_minutes is not null %}<dt>Звонки по SLA</dt><dd>В пределах {{ report.sla_minutes|number_format(1, ',', ' ') }} календарных минут после создания сделки — {{ report.calls.on_time }} из {{ report.calls.recorded }} записанных.</dd>{% endif %}
+    </dl>
+    <div class="row">
+      <section class="col-md-4" aria-labelledby="report-stages">
+        <h3 id="report-stages">Текущий этап</h3>
+        <table class="table table-condensed"><thead><tr><th scope="col">Этап</th><th scope="col">Сделки</th></tr></thead><tbody>
+          {% for item in report.stages %}<tr><th scope="row">{{ item.name|e }}</th><td>{{ item.deals }}</td></tr>{% endfor %}
+        </tbody></table>
+      </section>
+      <section class="col-md-4" aria-labelledby="report-sources">
+        <h3 id="report-sources">Источники</h3>
+        <table class="table table-condensed"><thead><tr><th scope="col">Источник</th><th scope="col">Сделки</th><th scope="col">Успешные</th></tr></thead><tbody>
+          {% for item in report.sources %}<tr><th scope="row">{{ item.source|default('Без источника')|e }}</th><td>{{ item.deals }}</td><td>{{ item.won }}</td></tr>{% else %}<tr><td colspan="3">Сделок за период нет.</td></tr>{% endfor %}
+        </tbody></table>
+      </section>
+      <section class="col-md-4" aria-labelledby="report-reasons">
+        <h3 id="report-reasons">Причины отказов</h3>
+        <table class="table table-condensed"><thead><tr><th scope="col">Причина</th><th scope="col">Сделки</th></tr></thead><tbody>
+          {% for item in report.reasons %}<tr><th scope="row">{{ item.name|default('Причина не указана')|e }}</th><td>{{ item.deals }}</td></tr>{% else %}<tr><td colspan="2">Отказов за период нет.</td></tr>{% endfor %}
+        </tbody></table>
+      </section>
+    </div>
+    <h2>Оплаты и выезды за период</h2>
+    <p>Получено с учётом возвратов · <strong data-crm-revenue>{{ report.revenue|number_format(2, ',', ' ') }} ₽</strong>.</p>
+    <table class="table table-condensed" style="table-layout: fixed; overflow-wrap: anywhere">
+      <thead><tr><th scope="col">Бригада</th><th scope="col">Вид выезда</th><th scope="col">Количество</th><th scope="col">Минуты по расписанию</th></tr></thead><tbody>
+        {% for item in report.visits %}<tr><th scope="row">{{ item.name|default('Без бригады')|e }}</th><td>{{ item.type == 'measure' ? 'Замер' : 'Монтаж' }}</td><td>{{ item.visits }}</td><td>{{ item.minutes|default('—') }}</td></tr>{% else %}<tr><td colspan="4">Выездов за период нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
 
     {% elseif mode == 'deal' %}
     <dl class="dl-horizontal">

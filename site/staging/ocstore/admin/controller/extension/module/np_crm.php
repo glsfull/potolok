@@ -36,6 +36,10 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->exportDeals($crm, $role);
 			return;
 		}
+		if ($mode === 'reports' && !in_array($role, array('admin', 'leader'), true)) {
+			$this->fail('403 Forbidden', 'Отчёты доступны администратору и руководителю продаж.');
+			return;
+		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
 			$mode = 'calendar';
 		}
@@ -45,6 +49,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'heading_title' => $this->language->get('heading_title'),
 			'home' => $this->url(),
 			'calendar' => $this->url('section=calendar'),
+			'reports' => in_array($role, array('admin', 'leader'), true) ? $this->url('section=reports') : '',
 			'settings' => $this->url('section=settings'),
 			'token' => $this->session->data['user_token'],
 			'crm_route' => self::ROUTE,
@@ -56,6 +61,20 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				return;
 			}
 			$this->settings($data);
+		} elseif ($mode === 'reports') {
+			$data['pipelines'] = $crm->pipelines();
+			$data['pipeline'] = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
+			$from = $this->date($this->request->get['from'] ?? $today->modify('-29 days')->format('Y-m-d'), 'Y-m-d', $today->getTimezone());
+			$through = $this->date($this->request->get['through'] ?? $today->format('Y-m-d'), 'Y-m-d', $today->getTimezone());
+			$data['from'] = $from ? $from->format('Y-m-d') : '';
+			$data['through'] = $through ? $through->format('Y-m-d') : '';
+			if (!$from || !$through || $from > $through || $through > $from->modify('+365 days')) {
+				$data['error'] = 'Выберите период до 366 дней включительно.';
+			} elseif (!in_array($data['pipeline'], array_map('intval', array_column($data['pipelines'], 'pipeline_id')), true)) {
+				$data['error'] = 'Выберите активную воронку.';
+			} else {
+				$data['report'] = $crm->report($role, $data['pipeline'], $from, $through);
+			}
 		} elseif ($mode === 'deal') {
 			$id = $this->id($this->request->get['deal_id'] ?? null);
 			$data['deal'] = $crm->getDeal($role, $id);

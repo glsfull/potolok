@@ -15,6 +15,17 @@ async (page) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       window.webglContexts = 0;
       window.drawCalls = 0;
+      const Observer = window.IntersectionObserver;
+      window.IntersectionObserver = class extends Observer {
+        constructor(callback, options) {
+          super((entries, observer) => {
+            for (const entry of entries) {
+              if (entry.target.id === 'ceiling3d') window.sceneInView = entry.isIntersecting;
+            }
+            callback(entries, observer);
+          }, options);
+        }
+      };
       HTMLCanvasElement.prototype.getContext = function(type, ...args) {
         const context = getContext.call(this, type, ...args);
         if (type === 'webgl2' && context) window.webglContexts++;
@@ -49,9 +60,6 @@ async (page) => {
       throw new Error(`Unexpected mobile scene resources ${JSON.stringify(specs)}`);
     }
 
-    await frame.locator('#viewport').screenshot({
-      path: 'docs/screenshots/issue-29-mobile-3d-after.jpg', type: 'jpeg', quality: 83, scale: 'css',
-    });
     for (const [index, step] of ['room', 'canvas', 'baguette', 'floating', 'niche'].entries()) {
       await frame.locator('#ceiling3d').evaluate((node, index) => {
         const span = node.offsetHeight - innerHeight;
@@ -81,7 +89,19 @@ async (page) => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await frame.locator('html[data-step="room"][data-moving="true"]').waitFor();
-    return { ...specs, elapsed, steps: 5, pausedWhenHidden: true };
+
+    await tab.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await tab.waitForFunction(() => document.querySelector('[data-np-scene] iframe').contentWindow.sceneInView === false);
+    const offscreenDraws = await root.evaluate(() => window.drawCalls);
+    await frame.locator('#ceiling3d').evaluate(node => scrollTo({
+      top: node.offsetTop + node.offsetHeight - innerHeight, behavior: 'instant',
+    }));
+    await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    if (await root.evaluate(() => window.drawCalls) !== offscreenDraws) throw new Error('Off-screen scene continued drawing');
+    await scene.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await frame.locator('html[data-step="niche"]').waitFor();
+    await tab.waitForFunction(draws => document.querySelector('[data-np-scene] iframe').contentWindow.drawCalls > draws, offscreenDraws);
+    return { ...specs, elapsed, steps: 5, pausedWhenHidden: true, pausedOffscreen: true };
   } finally {
     await context.close();
   }

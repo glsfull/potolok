@@ -58,6 +58,54 @@ class ModelExtensionModuleNpCrm extends Model {
 		}
 	}
 
+	public function report($role, $pipelineId, DateTimeImmutable $from, DateTimeImmutable $through): array {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			return array();
+		}
+		$prefix = DB_PREFIX;
+		$id = (int)$pipelineId;
+		$start = $from->format('Y-m-d');
+		$end = $through->modify('+1 day')->format('Y-m-d');
+		$cohort = "d.pipeline_id = $id AND d.created_at >= '$start' AND d.created_at < '$end'";
+		$stages = $this->db->query("SELECT s.name, s.is_won, s.is_lost, COUNT(d.deal_id) AS deals
+			FROM `{$prefix}np_crm_stage` s
+			LEFT JOIN `{$prefix}np_crm_deal` d ON d.stage_id = s.stage_id AND $cohort
+			WHERE s.pipeline_id = $id
+			GROUP BY s.stage_id, s.name, s.is_won, s.is_lost, s.sort ORDER BY s.sort, s.stage_id")->rows;
+		$sources = $this->db->query("SELECT NULLIF(d.source, '') AS source, COUNT(*) AS deals, SUM(s.is_won) AS won
+			FROM `{$prefix}np_crm_deal` d JOIN `{$prefix}np_crm_stage` s ON s.stage_id = d.stage_id
+			WHERE $cohort GROUP BY NULLIF(d.source, '') ORDER BY deals DESC, source")->rows;
+		$reasons = $this->db->query("SELECT r.name, COUNT(*) AS deals
+			FROM `{$prefix}np_crm_deal` d JOIN `{$prefix}np_crm_stage` s ON s.stage_id = d.stage_id
+			LEFT JOIN `{$prefix}np_crm_lost_reason` r ON r.lost_reason_id = d.lost_reason_id
+			WHERE $cohort AND s.is_lost = 1 GROUP BY r.name ORDER BY deals DESC, r.name")->rows;
+
+		$revenue = $this->db->query("SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0) AS total
+			FROM `{$prefix}np_crm_payment` p JOIN `{$prefix}np_crm_deal` d ON d.deal_id = p.deal_id
+			WHERE d.pipeline_id = $id AND p.status = 'paid' AND p.paid_at >= '$start' AND p.paid_at < '$end'")->row;
+		$sla = $this->db->query("SELECT sla_hours FROM `{$prefix}np_crm_stage` WHERE pipeline_id = $id AND active = 1
+			ORDER BY sort, stage_id LIMIT 1")->row;
+		$slaSeconds = isset($sla['sla_hours']) ? (int)round((float)$sla['sla_hours'] * 3600) : 'NULL';
+		$callSeconds = 'TIMESTAMPDIFF(SECOND, d.created_at, d.first_call_at)';
+		$calls = $this->db->query("SELECT COUNT(*) AS total,
+			COUNT(CASE WHEN $callSeconds >= 0 THEN 1 END) AS recorded,
+			ROUND(AVG(CASE WHEN $callSeconds >= 0 THEN $callSeconds END) / 60, 1) AS average_minutes,
+			COUNT(CASE WHEN $callSeconds BETWEEN 0 AND $slaSeconds THEN 1 END) AS on_time
+			FROM `{$prefix}np_crm_deal` d WHERE $cohort")->row;
+		$visits = $this->db->query("SELECT c.name, t.type, COUNT(*) AS visits, SUM(t.duration_min) AS minutes
+			FROM `{$prefix}np_crm_task` t JOIN `{$prefix}np_crm_deal` d ON d.deal_id = t.deal_id
+			LEFT JOIN `{$prefix}np_crm_crew` c ON c.crew_id = t.crew_id
+			WHERE d.pipeline_id = $id AND t.status IN ('open', 'done') AND t.type IN ('measure', 'install')
+				AND t.due_at >= '$start' AND t.due_at < '$end'
+			GROUP BY c.crew_id, c.name, t.type ORDER BY c.name, t.type")->rows;
+
+		$total = array_sum(array_column($stages, 'deals'));
+		$won = array_sum(array_column(array_filter($stages, static function ($stage) { return $stage['is_won']; }), 'deals'));
+		return array('total' => $total, 'won' => $won, 'conversion' => $total > 0 ? round($won / $total * 100, 1) : null,
+			'stages' => $stages, 'sources' => $sources, 'reasons' => $reasons, 'revenue' => $revenue['total'],
+			'calls' => $calls, 'sla_minutes' => $slaSeconds === 'NULL' ? null : $slaSeconds / 60, 'visits' => $visits);
+	}
+
 	public function getDeal($role, $id) {
 		$scope = $this->dealsScope($role);
 		$id = (int)$id;
