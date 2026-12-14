@@ -118,9 +118,11 @@ try {
 	verify(Np\Calculator::pricing($db, DB_PREFIX)['canvas']['matte']['tiers'][0] === 999.0, 'Deploy must preserve an edited price');
 
 	$config = new class {
+		public $groups = array();
 		public function get($key) {
 			return array('np_lead_queue_status' => 1, 'np_lead_telegram_status' => 1,
-				'np_lead_email_to' => 'staging@example.test', 'np_lead_salt' => str_repeat('a', 64))[$key] ?? null;
+				'np_lead_email_to' => 'staging@example.test', 'np_lead_salt' => str_repeat('a', 64),
+				'module_np_crm_groups' => $this->groups)[$key] ?? null;
 		}
 	};
 	$form = new ControllerApiNpLead();
@@ -916,6 +918,58 @@ try {
 		rmdir(DIR_STORAGE . 'np-crm-visits');
 		rmdir(DIR_STORAGE);
 	}
+
+	$config->groups = array('manager' => 20);
+	$db->query("INSERT INTO oc_np_crm_stage (pipeline_id,code,name) VALUES ($servicePipeline,'routing_test','Очередь F4')");
+	$routingStage = $db->getLastId();
+	$db->query("INSERT INTO oc_np_region (slug,name,type) VALUES ('f4-test-district','Район F4','district')");
+	$district = $db->getLastId();
+	$db->query("UPDATE oc_np_metro_station SET active = 1, region_id = $district WHERE station_id = 29");
+	$stageChoices = Np\LeadRouting::stageOptions($db, DB_PREFIX);
+	$managerChoices = Np\LeadRouting::managers($db, $config->groups);
+	$districtChoices = Np\LeadRouting::districts($db, DB_PREFIX);
+	$configure = static function (array $input) use ($db, $stageChoices, $managerChoices, $districtChoices) {
+		$rules = Np\LeadRouting::validate($input, Np\LeadRegistry::TYPES, $stageChoices, $managerChoices, $districtChoices);
+		Np\LeadRouting::save($db, DB_PREFIX, $rules, 1);
+	};
+	$invalidStage = (int)$db->query("SELECT stage_id FROM oc_np_crm_stage WHERE pipeline_id=$pipeline AND code='paid'")->row['stage_id'];
+	verify(refusesMove(static function () use ($configure, $invalidStage) {
+		$configure(array('stages' => array('callback' => $invalidStage)));
+	}, 'начальный этап'), 'Routing rejects terminal stages');
+	verify(refusesMove(static function () use ($configure) {
+		$configure(array('mode' => 'round_robin', 'managers' => array(4)));
+	}, 'действующих менеджеров'), 'Routing rejects staff outside the sales group');
+	$configure(array('stages' => array('callback' => $routingStage), 'mode' => 'round_robin', 'managers' => array(3, 2)));
+	$submitRouted = static function (int $number, int $ip, bool $metro = false) use ($db, $form) {
+		$form->request->post = array('form_id' => $metro ? 'metro_zamer' : 'callback', 'phone' => sprintf('+79000001%03d', $number),
+			'metro_station_id' => $metro ? '29' : '', 'consent' => '1');
+		$form->request->server['REMOTE_ADDR'] = '192.0.2.' . $ip;
+		$form->index();
+		verify($form->response->body['ok'], 'Submit routed website lead');
+		$id = (int)$form->response->body['id'];
+		return $db->query("SELECT d.deal_id, d.pipeline_id, d.stage_id, d.responsible_id, d.region_id
+			FROM oc_np_lead l JOIN oc_np_crm_deal d ON d.deal_id = l.deal_id WHERE l.lead_id = $id")->row;
+	};
+	$routed = $submitRouted(101, 81);
+	$repeated = $submitRouted(101, 82);
+	$next = $submitRouted(102, 83);
+	$wrapped = $submitRouted(103, 84);
+	verify((int)$routed['stage_id'] === $routingStage && (int)$routed['pipeline_id'] === $servicePipeline
+		&& $routed === $repeated && (int)$routed['responsible_id'] === 2 && (int)$next['responsible_id'] === 3
+		&& (int)$wrapped['responsible_id'] === 2, 'Configured stage and stable rotation with no turn used by a repeat lead');
+	$db->query('UPDATE oc_user SET status = 0 WHERE user_id = 3');
+	$available = $submitRouted(104, 85);
+	verify((int)$available['responsible_id'] === 2, 'Rotation skips inactive staff');
+	$db->query("UPDATE oc_np_crm_stage SET active = 0 WHERE stage_id = $routingStage");
+	$fallback = $submitRouted(105, 86);
+	verify((int)$fallback['pipeline_id'] === $pipeline, 'Unavailable rule falls back to the original intake pipeline');
+	$configure(array('mode' => 'district', 'districts' => array($district => 2)));
+	$byDistrict = $submitRouted(106, 87, true);
+	$noDistrict = $submitRouted(107, 88);
+	verify((int)$byDistrict['responsible_id'] === 2 && (int)$byDistrict['region_id'] === $district
+		&& $noDistrict['responsible_id'] === null && $noDistrict['region_id'] === null, 'District assignment uses the active station district');
+	$configure(array('mode' => 'manual'));
+	verify($submitRouted(108, 89)['responsible_id'] === null, 'Manual mode leaves assignment to sales supervisors');
 
 	echo json_encode(compact('estimates', 'promoEstimates', 'promoCases', 'promoPricing'), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {

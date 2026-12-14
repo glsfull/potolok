@@ -9,6 +9,7 @@ use Np\CrmApi;
 use Np\CrmContactImport;
 use Np\CrmPrivacy;
 use Np\LeadRegistry;
+use Np\LeadRouting;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -48,6 +49,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		}
 		$supervisor = in_array($role, array('admin', 'leader'), true);
+		$canRoute = $supervisor && $this->user->hasPermission('modify', self::ROUTE);
+		if ($mode === 'lead_routing' && !$canRoute) {
+			$this->fail('403 Forbidden', 'Настройки распределения доступны администратору и руководителю продаж.');
+			return;
+		}
 		if (in_array($mode, array('reports', 'stages', 'crews', 'call_alerts'), true) && !$supervisor) {
 			$this->fail('403 Forbidden', 'Раздел доступен администратору и руководителю продаж.');
 			return;
@@ -97,6 +103,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
 			'leads_url' => $sales ? $this->url('section=leads') : '',
+			'lead_routing_url' => $canRoute ? $this->url('section=lead_routing') : '',
 			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
 			'contacts_import_url' => $canImport ? $this->url('section=contacts_import') : '',
 			'privacy_url' => $canErase ? $this->url('section=privacy') : '',
@@ -124,6 +131,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->taskList($data, $role, 0);
 		} elseif (in_array($mode, array('leads', 'lead', 'lead_export'), true)) {
 			$this->leadRegistry($data, $role, $supervisor, $today);
+			return;
+		} elseif ($mode === 'lead_routing') {
+			$this->leadRouting($data);
 			return;
 		} elseif ($mode === 'api_tokens') {
 			$this->apiTokens($data);
@@ -676,6 +686,31 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['editing_stage'] = $data['stages'][$stage] ?? array();
 			$data['required_fields'] = json_decode($data['editing_stage']['required_fields'] ?? '[]', true) ?? array();
 			$data['stage_action'] = $data['stages_url'] . ($stage ? '&stage_id=' . $stage : '');
+		}
+		$this->render($data);
+	}
+
+	private function leadRouting(array $data): void {
+		require_once DIR_SYSTEM . 'library/np/leadrouting.php';
+		require_once DIR_SYSTEM . 'library/np/leadregistry.php';
+		$data['lead_types'] = LeadRegistry::TYPES;
+		$data['routing_modes'] = LeadRouting::MODES;
+		$data['routing_stages'] = LeadRouting::stageOptions($this->db, DB_PREFIX);
+		$data['routing_managers'] = LeadRouting::managers($this->db, (array)$this->config->get('module_np_crm_groups'));
+		$data['routing_districts'] = LeadRouting::districts($this->db, DB_PREFIX);
+		$data['routing'] = LeadRouting::load($this->db, DB_PREFIX);
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			try {
+				$rules = LeadRouting::validate($this->request->post, $data['lead_types'], $data['routing_stages'],
+					$data['routing_managers'], $data['routing_districts']);
+				LeadRouting::save($this->db, DB_PREFIX, $rules, (int)$this->user->getId());
+				$this->session->data['np_crm_saved'] = 'Распределение заявок сохранено.';
+				$this->response->redirect($data['lead_routing_url']);
+				return;
+			} catch (InvalidArgumentException $e) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $e->getMessage();
+			}
 		}
 		$this->render($data);
 	}

@@ -242,6 +242,16 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_stage` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Этапы воронок CRM (ТЗ 2.2.3, 2.6.10); np_crm';
 
+CREATE TABLE IF NOT EXISTS `oc_np_crm_lead_routing` (
+  `routing_id`   TINYINT UNSIGNED NOT NULL,
+  `rules`        JSON NOT NULL COMMENT 'Начальные этапы и ответственные за заявки с сайта',
+  `last_user_id` INT NOT NULL DEFAULT 0 COMMENT 'Последний менеджер, выбранный по очереди',
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`routing_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Распределение заявок по воронкам, этапам и менеджерам CRM (ТЗ 2.6.2)';
+
 CREATE TABLE IF NOT EXISTS `oc_np_crm_api_token` (
   `token_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id`    INT NOT NULL,

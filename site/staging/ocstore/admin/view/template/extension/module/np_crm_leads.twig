@@ -51,6 +51,7 @@
     {% else %}<li>История пуста.</li>{% endfor %}
   </ul>
 {% else %}
+  {% if lead_routing_url %}<p><a class="btn btn-default" href="{{ lead_routing_url }}">Распределение заявок</a></p>{% endif %}
   <form method="get" action="index.php" data-lead-filters>
     <input type="hidden" name="route" value="{{ crm_route|e }}">
     <input type="hidden" name="user_token" value="{{ token|e }}">

@@ -26,10 +26,11 @@ try {
 	$db->query("SET time_zone = '+00:00'");
 	$config = new Config();
 	$config->set('config_url', HTTP_SERVER);
-	foreach ($db->query("SELECT `key`, value FROM `" . DB_PREFIX . "setting` WHERE store_id = 0 AND serialized = 0
-		AND (LEFT(`key`, 8) = 'np_lead_' OR LEFT(`key`, 12) = 'config_mail_' OR `key` = 'module_np_crm_first_call_email')
+	foreach ($db->query("SELECT `key`, value, serialized FROM `" . DB_PREFIX . "setting` WHERE store_id = 0
+		AND ((serialized = 0 AND (LEFT(`key`, 8) = 'np_lead_' OR LEFT(`key`, 12) = 'config_mail_'
+			OR `key` = 'module_np_crm_first_call_email')) OR `key` = 'module_np_crm_groups')
 		ORDER BY setting_id")->rows as $setting) {
-		$config->set($setting['key'], $setting['value']);
+		$config->set($setting['key'], $setting['serialized'] ? json_decode($setting['value'], true) : $setting['value']);
 	}
 	if ($config->get('np_lead_queue_status')) {
 		(new \Np\LeadQueue($db, DB_PREFIX, $config))->run();

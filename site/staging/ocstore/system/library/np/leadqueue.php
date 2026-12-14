@@ -7,6 +7,7 @@ use Throwable;
 require_once __DIR__ . '/leadform.php';
 require_once __DIR__ . '/leadnotification.php';
 require_once __DIR__ . '/crmintake.php';
+require_once __DIR__ . '/leadrouting.php';
 
 class LeadQueue {
 	private $db;
@@ -173,7 +174,10 @@ class LeadQueue {
 			consent_pd_at = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_at), consent_pd_at)");
 		$contactId = (int)$db->query("SELECT contact_id FROM $contacts WHERE phone = $phone FOR UPDATE")->row['contact_id'];
 		$pipeline = in_array($lead['type'], array('b2b', 'service'), true) ? $lead['type'] : 'b2c';
-		$start = CrmIntake::opening($db, $this->prefix, $pipeline);
+		$rules = LeadRouting::load($db, $this->prefix);
+		$stage = (int)($rules['stages'][$lead['type']] ?? 0);
+		$start = $stage ? (LeadRouting::stageOptions($db, $this->prefix, $stage)[$stage] ?? array()) : array();
+		$start = $start ?: CrmIntake::opening($db, $this->prefix, $pipeline);
 		if (!$start) {
 			throw new RuntimeException('CRM pipeline unavailable');
 		}
@@ -184,9 +188,12 @@ class LeadQueue {
 		if ($existing) {
 			$dealId = (int)$existing['deal_id'];
 		} else {
+			$region = LeadRouting::region($db, $this->prefix, (int)$lead['metro_station_id']);
+			$manager = LeadRouting::assign($db, $this->prefix, (array)$this->config->get('module_np_crm_groups'), $rules, $region);
 			$values = array(
 				'title' => 'Заявка №' . $leadId, 'amount' => $lead['calc_total'], 'calc_payload' => $lead['calc_payload'],
 				'area_m2' => $lead['area_m2'], 'address' => $lead['address'], 'metro_station_id' => $lead['metro_station_id'],
+				'region_id' => $region, 'responsible_id' => $manager,
 				'yclid' => $lead['yclid'], 'ym_client_id' => $lead['ym_client_id'], 'promo_id' => $lead['promo_id'],
 				'source' => $lead['utm_source'] !== null ? mb_substr($lead['utm_source'], 0, 32, 'UTF-8') : 'site',
 				'utm' => $this->json(array_filter(array_intersect_key($lead, array_flip(array(
