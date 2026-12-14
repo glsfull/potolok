@@ -23,13 +23,24 @@ class LeadQueue {
 	}
 
 	// Вызывается в транзакции сохранения заявки.
-	public function enqueue(int $leadId): void {
+	public function enqueue(int $leadId, string $type): void {
 		$dealId = $this->createDeal($leadId, 'api');
 		$queue = $this->table('lead_queue');
-		$this->db->query("INSERT INTO $queue (lead_id, channel, status, attempts, external_id, sent_at) VALUES
-			($leadId, 'crm', 'sent', 1, " . $this->quote($dealId) . ", NOW()),
-			($leadId, 'email', 'pending', 0, NULL, NULL),
-			($leadId, 'telegram', 'pending', 0, NULL, NULL)");
+		$jobs = array("($leadId, 'crm', '', 'sent', 1, " . $this->quote($dealId) . ", NOW())");
+		$config = $this->config;
+		$targets = array(
+			'email' => !is_array($config->get('np_lead_email_recipients')) ? array('')
+				: (NpLeadNotification::emailEnabled($config) ? NpLeadNotification::emailRecipients($config) : array()),
+			'telegram' => !is_array($config->get('np_lead_telegram_chats')) ? array('')
+				: ((int)$config->get('np_lead_telegram_status') ? NpLeadNotification::telegramRecipients($config, $type) : array())
+		);
+		foreach ($targets as $channel => $destinations) {
+			foreach ($destinations as $target) {
+				$target = $this->db->escape($target);
+				$jobs[] = "($leadId, '$channel', '$target', 'pending', 0, NULL, NULL)";
+			}
+		}
+		$this->db->query("INSERT INTO $queue (lead_id, channel, target, status, attempts, external_id, sent_at) VALUES " . implode(', ', $jobs));
 		$this->event($leadId, 'delivered', array('channel' => 'crm'));
 	}
 
@@ -42,7 +53,7 @@ class LeadQueue {
 		try {
 			$queue = $this->table('lead_queue');
 			$leads = $this->table('lead');
-			$rows = $db->query("SELECT q.queue_id, q.lead_id, q.channel, q.attempts FROM $queue q JOIN $leads l USING (lead_id)
+			$rows = $db->query("SELECT q.queue_id, q.lead_id, q.channel, q.target, q.attempts FROM $queue q JOIN $leads l USING (lead_id)
 				WHERE q.status IN ('pending', 'retry') AND q.next_try_at <= NOW()
 				AND (q.locked_until IS NULL OR q.locked_until <= NOW())
 				AND (q.channel = 'crm' OR (q.channel IN ('email', 'telegram') AND l.deal_id IS NOT NULL))
@@ -70,11 +81,12 @@ class LeadQueue {
 		$leads = $this->table('lead');
 		try {
 			$db->query('START TRANSACTION');
-			$job = $db->query("SELECT q.channel FROM $queue q JOIN $leads l USING(lead_id)
+			$job = $db->query("SELECT q.channel, q.target, l.type FROM $queue q JOIN $leads l USING(lead_id)
 				WHERE q.queue_id = $queueId AND l.lead_id = $leadId AND q.status = 'failed'
 				AND q.channel IN ('email', 'telegram') AND l.is_spam = 0 AND l.phone IS NOT NULL
+				AND (q.last_error IS NULL OR q.last_error <> 'Destination removed')
 				AND l.anonymized_at IS NULL FOR UPDATE")->row;
-			if (!$job) {
+			if (!$job || !$this->targetAllowed($job['channel'], $job['target'], $job['type'])) {
 				$db->query('ROLLBACK');
 				return false;
 			}
@@ -100,14 +112,15 @@ class LeadQueue {
 		$id = (int)$job['queue_id'];
 		$leadId = (int)$job['lead_id'];
 		$channel = $job['channel'];
+		$target = $job['target'];
 		$queue = $this->table('lead_queue');
 		if ($channel === 'telegram' && !(int)$this->config->get('np_lead_telegram_status')) {
 			$db->query("UPDATE $queue SET status = 'retry', last_error = 'Telegram disabled',
 				next_try_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE queue_id = $id");
 			return;
 		}
-		if ($channel === 'email' && trim((string)$this->config->get('np_lead_email_to')) === '') {
-			$db->query("UPDATE $queue SET status = 'retry', last_error = 'Recipient unset',
+		if ($channel === 'email' && (!NpLeadNotification::emailEnabled($this->config) || !NpLeadNotification::emailRecipients($this->config))) {
+			$db->query("UPDATE $queue SET status = 'retry', last_error = 'Email disabled or recipient unset',
 				next_try_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE queue_id = $id");
 			return;
 		}
@@ -121,8 +134,12 @@ class LeadQueue {
 			$db->query("UPDATE $queue SET status = 'failed', last_error = 'Lead unavailable', locked_until = NULL WHERE queue_id = $id");
 			return;
 		}
+		if (!$this->targetAllowed($channel, $target, $lead['type'])) {
+			$this->record($leadId, $channel, 'delivery_failed', "status = 'failed', last_error = 'Destination removed', locked_until = NULL", $id);
+			return;
+		}
 		try {
-			$externalId = $channel === 'crm' ? $this->completeIntake($leadId) : call_user_func($this->deliver, $channel, $lead);
+			$externalId = $channel === 'crm' ? $this->completeIntake($leadId) : call_user_func($this->deliver, $channel, $lead, $target);
 		} catch (Throwable $e) {
 			// Сообщения драйверов могут содержать данные клиента или параметры транспорта.
 			$delay = 60 * (2 ** min($attempt - 1, 6));
@@ -217,7 +234,19 @@ class LeadQueue {
 		return (string)$dealId;
 	}
 
-	public function deliverNotification($channel, array $row) {
+	private function targetAllowed(string $channel, string $target, string $type): bool {
+		if ($channel === 'crm') {
+			return true;
+		}
+		$config = $this->config;
+		if ($channel === 'email') {
+			return $target === '' || in_array($target, NpLeadNotification::emailRecipients($config), true);
+		}
+		$chats = NpLeadNotification::telegramRecipients($config, $type);
+		return $target === '' ? (!is_array($config->get('np_lead_telegram_chats')) || (bool)$chats) : in_array($target, $chats, true);
+	}
+
+	public function deliverNotification($channel, array $row, string $target = '') {
 		$payload = json_decode($row['calc_payload'] ?? 'null', true);
 		$lead = array(
 			'type' => $row['type'], 'phone' => $row['phone'], 'name' => (string)$row['name'],
@@ -236,10 +265,12 @@ class LeadQueue {
 			}
 		}
 		if ($channel === 'email') {
-			NpLeadNotification::email($this->config, $letter);
+			$to = $target !== '' ? $target : (NpLeadNotification::emailRecipients($this->config)[0] ?? null);
+			NpLeadNotification::email($this->config, NpLeadNotification::emailLetter($this->config, $letter), $to);
 			return null;
 		}
-		return NpLeadNotification::telegramLead($this->config, $letter['text'], $id, $row['phone'], $row['deal_id']);
+		$chat = $target !== '' ? $target : (NpLeadNotification::telegramRecipients($this->config, $row['type'])[0] ?? null);
+		return NpLeadNotification::telegramLead($this->config, $letter['text'], $id, $row['phone'], $row['deal_id'], $chat);
 	}
 
 	private function record($leadId, $channel, $event, $changes, $jobId) {

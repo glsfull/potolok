@@ -322,6 +322,7 @@ test('админка: пустой токен сохраняет действу�
     np_lead_telegram_pd_confirmed: 0,
     np_lead_telegram_bot_token: config.np_lead_telegram_bot_token,
     np_lead_telegram_chat_id: '-100456',
+    np_lead_telegram_chats: { '-100456': [] },
   });
   assert.equal(saved.writes.np_lead_email.np_lead_email_to, form.np_lead_email_to);
 
@@ -335,4 +336,41 @@ test('админка: пустой токен сохраняет действу�
   assert.doesNotMatch(denied.output, /123:fake_test/);
   assert.deepEqual(denied.writes, []);
   assert.deepEqual(denied.mail, []);
+});
+
+test('админка проверяет список адресов, шаблон письма и фильтры чатов', { skip }, () => {
+  const form = {
+    np_lead_email_status: '1',
+    np_lead_email_to: 'first@example.test\r\nsecond@example.test\nfirst@example.test',
+    np_lead_email_subject: 'Стенд {{subject}}',
+    np_lead_email_template: 'Входящая заявка\n{{message}}',
+    np_lead_telegram_status: '1',
+    np_lead_telegram_bot_token: '123:fake_test',
+    np_lead_telegram_chat_id: '-100456 | calc, zamer\n-100789',
+  };
+  const saved = admin(form);
+  assert.equal(saved.success, 'text_success');
+  assert.deepEqual(saved.writes.np_lead_email.np_lead_email_recipients, ['first@example.test', 'second@example.test']);
+  assert.deepEqual(saved.writes.np_lead_telegram.np_lead_telegram_chats, { '-100456': ['calc', 'zamer'], '-100789': [] });
+
+  const config = { ...saved.writes.np_lead_email, ...saved.writes.np_lead_telegram };
+  const tested = admin({ test_channel: 'email' }, true, config);
+  assert.deepEqual(tested.mail.map(mail => mail.to), ['first@example.test', 'second@example.test']);
+  assert.match(tested.mail[0].subject, /^Стенд /);
+
+  const direct = controller(SERVER, POST, 1, { ...config, np_lead_telegram_status: 0 });
+  assert.deepEqual(direct.mail.map(mail => mail.to), ['first@example.test', 'second@example.test']);
+  const disabled = controller(SERVER, POST, 1, { ...config, np_lead_email_status: 0, np_lead_telegram_status: 0 });
+  assert.deepEqual(disabled.mail, []);
+
+  for (const [invalid, error] of [
+    [{ np_lead_telegram_chat_id: '-100456 | calc\n-100456 | b2b' }, 'error_chat_list'],
+    [{ np_lead_telegram_chat_id: '-100456 | other' }, 'error_chat_list'],
+    [{ np_lead_email_to: 'first@example.test\nnot-an-address' }, 'error_email'],
+    [{ np_lead_email_subject: 'a\r\nb' }, 'error_email_template'],
+  ]) {
+    const result = admin({ ...form, ...invalid });
+    assert.equal(JSON.parse(result.output).data.error_warning, error);
+    assert.deepEqual(result.writes, []);
+  }
 });

@@ -25,11 +25,12 @@
       <thead><tr><th scope="col">Канал</th><th scope="col">Доставка, МСК</th></tr></thead>
       <tbody>
       {% for job in lead.delivery %}
-        <tr><th scope="row">{{ (lead_channels[job.channel] ?? job.channel)|e }}</th>
+        <tr><th scope="row">{{ (lead_channels[job.channel] ?? job.channel)|e }}{% if job.target %}<div>{{ job.target|e }}</div>{% endif %}</th>
           <td>
           <strong>{{ (delivery_statuses[job.status] ?? job.status)|e }}</strong> · Попытки {{ job.attempts }}
           {% if job.sent_at or job.status in ['pending','retry'] %}<div>{{ (job.sent_at ?: job.next_try_at)|e }}</div>{% endif %}
-          {% if can_retry and job.status == 'failed' and job.channel in ['email','telegram'] and not lead.is_spam and lead.phone %}
+          {% if job.destination_removed %}<div>Получатель исключён из настроек доставки.</div>{% endif %}
+          {% if can_retry and job.status == 'failed' and job.channel in ['email','telegram'] and not lead.is_spam and lead.phone and not job.destination_removed %}
             <form method="post" action="{{ lead_action }}">
               <button type="submit" class="btn btn-default btn-sm" name="queue_id" value="{{ job.queue_id }}">Повторить отправку</button>
             </form>
@@ -51,7 +52,10 @@
     {% else %}<li>История пуста.</li>{% endfor %}
   </ul>
 {% else %}
-  {% if lead_routing_url %}<p><a class="btn btn-default" href="{{ lead_routing_url }}">Распределение заявок</a></p>{% endif %}
+  {% if lead_routing_url or lead_delivery_url %}<p>
+    {% if lead_routing_url %}<a class="btn btn-default" href="{{ lead_routing_url }}">Распределение заявок</a>{% endif %}
+    {% if lead_delivery_url %}<a class="btn btn-default" href="{{ lead_delivery_url }}">Настройки доставки</a>{% endif %}
+  </p>{% endif %}
   <form method="get" action="index.php" data-lead-filters>
     <input type="hidden" name="route" value="{{ crm_route|e }}">
     <input type="hidden" name="user_token" value="{{ token|e }}">

@@ -104,6 +104,8 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
 			'leads_url' => $sales ? $this->url('section=leads') : '',
 			'lead_routing_url' => $canRoute ? $this->url('section=lead_routing') : '',
+			'lead_delivery_url' => $supervisor && $this->user->hasPermission('access', 'extension/module/np_telegram')
+				? $this->url->link('extension/module/np_telegram', 'user_token=' . $this->session->data['user_token'], true) : '',
 			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
 			'contacts_import_url' => $canImport ? $this->url('section=contacts_import') : '',
 			'privacy_url' => $canErase ? $this->url('section=privacy') : '',

@@ -75,7 +75,8 @@ final class LeadRegistry {
 		$row['created_at'] = self::moscow($row['created_at']);
 		$row['consent_pd_at'] = self::moscow($row['consent_pd_at']);
 		$row['type_label'] = self::TYPES[$row['type']] ?? $row['type'];
-		$row['delivery'] = $db->query("SELECT queue_id, channel, status, attempts, next_try_at, sent_at
+		$row['delivery'] = $db->query("SELECT queue_id, channel, target, status, attempts, next_try_at, sent_at,
+			COALESCE(last_error = 'Destination removed', 0) AS destination_removed
 			FROM {$p}lead_queue WHERE lead_id = $id ORDER BY queue_id")->rows;
 		foreach ($row['delivery'] as &$job) {
 			$job['next_try_at'] = self::moscow($job['next_try_at']);

@@ -13,6 +13,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 
 	public function index() {
 		require_once DIR_SYSTEM . 'library/np/leadnotification.php';
+		require_once DIR_SYSTEM . 'library/np/leadform.php';
 		$this->load->language(self::ROUTE);
 		$this->document->setTitle($this->language->get('heading_title'));
 		$userToken = $this->session->data['user_token'];
@@ -34,7 +35,9 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 				$this->response->redirect($action);
 				return;
 			}
+			$this->response->addHeader($error === 'error_permission' ? 'HTTP/1.1 403 Forbidden' : 'HTTP/1.1 422 Unprocessable Entity');
 		}
+		$this->response->addHeader('Cache-Control: no-store');
 		$data['heading_title'] = $this->language->get('heading_title');
 		foreach (array('text_edit', 'entry_email_to', 'entry_email_from', 'entry_telegram_status', 'entry_telegram_pd_confirmed', 'entry_bot_token', 'entry_chat_id', 'help_bot_token', 'help_chat_id', 'help_test', 'button_test_email', 'button_test_telegram', 'button_save', 'button_cancel') as $key) {
 			$data[$key] = $this->language->get($key);
@@ -42,14 +45,22 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		$data['error_warning'] = $error === '' ? '' : $this->language->get($error);
 		$data['success'] = $this->session->data['success'] ?? '';
 		unset($this->session->data['success']);
-		$data['np_lead_email_to'] = NpLeadNotification::emailTo($this->config);
+		$data['np_lead_email_to'] = implode("\n", NpLeadNotification::emailRecipients($this->config));
 		$data['np_lead_email_from'] = NpLeadNotification::emailFrom($this->config);
+		$data['np_lead_email_status'] = NpLeadNotification::emailEnabled($this->config);
+		$data['np_lead_email_subject'] = (string)$this->config->get('np_lead_email_subject') ?: '{{subject}}';
+		$data['np_lead_email_template'] = (string)$this->config->get('np_lead_email_template') ?: '{{message}}';
 		$data['np_lead_telegram_status'] = $this->config->get('np_lead_telegram_status');
 		$data['np_lead_telegram_pd_confirmed'] = (int)$this->config->get('np_lead_telegram_pd_confirmed') === 1;
-		$data['np_lead_telegram_chat_id'] = $this->config->get('np_lead_telegram_chat_id');
+		$chatLines = array();
+		foreach (NpLeadNotification::telegramChats($this->config) as $chat => $types) {
+			$chatLines[] = $chat . ($types ? ' | ' . implode(', ', $types) : '');
+		}
+		$data['np_lead_telegram_chat_id'] = implode("\n", $chatLines);
+		$data['lead_types'] = implode(', ', array_unique(NpLeadForm::FORMS));
 		$data['user_token'] = $userToken;
 		$data['action'] = $action;
-		$data['cancel'] = $this->url->link('marketplace/extension', 'user_token=' . $userToken . '&type=module', true);
+		$data['cancel'] = $this->url->link('extension/module/np_crm', 'user_token=' . $userToken . '&section=leads', true);
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
@@ -58,18 +69,38 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 
 	private function posted($key) {
 		$value = $this->request->post[$key] ?? '';
-		return is_string($value) ? trim($value) : '';
+		return is_string($value) ? trim(html_entity_decode($value, ENT_QUOTES, 'UTF-8')) : '';
 	}
 
 	private function saveSettings() {
 		$email = $this->posted('np_lead_email_to');
-		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+		$chatLines = $this->posted('np_lead_telegram_chat_id');
+		if (strlen($email) > 2500) {
 			return 'error_email';
 		}
+		if (strlen($chatLines) > 2400) {
+			return 'error_chat_list';
+		}
+		try {
+			$emails = NpLeadNotification::parseEmailRecipients($email);
+			$chats = NpLeadNotification::parseTelegramChats($chatLines, array_unique(NpLeadForm::FORMS));
+		} catch (InvalidArgumentException $e) {
+			return $e->getMessage();
+		}
+		$emailEnabled = !isset($this->request->post['np_lead_email_status']) || $this->posted('np_lead_email_status') === '1';
+		if ($emailEnabled && !$emails) {
+			return 'error_email';
+		}
+		$subject = $this->posted('np_lead_email_subject');
+		$template = $this->posted('np_lead_email_template');
+		if (mb_strlen($subject, 'UTF-8') > 200 || preg_match('/[\x00-\x1f\x7f]|\{\{message\}\}/', $subject)
+			|| mb_strlen($template, 'UTF-8') > 4000 || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', $template)) {
+			return 'error_email_template';
+		}
 		$token = $this->posted('np_lead_telegram_bot_token') ?: (string)$this->config->get('np_lead_telegram_bot_token');
-		$chatId = $this->posted('np_lead_telegram_chat_id');
+		$chatId = (string)(array_key_first($chats) ?? '');
 		$enabled = $this->posted('np_lead_telegram_status') === '1';
-		if ($enabled && !NpLeadNotification::telegramConfigValid($token, $chatId)) {
+		if (($enabled && !$chatId) || ($token !== '' && !NpLeadNotification::telegramConfigValid($token, $chatId ?: '1')) || ($enabled && !$token)) {
 			return 'error_telegram';
 		}
 		$this->load->model('setting/setting');
@@ -77,11 +108,16 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 			'np_lead_telegram_status' => (int)$enabled,
 			'np_lead_telegram_pd_confirmed' => (int)($this->posted('np_lead_telegram_pd_confirmed') === '1'),
 			'np_lead_telegram_bot_token' => $token,
-			'np_lead_telegram_chat_id' => $chatId
+			'np_lead_telegram_chat_id' => $chatId,
+			'np_lead_telegram_chats' => $chats
 		));
 		$this->model_setting_setting->editSetting('np_lead_email', array(
-			'np_lead_email_to' => $email,
-			'np_lead_email_from' => NpLeadNotification::emailFrom($this->config)
+			'np_lead_email_to' => $emails[0] ?? '',
+			'np_lead_email_from' => NpLeadNotification::emailFrom($this->config),
+			'np_lead_email_status' => (int)$emailEnabled,
+			'np_lead_email_recipients' => $emails,
+			'np_lead_email_subject' => $subject,
+			'np_lead_email_template' => $template
 		));
 		return '';
 	}
@@ -89,16 +125,26 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 	private function testNotification($channel) {
 		$subject = $this->language->get('text_test_subject');
 		$text = $this->language->get('text_test_message');
-		try {
-			if ($channel === 'email') {
-				NpLeadNotification::email($this->config, array('subject' => $subject, 'text' => $text));
-			} elseif ((int)$this->config->get('np_lead_telegram_status')) {
-				NpLeadNotification::telegram($this->config, $subject . "\n" . $text);
-			} else {
-				return 'error_telegram_disabled';
+		$enabled = $channel === 'email' ? NpLeadNotification::emailEnabled($this->config) : (int)$this->config->get('np_lead_telegram_status');
+		$targets = $channel === 'email' ? NpLeadNotification::emailRecipients($this->config) : NpLeadNotification::telegramRecipients($this->config);
+		if (!$enabled || !$targets) {
+			return 'error_' . $channel . '_disabled';
+		}
+		$letter = NpLeadNotification::emailLetter($this->config, array('subject' => $subject, 'text' => $text));
+		$failed = false;
+		foreach ($targets as $target) {
+			try {
+				if ($channel === 'email') {
+					NpLeadNotification::email($this->config, $letter, $target);
+				} else {
+					NpLeadNotification::telegram($this->config, $subject . "\n" . $text, $target);
+				}
+			} catch (Throwable $e) {
+				$failed = true;
 			}
-		} catch (Throwable $e) {
-			$this->log->write('np lead: test ' . $channel . ' failed: ' . $e->getMessage());
+		}
+		if ($failed) {
+			$this->log->write('np lead: test ' . $channel . ' failed');
 			return 'error_test_' . $channel;
 		}
 		return '';

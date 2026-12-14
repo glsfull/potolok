@@ -256,7 +256,7 @@ class ControllerApiNpLead extends Controller {
 		try {
 			$id = $this->save($lead, $spam, $ipHash, $server);
 			if (!$spam) {
-				(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->enqueue($id);
+				(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->enqueue($id, $lead['type']);
 			}
 			$this->db->query('COMMIT');
 			return $id;
@@ -267,16 +267,24 @@ class ControllerApiNpLead extends Controller {
 	}
 
 	private function notifyEmail(array $lead, $id) {
-		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
-		try {
-			NpLeadNotification::email($this->config, $letter);
-		} catch (Throwable $e) {
-			$this->log->write('np lead: mail failed: ' . $e->getMessage());
-			$this->deliveryEvent($id, 'email', false, $e->getMessage());
+		if (!NpLeadNotification::emailEnabled($this->config)) {
 			return false;
 		}
-		$this->deliveryEvent($id, 'email', true);
-		return true;
+		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
+		$letter = NpLeadNotification::emailLetter($this->config, $letter);
+		$sent = false;
+		foreach (NpLeadNotification::emailRecipients($this->config, true) as $recipient) {
+			try {
+				NpLeadNotification::email($this->config, $letter, $recipient);
+				$this->deliveryEvent($id, 'email', true);
+				$sent = true;
+			} catch (Throwable $e) {
+				$this->log->write('np lead: mail failed');
+				$error = $e->getMessage() === 'PHP mail did not accept the message' ? $e->getMessage() : 'Delivery failed';
+				$this->deliveryEvent($id, 'email', false, $error);
+			}
+		}
+		return $sent;
 	}
 
 	private function notifyTelegram(array $lead, $id) {
@@ -292,15 +300,18 @@ class ControllerApiNpLead extends Controller {
 		if ($lead['calc']) {
 			$text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
 		}
-		try {
-			NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone']);
-			$ok = true;
-		} catch (Throwable $e) {
-			$this->log->write('np lead: Telegram failed: ' . $e->getMessage());
-			$ok = false;
+		$sent = false;
+		foreach (NpLeadNotification::telegramRecipients($this->config, $lead['type']) as $chat) {
+			try {
+				NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone'], null, $chat);
+				$this->deliveryEvent($id, 'telegram', true);
+				$sent = true;
+			} catch (Throwable $e) {
+				$this->log->write('np lead: Telegram failed');
+				$this->deliveryEvent($id, 'telegram', false);
+			}
 		}
-		$this->deliveryEvent($id, 'telegram', $ok);
-		return $ok;
+		return $sent;
 	}
 
 	private function siteName() {
