@@ -5,6 +5,7 @@ use Np\CrmPayment;
 use Np\CrmDocument;
 use Np\CrmConversions;
 use Np\CrmTask;
+use Np\CrmApi;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -48,6 +49,10 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->fail('403 Forbidden', 'Раздел доступен администратору и руководителю продаж.');
 			return;
 		}
+		if ($mode === 'api_tokens' && ($role !== 'admin' || !$this->user->hasPermission('modify', self::ROUTE))) {
+			$this->fail('403 Forbidden', 'Управление токенами API доступно администратору.');
+			return;
+		}
 		if ($role === 'accountant' && $mode === 'calendar') {
 			$this->fail('403 Forbidden', 'Календарь выездов недоступен для вашей роли.');
 			return;
@@ -73,6 +78,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'board_url' => $this->url('section=board'),
 			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
+			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
@@ -95,6 +101,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		} elseif ($mode === 'tasks') {
 			$this->taskList($data, $role, 0);
+		} elseif ($mode === 'api_tokens') {
+			$this->apiTokens($data);
+			return;
 		} elseif ($mode === 'call_alerts') {
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
 			$data['call_alerts'] = $crm->overdueFirstCalls($role, 51, ($page - 1) * 50);
@@ -328,6 +337,31 @@ class ControllerExtensionModuleNpCrm extends Controller {
 
 	private function canMove(string $role): bool {
 		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+	}
+
+	private function apiTokens(array $data): void {
+		require_once DIR_SYSTEM . 'library/np/crmapi.php';
+		$this->response->addHeader('Cache-Control: private, no-store');
+		$data['api_staff'] = CrmApi::staff($this->db, (array)$this->config->get('module_np_crm_groups'));
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			$post = $this->request->post;
+			$user = $this->id($post['staff_id'] ?? null);
+			$token = $this->id($post['token_id'] ?? null);
+			$actor = (int)$this->user->getId();
+			if (($post['action'] ?? '') === 'rotate' && isset($data['api_staff'][$user])) {
+				$data['api_token'] = CrmApi::rotate($this->db, $user, $actor);
+			} elseif (($post['action'] ?? '') === 'revoke' && $token) {
+				CrmApi::revoke($this->db, $token, $actor);
+				$this->session->data['np_crm_saved'] = 'Токен отозван.';
+				$this->response->redirect($data['api_tokens_url']);
+				return;
+			} else {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = 'Выберите сотрудника с доступом к CRM или действующий токен.';
+			}
+		}
+		$data['api_tokens'] = CrmApi::tokens($this->db);
+		$this->render($data);
 	}
 
 	private function newDeal(array $data, string $role): void {

@@ -224,6 +224,9 @@ try {
 	$db->query("CREATE TABLE oc_user (user_id INT PRIMARY KEY, user_group_id INT, status INT, firstname VARCHAR(32), lastname VARCHAR(32))");
 	$db->query("INSERT INTO oc_user VALUES (2, 20, 1, 'Test', 'Manager'), (3, 20, 1, 'Other', 'Manager'),
 		(4, 30, 1, 'Test', 'Field'), (5, 30, 1, 'Other', 'Field')");
+	$db->query("CREATE TABLE oc_user_group (user_group_id INT PRIMARY KEY, permission TEXT)");
+	$db->query("INSERT INTO oc_user_group VALUES (20, '{\"access\":[\"extension/module/np_crm\"]}'),
+		(30, '{\"access\":[\"extension/module/np_crm\"]}'), (40, '{}')");
 	$crm = new ModelExtensionModuleNpCrm();
 	$crm->db = $db;
 	$crm->config = new class {
@@ -238,6 +241,25 @@ try {
 	};
 	$dealId = (int)$deal['deal_id'];
 	$otherDeal = (int)$created['deal_id'];
+	require_once DIR_SYSTEM . 'library/np/crmapi.php';
+	$apiGroups = $crm->config->get('module_np_crm_groups');
+	$apiToken = Np\CrmApi::rotate($db, 2, 1);
+	$apiManager = Np\CrmApi::authenticate($db, $apiGroups, $apiToken);
+	verify($apiManager['role'] === 'manager' && $apiManager['user_id'] === 2, 'CRM API resolves a token to the current native role');
+	$db->query("UPDATE oc_np_crm_deal SET responsible_id = 2 WHERE deal_id = $dealId");
+	verify(Np\CrmApi::deals($db, $apiManager, $dealId)[0]['deal_id'] == $dealId
+		&& !Np\CrmApi::deals($db, $apiManager, $otherDeal), 'CRM API restricts deal details to assigned deals');
+	verify(!array_key_exists('phone', Np\CrmApi::deals($db, $apiManager, 0)[0])
+		&& $db->query("SELECT audit_id FROM oc_np_audit_log WHERE action = 'view_pd' AND actor = 'api' AND entity_id = $dealId")->num_rows === 1,
+		'CRM API omits personal fields from lists and audits successful detail views');
+	$apiReplacement = Np\CrmApi::rotate($db, 2, 1);
+	verify(!Np\CrmApi::authenticate($db, $apiGroups, $apiToken) && Np\CrmApi::authenticate($db, $apiGroups, $apiReplacement),
+		'Rotating a token removes the previous credential');
+	$db->query("UPDATE oc_user SET user_group_id = 40 WHERE user_id = 2");
+	verify(!Np\CrmApi::authenticate($db, $apiGroups, $apiReplacement), 'Unassigned access permission invalidates the token immediately');
+	$db->query("UPDATE oc_user SET user_group_id = 20 WHERE user_id = 2");
+	Np\CrmApi::revoke($db, $apiManager['token_id'], 1);
+	verify(!Np\CrmApi::authenticate($db, $apiGroups, $apiReplacement), 'Revoked token cannot access CRM');
 	$pipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row['pipeline_id'];
 	$exportRows = $crm->exportRows($crm->role(), $pipeline);
 	verify(count($exportRows) > 1 && in_array($dealId, array_map('intval', array_column($exportRows, 'deal_id')), true),
@@ -374,6 +396,18 @@ try {
 	verify(!$crm->completeVisit($crm->role(), $task, 'retry.jpg', ''), 'Repeated completion does not duplicate evidence');
 	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE entity_type = 'task' AND entity_id = $task AND action IN ('create', 'view_pd', 'update')")->num_rows === 4,
 		'Creation, personal-data views and completion logged');
+	$apiFieldToken = Np\CrmApi::rotate($db, 4, 1);
+	$apiField = Np\CrmApi::authenticate($db, $apiGroups, $apiFieldToken);
+	$apiOtherField = array('user_id' => 5, 'role' => 'field');
+	verify($apiField['role'] === 'field' && !Np\CrmApi::deals($db, $apiField, $dealId)
+		&& Np\CrmApi::visits($db, $apiField, $task)[0]['task_id'] == $task
+		&& !Np\CrmApi::visits($db, $apiOtherField, $task), 'Field API token only reads assigned visits');
+	$db->query("UPDATE oc_user SET status = 0 WHERE user_id = 4");
+	verify(!Np\CrmApi::authenticate($db, $apiGroups, $apiFieldToken), 'Disabled staff cannot authenticate with an API token');
+	$db->query("UPDATE oc_user SET status = 1 WHERE user_id = 4");
+	$apiAccounting = array('user_id' => 6, 'role' => 'accountant');
+	verify(!array_key_exists('phone', Np\CrmApi::deals($db, $apiAccounting, $dealId)[0])
+		&& !Np\CrmApi::visits($db, $apiAccounting, $task), 'Accounting API omits personal contact fields and visits');
 
 	$db->query("UPDATE oc_np_crm_task SET remind_at = UTC_TIMESTAMP() + INTERVAL 2 HOUR,
 		due_at = UTC_TIMESTAMP() + INTERVAL 190 MINUTE WHERE task_id IN ($task, $install)");

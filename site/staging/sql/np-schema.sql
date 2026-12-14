@@ -242,6 +242,18 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_stage` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Этапы воронок CRM (ТЗ 2.2.3, 2.6.10); np_crm';
 
+CREATE TABLE IF NOT EXISTS `oc_np_crm_api_token` (
+  `token_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`    INT NOT NULL,
+  `token_hash` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  `expires_at` DATETIME NOT NULL,
+  `revoked_at` DATETIME NULL,
+  PRIMARY KEY (`token_id`),
+  UNIQUE KEY `uq_token_hash` (`token_hash`),
+  UNIQUE KEY `uq_token_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `oc_np_crm_lost_reason` (
   `lost_reason_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `pipeline_id`    INT UNSIGNED NULL COMMENT 'NULL — причина для всех воронок',

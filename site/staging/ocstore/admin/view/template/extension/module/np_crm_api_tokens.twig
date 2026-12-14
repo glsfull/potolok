@@ -1,0 +1,36 @@
+{% if api_token %}
+<div class="alert alert-success">
+  <label for="np-crm-integration-token">Токен выдан. Скопируйте его сейчас, при повторном открытии значение скрыто.</label>
+  <input class="form-control" id="np-crm-integration-token" value="{{ api_token|e }}" readonly autocomplete="off" spellcheck="false">
+</div>
+{% endif %}
+<form method="post" action="{{ api_tokens_url }}">
+  <input type="hidden" name="action" value="rotate">
+  <div class="form-group">
+    <label for="np-crm-integration-staff">Сотрудник</label>
+    <select class="form-control" id="np-crm-integration-staff" name="staff_id" required>
+      <option value="">Выберите сотрудника</option>
+      {% for member in api_staff %}<option value="{{ member.user_id }}">{{ member.name|e }} · №{{ member.user_id }}</option>{% endfor %}
+    </select>
+  </div>
+  <p>Токен действует 90 дней с правами выбранного сотрудника. Выдача нового токена заменяет прежний.</p>
+  <button class="btn btn-primary" type="submit">Выдать токен</button>
+</form>
+{% if api_tokens %}
+<h2>Выданные токены</h2>
+<ul class="list-group">
+  {% for item in api_tokens %}
+  <li class="list-group-item">
+    <strong>{{ api_staff[item.user_id].name|default('Сотрудник без доступа')|e }} · №{{ item.user_id }}</strong>
+    <span>{% if item.revoked_at %}Отозван {{ item.revoked_at|e }}{% else %}Действует до {{ item.expires_at|e }}{% endif %} UTC</span>
+    {% if not item.revoked_at %}
+    <form method="post" action="{{ api_tokens_url }}">
+      <input type="hidden" name="action" value="revoke">
+      <input type="hidden" name="token_id" value="{{ item.token_id }}">
+      <button class="btn btn-default btn-sm" type="submit">Отозвать</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

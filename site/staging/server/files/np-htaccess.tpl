@@ -25,6 +25,8 @@ ErrorDocument 404 default
   Header always set X-Robots-Tag "noindex, nofollow"
   # Родительский FilesMatch задаёт no-cache для PHP. Выгрузки CRM также требуют no-store.
   Header always set Cache-Control "private, no-store" "expr=%{REQUEST_METHOD} == 'POST' && %{QUERY_STRING} =~ m#(^|&)section=export(&|$)#"
+  Header always set Cache-Control "private, no-store" "expr=%{QUERY_STRING} =~ m#(^|&)route=extension(?:/|%2[fF])module(?:/|%2[fF])np_crm(/|%2[fF]|&|$)#"
+  Header always set Cache-Control "private, no-store" "expr=%{REQUEST_URI} =~ m#/api/np/crm/# || %{QUERY_STRING} =~ m#(^|&)route=api(?:/|%2[fF])np(?:/|%2[fF])crm(?:/|%2[fF])#"
 </IfModule>
 
 # ЧПУ ocStore (из штатного .htaccess.txt, RewriteBase — каталог стенда).
@@ -36,6 +38,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 RewriteCond %{QUERY_STRING} ^(.*)&?page=1$
 RewriteRule ^(.*)/?$ __REWRITE_BASE__$1?%1 [R=301,L]
 RewriteRule ^sitemap.xml$ index.php?route=extension/feed/google_sitemap [L]
+RewriteRule ^api/np/crm/(deals|deal|visits|visit)/?$ index.php?route=api/np/crm/$1 [L,QSA]
 RewriteRule ^system/storage/(.*) index.php?route=error/not_found [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

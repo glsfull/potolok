@@ -7,37 +7,24 @@ use Np\CrmConversions;
 use Np\CrmSchedule;
 use Np\CrmIntake;
 use Np\CrmTask;
+use Np\CrmAccess;
 
 require_once DIR_SYSTEM . 'library/np/crmschedule.php';
 require_once DIR_SYSTEM . 'library/np/crmtask.php';
+require_once DIR_SYSTEM . 'library/np/crmaccess.php';
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
-		if ($this->user->hasPermission('modify', 'user/user_permission')) {
-			return 'admin';
-		}
-		$groups = (array)$this->config->get('module_np_crm_groups');
-		$group = (int)$this->user->getGroupId();
-		foreach (array('leader', 'manager', 'field', 'accountant') as $role) {
-			if ($group > 0 && $group === (int)($groups[$role] ?? 0)) {
-				return $role;
-			}
-		}
-		return '';
+		return CrmAccess::role($this->user->hasPermission('modify', 'user/user_permission'),
+			(int)$this->user->getGroupId(), (array)$this->config->get('module_np_crm_groups'));
 	}
 
 	private function dealsScope($role) {
-		if (in_array($role, array('admin', 'leader', 'accountant'), true)) {
-			return '1=1';
-		}
-		return $role === 'manager' ? 'd.responsible_id = ' . (int)$this->user->getId() : '1=0';
+		return CrmAccess::deals($role, (int)$this->user->getId());
 	}
 
 	private function visitsScope($role) {
-		if ($role === 'field') {
-			return 't.assignee_id = ' . (int)$this->user->getId();
-		}
-		return $role === 'accountant' ? '1=0' : $this->dealsScope($role);
+		return CrmAccess::visits($role, (int)$this->user->getId());
 	}
 
 	public function pipelines() {
