@@ -260,6 +260,37 @@ try {
 	$db->query("UPDATE oc_user SET user_group_id = 20 WHERE user_id = 2");
 	Np\CrmApi::revoke($db, $apiManager['token_id'], 1);
 	verify(!Np\CrmApi::authenticate($db, $apiGroups, $apiReplacement), 'Revoked token cannot access CRM');
+	$headers = "phone,name,email,consent_version,consent_at_utc\r\n";
+	$csvContacts = "\xEF\xBB\xBF" . $headers
+		. "8 (999) 000-29-40,\"Петров, Иван\",test@example.invalid,2026-01-01,2026-01-01 10:00:00\r\n"
+		. "+79990002941,Тест,,,\r\n";
+	verify($crm->importContacts('leader', $csvContacts) === array('created' => 2, 'existing' => 0)
+		&& $crm->importContacts('leader', $csvContacts) === array('created' => 0, 'existing' => 2),
+		'Import parses quoted UTF-8 fields, normalizes numbers and is safe to retry');
+	verify($crm->importContacts('leader', $headers . "+79990002940,Не менять,,,\r\n") === array('created' => 0, 'existing' => 1),
+		'Import does not overwrite existing contacts');
+	$importedContact = $db->query("SELECT contact_id, name, consent_pd, consent_pd_version, consent_pd_at
+		FROM oc_np_crm_contact WHERE phone = '+79990002940'")->row;
+	verify($importedContact['name'] === 'Петров, Иван' && (int)$importedContact['consent_pd'] === 1
+		&& $importedContact['consent_pd_version'] === '2026-01-01' && $importedContact['consent_pd_at'] === '2026-01-01 10:00:00',
+		'Imported consent and original name are preserved');
+	verify((int)$db->query("SELECT consent_pd FROM oc_np_crm_contact WHERE phone = '+79990002941'")->row['consent_pd'] === 0,
+		'Blank consent fields do not fabricate consent');
+	foreach (array(
+		array('leader', $headers . "+79990002942,Проверка,,,\r\n+79990002943,Проверка,invalid-email,,\r\n"),
+		array('leader', $headers . "+79990002942,Проверка,,,\r\n89990002942,Повтор,,,\r\n"),
+		array('manager', $headers . "+79990002942,Проверка,,,\r\n"),
+	) as list($importRole, $badCsv)) {
+		try {
+			$crm->importContacts($importRole, $badCsv);
+			throw new RuntimeException('Invalid contact import succeeded');
+		} catch (InvalidArgumentException $expected) {
+			verify(!$db->query("SELECT contact_id FROM oc_np_crm_contact WHERE phone = '+79990002942'")->num_rows,
+				'Rejection leaves earlier CSV rows unimported');
+		}
+	}
+	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE action = 'create' AND entity_type = 'contact'
+		AND entity_id = " . (int)$importedContact['contact_id'])->num_rows === 1, 'Contact import logs each new contact once');
 	$pipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row['pipeline_id'];
 	$exportRows = $crm->exportRows($crm->role(), $pipeline);
 	verify(count($exportRows) > 1 && in_array($dealId, array_map('intval', array_column($exportRows, 'deal_id')), true),

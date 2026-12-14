@@ -6,6 +6,7 @@ use Np\CrmDocument;
 use Np\CrmConversions;
 use Np\CrmTask;
 use Np\CrmApi;
+use Np\CrmContactImport;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -53,6 +54,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->fail('403 Forbidden', 'Управление токенами API доступно администратору.');
 			return;
 		}
+		$canImport = $supervisor && $this->user->hasPermission('modify', self::ROUTE);
+		if ($mode === 'contacts_import' && !$canImport) {
+			$this->fail('403 Forbidden', 'Импорт контактов доступен администратору и руководителю продаж.');
+			return;
+		}
 		if ($role === 'accountant' && $mode === 'calendar') {
 			$this->fail('403 Forbidden', 'Календарь выездов недоступен для вашей роли.');
 			return;
@@ -79,6 +85,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'new_deal_url' => $canCreate ? $this->url('section=new') : '',
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
 			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
+			'contacts_import_url' => $canImport ? $this->url('section=contacts_import') : '',
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
@@ -103,6 +110,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->taskList($data, $role, 0);
 		} elseif ($mode === 'api_tokens') {
 			$this->apiTokens($data);
+			return;
+		} elseif ($mode === 'contacts_import') {
+			$this->importContacts($data, $role);
 			return;
 		} elseif ($mode === 'call_alerts') {
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
@@ -337,6 +347,34 @@ class ControllerExtensionModuleNpCrm extends Controller {
 
 	private function canMove(string $role): bool {
 		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+	}
+
+	private function importContacts(array $data, string $role): void {
+		require_once DIR_SYSTEM . 'library/np/crmcontactimport.php';
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			$file = $this->request->files['contacts'] ?? array();
+			$path = $file['tmp_name'] ?? '';
+			$path = is_string($path) ? html_entity_decode($path, ENT_QUOTES, 'UTF-8') : '';
+			try {
+				if (!in_array($file['error'] ?? null, array(UPLOAD_ERR_OK, (string)UPLOAD_ERR_OK), true) || !is_uploaded_file($path)
+						|| ($file['size'] ?? 0) > CrmContactImport::MAX_BYTES) {
+					throw new InvalidArgumentException('Загрузите файл CSV размером до 256 КБ.');
+				}
+				$csv = file_get_contents($path, false, null, 0, CrmContactImport::MAX_BYTES + 1);
+				if (!is_string($csv)) {
+					throw new InvalidArgumentException('Файл CSV не читается.');
+				}
+				$result = $this->model_extension_module_np_crm->importContacts($role, $csv);
+				$this->session->data['np_crm_saved'] = 'Добавлено контактов — ' . $result['created']
+					. '. Уже было в CRM — ' . $result['existing'] . '.';
+				$this->response->redirect($data['contacts_import_url']);
+				return;
+			} catch (InvalidArgumentException $e) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $e->getMessage();
+			}
+		}
+		$this->render($data);
 	}
 
 	private function apiTokens(array $data): void {

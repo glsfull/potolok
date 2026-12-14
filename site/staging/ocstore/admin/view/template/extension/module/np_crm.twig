@@ -1,7 +1,7 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'tasks' %}Задачи CRM{% elseif mode == 'api_tokens' %}Токены API CRM{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'tasks' %}Задачи CRM{% elseif mode == 'api_tokens' %}Токены API CRM{% elseif mode == 'contacts_import' %}Импорт контактов{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
@@ -13,6 +13,7 @@
       {% if stages_url %}<a class="btn btn-default" href="{{ stages_url }}">Этапы воронки</a>{% endif %}
       {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Настройки CRM</a>{% endif %}
       {% if api_tokens_url and mode != 'api_tokens' %}<a class="btn btn-default" href="{{ api_tokens_url }}">Токены API</a>{% endif %}
+      {% if contacts_import_url and mode != 'contacts_import' %}<a class="btn btn-default" href="{{ contacts_import_url }}">Импорт контактов</a>{% endif %}
       {% if document_settings %}<a class="btn btn-default" href="{{ document_settings }}">Реквизиты документов</a>{% endif %}
     </p>
   </div></div>
@@ -70,6 +71,18 @@
 
     {% elseif mode == 'api_tokens' %}
     {% include 'extension/module/np_crm_api_tokens.twig' %}
+
+    {% elseif mode == 'contacts_import' %}
+    <form method="post" action="{{ contacts_import_url }}" enctype="multipart/form-data">
+      <label for="np-crm-contact-file">CSV с контактами</label>
+      <input id="np-crm-contact-file" name="contacts" type="file" accept=".csv,text/csv" required aria-describedby="np-crm-contact-format">
+      <div id="np-crm-contact-format">
+        <p>UTF-8, запятые, до 500 контактов и 256 КБ. Укажите номер телефона в каждой строке.</p>
+        <p>Заголовок <code>phone,name,email,consent_version,consent_at_utc</code></p>
+        <p>Если согласие сохранено в источнике, укажите версию текста и дату в UTC (ГГГГ-ММ-ДД ЧЧ:ММ:СС). Существующие контакты сохраняют свои данные.</p>
+      </div>
+      <button class="btn btn-primary" type="submit">Импортировать</button>
+    </form>
 
     {% elseif mode == 'document_settings' %}
     <form method="post" action="{{ document_settings }}">

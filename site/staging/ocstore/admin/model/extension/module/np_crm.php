@@ -31,6 +31,38 @@ class ModelExtensionModuleNpCrm extends Model {
 		return $this->db->query("SELECT pipeline_id, name FROM " . DB_PREFIX . "np_crm_pipeline WHERE active = 1 ORDER BY sort, pipeline_id")->rows;
 	}
 
+	public function importContacts(string $role, string $csv): array {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			throw new InvalidArgumentException('Импорт контактов недоступен для вашей роли.');
+		}
+		require_once DIR_SYSTEM . 'library/np/crmcontactimport.php';
+		$contacts = Np\CrmContactImport::parse($csv);
+		$table = DB_PREFIX . 'np_crm_contact';
+		$created = 0;
+		$this->db->query('START TRANSACTION');
+		try {
+			foreach ($contacts as $row) {
+				$values = array_map(function (string $value): string {
+					return $value === '' ? 'NULL' : "'" . $this->db->escape($value) . "'";
+				}, $row);
+				$values['consent_pd'] = $row['consent_pd_at'] !== '' ? 1 : 0;
+				$this->db->query("INSERT INTO $table (phone, name, email, consent_pd_version, consent_pd_at, consent_pd) VALUES
+					(" . implode(', ', $values) . ") ON DUPLICATE KEY UPDATE contact_id = contact_id");
+				if ($this->db->countAffected() > 0) {
+					$this->audit('contact', $this->db->getLastId(), 'create', array('source' => 'csv'));
+					$created++;
+				}
+			}
+			$summary = array('created' => $created, 'existing' => count($contacts) - $created);
+			$this->audit('contact_import', 0, 'import', $summary);
+			$this->db->query('COMMIT');
+			return $summary;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
 	public function createDeal(string $role, int $pipeline, int $manager, array $input): array {
 		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
 			throw new InvalidArgumentException('Создание сделки недоступно.');
