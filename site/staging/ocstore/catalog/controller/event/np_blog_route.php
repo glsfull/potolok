@@ -12,6 +12,9 @@ class ControllerEventNpBlogRoute extends Controller {
 			$this->decode();
 			$route = $this->request->get['route'] ?? $route;
 		}
+		if ($route === 'blog/article') {
+			$this->document->addStyle('catalog/view/theme/potolki/stylesheet/np-blog.css');
+		}
 		$this->register();
 	}
 
@@ -77,6 +80,9 @@ class ControllerEventNpBlogRoute extends Controller {
 		parse_str($query, $parameters);
 		$target = (parse_url($base, PHP_URL_PATH) ?: '/') . $path;
 		if ($originalPath === $target && !array_intersect_key($parameters, array_flip(array('route', 'page')))) {
+			if ($request['route'] === 'blog/latest') {
+				$this->document->addLink($base . $path, 'canonical');
+			}
 			return;
 		}
 		$tail = $this->queryString($parameters);
@@ -159,6 +165,7 @@ class ControllerEventNpBlogRoute extends Controller {
 	}
 
 	private function enabled() {
-		return $this->config->get('config_seo_url') && !$this->config->get('config_seo_pro');
+		return !$this->config->get('config_seo_pro')
+			&& ($this->config->get('config_seo_url') || $this->config->get('np_blog_route_status'));
 	}
 }
