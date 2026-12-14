@@ -80,18 +80,24 @@ class ModelExtensionModuleNpCrm extends Model {
 			LEFT JOIN `{$prefix}np_crm_lost_reason` r ON r.lost_reason_id = d.lost_reason_id
 			WHERE $cohort AND s.is_lost = 1 GROUP BY r.name ORDER BY deals DESC, r.name")->rows;
 
-		$revenue = $this->db->query("SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0) AS total
+		$revenue = $this->db->query("SELECT DATE_FORMAT(p.paid_at, '%Y-%m') AS month,
+			SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END) AS total
 			FROM `{$prefix}np_crm_payment` p JOIN `{$prefix}np_crm_deal` d ON d.deal_id = p.deal_id
-			WHERE d.pipeline_id = $id AND p.status = 'paid' AND p.paid_at >= '$start' AND p.paid_at < '$end'")->row;
+			WHERE d.pipeline_id = $id AND p.status = 'paid' AND p.paid_at >= '$start' AND p.paid_at < '$end'
+			GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m') WITH ROLLUP")->rows;
+		$revenueTotal = array_pop($revenue)['total'] ?? 0;
 		$sla = $this->db->query("SELECT sla_hours FROM `{$prefix}np_crm_stage` WHERE pipeline_id = $id AND active = 1
 			ORDER BY sort, stage_id LIMIT 1")->row;
 		$slaSeconds = isset($sla['sla_hours']) ? (int)round((float)$sla['sla_hours'] * 3600) : 'NULL';
-		$callSeconds = 'TIMESTAMPDIFF(SECOND, d.created_at, d.first_call_at)';
+		$callSeconds = $this->workingSeconds('call_local') . ' - ' . $this->workingSeconds('lead_local');
 		$calls = $this->db->query("SELECT COUNT(*) AS total,
 			COUNT(CASE WHEN $callSeconds >= 0 THEN 1 END) AS recorded,
 			ROUND(AVG(CASE WHEN $callSeconds >= 0 THEN $callSeconds END) / 60, 1) AS average_minutes,
 			COUNT(CASE WHEN $callSeconds BETWEEN 0 AND $slaSeconds THEN 1 END) AS on_time
-			FROM `{$prefix}np_crm_deal` d WHERE $cohort")->row;
+			FROM (SELECT TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.created_at), '1970-01-01 03:00:00') AS lead_local,
+				CASE WHEN d.first_call_at >= d.created_at THEN
+					TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.first_call_at), '1970-01-01 03:00:00') END AS call_local
+				FROM `{$prefix}np_crm_deal` d WHERE $cohort) calls")->row;
 		$visits = $this->db->query("SELECT c.name, t.type, COUNT(*) AS visits, SUM(t.duration_min) AS minutes
 			FROM `{$prefix}np_crm_task` t JOIN `{$prefix}np_crm_deal` d ON d.deal_id = t.deal_id
 			LEFT JOIN `{$prefix}np_crm_crew` c ON c.crew_id = t.crew_id
@@ -102,15 +108,26 @@ class ModelExtensionModuleNpCrm extends Model {
 		$total = array_sum(array_column($stages, 'deals'));
 		$won = array_sum(array_column(array_filter($stages, static function ($stage) { return $stage['is_won']; }), 'deals'));
 		return array('total' => $total, 'won' => $won, 'conversion' => $total > 0 ? round($won / $total * 100, 1) : null,
-			'stages' => $stages, 'sources' => $sources, 'reasons' => $reasons, 'revenue' => $revenue['total'],
+			'stages' => $stages, 'sources' => $sources, 'reasons' => $reasons, 'revenue' => $revenueTotal, 'revenue_by_month' => $revenue,
 			'calls' => $calls, 'sla_minutes' => $slaSeconds === 'NULL' ? null : $slaSeconds / 60, 'visits' => $visits);
+	}
+
+	private function workingSeconds($time) {
+		// Business hours agreed in Q16: Monday–Friday, 09:00–18:00 Moscow time.
+		// Count complete weeks, completed workdays and today's elapsed working seconds.
+		$weekday = "WEEKDAY($time)";
+		$week = "TO_DAYS(DATE_SUB(DATE($time), INTERVAL $weekday DAY)) DIV 7";
+		return "(($week) * 162000 + LEAST($weekday, 5) * 32400
+			+ CASE WHEN $weekday < 5 THEN LEAST(32400, GREATEST(TIME_TO_SEC(TIME($time)) - 32400, 0)) ELSE 0 END)";
 	}
 
 	public function getDeal($role, $id) {
 		$scope = $this->dealsScope($role);
 		$id = (int)$id;
 		$deal = $this->db->query("SELECT d.deal_id, d.amount, d.address, d.calc_payload, d.responsible_id,
-				d.is_closed, s.name AS stage_name, p.name AS pipeline_name, c.name AS contact_name,
+				d.is_closed, d.first_call_at,
+				TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.first_call_at), '1970-01-01 03:00:00') AS first_call_moscow,
+				s.name AS stage_name, p.name AS pipeline_name, c.name AS contact_name,
 				p.code AS pipeline_code, c.contact_id, c.phone, c.email, c.messenger, c.messenger_handle,
 				c.consent_pd, c.consent_pd_version, c.consent_pd_at, c.consent_revoked_at,
 				company.company_id, company.name AS company_name, company.inn, company.kpp, company.ogrn,
@@ -124,6 +141,34 @@ class ModelExtensionModuleNpCrm extends Model {
 			$this->audit('deal', $id, 'view_pd');
 		}
 		return $deal;
+	}
+
+	public function recordFirstCall($role, $dealId) {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
+			return false;
+		}
+		$scope = $this->dealsScope($role);
+		$dealId = (int)$dealId;
+		$userId = (int)$this->user->getId();
+		$deals = DB_PREFIX . 'np_crm_deal';
+		$activities = DB_PREFIX . 'np_crm_activity';
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("UPDATE $deals d SET first_call_at = CURRENT_TIMESTAMP
+				WHERE $scope AND d.deal_id = $dealId AND d.first_call_at IS NULL AND d.is_closed = 0 AND d.created_at <= CURRENT_TIMESTAMP");
+			if (!$this->db->countAffected()) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$this->db->query("INSERT INTO $activities (deal_id, contact_id, type, call_direction, user_id, created_at)
+				SELECT deal_id, contact_id, 'call', 'out', $userId, first_call_at FROM $deals WHERE deal_id = $dealId");
+			$this->audit('deal', $dealId, 'update', array('first_call_recorded' => true));
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+		return true;
 	}
 
 	public function contactHistory($role, $dealId, $page) {

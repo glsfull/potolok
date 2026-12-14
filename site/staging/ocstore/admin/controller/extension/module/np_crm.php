@@ -90,6 +90,8 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['company_segments'] = self::COMPANY_SEGMENTS;
 			$data['can_edit_company'] = $data['deal']['pipeline_code'] === 'b2b'
 				&& in_array($role, array('admin', 'leader'), true) && $this->user->hasPermission('modify', self::ROUTE);
+			$data['can_record_call'] = !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
+				&& in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
 			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
 					&& $this->editDeal($data, $role, $id, $today)) {
 				$this->response->redirect($data['deal_url']);
@@ -211,6 +213,14 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				return true;
 			}
 			$data['error'] = 'Выберите активного менеджера.';
+			return false;
+		}
+		if (($post['action'] ?? '') === 'first_call') {
+			if ($data['can_record_call'] && $crm->recordFirstCall($role, $id)) {
+				$this->session->data['np_crm_saved'] = 'Первый звонок записан.';
+				return true;
+			}
+			$data['error'] = 'Первый звонок недоступен для записи или уже записан.';
 			return false;
 		}
 		if (($post['action'] ?? '') === 'company') {

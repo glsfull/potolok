@@ -250,6 +250,15 @@ try {
 		'Manager cannot view unassigned deals through either side of customer history');
 	verify(!$crm->saveCompany($crm->role(), $companyDeal, $company), 'Manager cannot change company data');
 	verify(!$crm->assignManager($crm->role(), $dealId, 3), 'Manager cannot reassign deals');
+	verify(!$crm->recordFirstCall('accountant', $dealId) && !$crm->recordFirstCall($crm->role(), $otherDeal),
+		'Accountants and unassigned managers cannot record a first call');
+	$db->query("UPDATE oc_np_crm_deal SET created_at = CURRENT_TIMESTAMP - INTERVAL 10 MINUTE WHERE deal_id = $dealId");
+	verify($crm->recordFirstCall($crm->role(), $dealId), 'Assigned manager records the first call');
+	$firstCall = $crm->getDeal($crm->role(), $dealId)['first_call_at'];
+	verify($firstCall && !$crm->recordFirstCall($crm->role(), $dealId), 'A repeated submission preserves the first call');
+	$calls = $db->query("SELECT type, call_direction, user_id, created_at FROM oc_np_crm_activity WHERE deal_id = $dealId AND type = 'call'")->rows;
+	verify(count($calls) === 1 && (int)$calls[0]['user_id'] === 2 && $calls[0]['created_at'] === $firstCall
+		&& $calls[0]['call_direction'] === 'out', 'First call and its activity are added exactly once');
 	$time = new DateTimeImmutable('2027-01-19 10:00:00', new DateTimeZone('Europe/Moscow'));
 	verify($crm->book($crm->role(), $dealId, 4, 'measure', $time, 60), 'Manager books a site visit');
 	verify(!$crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+30 minutes'), 60), 'Overlapping time rejected');
@@ -282,9 +291,13 @@ try {
 	$reportStages = array_column($db->query("SELECT code, stage_id FROM oc_np_crm_stage WHERE pipeline_id = $reportPipeline")->rows, 'stage_id', 'code');
 	$db->query("INSERT INTO oc_np_crm_lost_reason SET pipeline_id = $reportPipeline, code = 'cost', name = 'Бюджет'");
 	$reason = $db->getLastId();
+	$openOffice = $time->setTime(9, 0)->getTimestamp();
+	$earlyCall = $time->setTime(9, 10)->getTimestamp();
+	$midday = $time->setTime(12, 0)->getTimestamp();
+	$lateCall = $time->setTime(12, 20)->getTimestamp();
 	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, source, lost_reason_id, created_at, first_call_at) VALUES
-		($reportPipeline, {$reportStages['won']}, 'Report paid', 'organic_yandex', NULL, '2027-01-19 00:00:00', '2027-01-19 00:10:00'),
-		($reportPipeline, {$reportStages['lost']}, 'Report lost', 'organic_yandex', $reason, '2027-01-19 11:00:00', '2027-01-19 11:20:00'),
+		($reportPipeline, {$reportStages['won']}, 'Report paid', 'organic_yandex', NULL, FROM_UNIXTIME($openOffice), FROM_UNIXTIME($earlyCall)),
+		($reportPipeline, {$reportStages['lost']}, 'Report lost', 'organic_yandex', $reason, FROM_UNIXTIME($midday), FROM_UNIXTIME($lateCall)),
 		($reportPipeline, {$reportStages['new']}, 'Report open', NULL, NULL, '2027-01-19 23:59:59', NULL),
 		($reportPipeline, {$reportStages['new']}, 'Report before', '', NULL, '2027-01-18 23:59:59', NULL),
 		($reportPipeline, {$reportStages['new']}, 'Report after', '', NULL, '2027-01-20 00:00:00', NULL)");
@@ -294,7 +307,8 @@ try {
 		({$reportDeals['Report paid']}, 'refund', 50, 'paid', '2027-01-19 12:30:00'),
 		({$reportDeals['Report before']}, 'surcharge', 200, 'paid', '2027-01-19 13:15:00'),
 		({$reportDeals['Report paid']}, 'installment', 300, 'planned', '2027-01-19 14:00:00'),
-		({$reportDeals['Report paid']}, 'prepay', 450, 'paid', '2027-01-20 11:00:00')");
+		({$reportDeals['Report paid']}, 'prepay', 450, 'paid', '2027-01-20 11:00:00'),
+		({$reportDeals['Report paid']}, 'refund', 50, 'paid', '2027-02-01 11:00:00')");
 	$db->query("INSERT INTO oc_np_crm_task (deal_id, type, title, due_at, status, duration_min) VALUES
 		({$reportDeals['Report open']}, 'measure', 'Report visit', '2027-01-19 12:00:00', 'done', 30),
 		({$reportDeals['Report open']}, 'measure', 'Report visit', '2027-01-19 13:00:00', 'open', 60),
@@ -304,8 +318,18 @@ try {
 	verify($report['sources'][0]['source'] === 'organic_yandex' && (int)$report['sources'][0]['deals'] === 2
 		&& $report['reasons'][0]['name'] === 'Бюджет', 'Report groups deals by source and loss reason');
 	verify((int)$report['revenue'] === 1000, 'Revenue is by payment date, excluding plans and subtracting refunds');
+	$monthly = $crm->report('leader', $reportPipeline, $time, $time->modify('+1 month'));
+	verify(array_map('intval', array_column($monthly['revenue_by_month'], 'total', 'month')) === array('2027-01' => 1450, '2027-02' => -50)
+		&& (int)$monthly['revenue'] === 1400, 'Revenue includes the net sum for each month of the period');
 	verify((int)$report['calls']['recorded'] === 2 && (float)$report['calls']['average_minutes'] === 15.0
 		&& (int)$report['calls']['on_time'] === 1 && $report['sla_minutes'] == 15, 'First call average and SLA use recorded calls');
+	$friday = $time->modify('last friday')->setTime(17, 55);
+	$mondayCall = $time->modify('last monday')->setTime(9, 5);
+	$db->query("UPDATE oc_np_crm_deal SET created_at = FROM_UNIXTIME({$friday->getTimestamp()}),
+		first_call_at = FROM_UNIXTIME({$mondayCall->getTimestamp()}) WHERE deal_id = {$reportDeals['Report paid']}");
+	$weekend = $crm->report('leader', $reportPipeline, $friday, $time);
+	verify((int)$weekend['calls']['recorded'] === 2 && (float)$weekend['calls']['average_minutes'] === 15.0
+		&& (int)$weekend['calls']['on_time'] === 1, 'First call SLA excludes Friday evening and the weekend');
 	verify(count($report['visits']) === 1 && (int)$report['visits'][0]['minutes'] === 90 && (int)$report['visits'][0]['visits'] === 2,
 		'The crew report excludes canceled visits');
 	foreach (array('manager', 'field', 'accountant', '') as $denied) {

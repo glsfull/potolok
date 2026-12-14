@@ -49,8 +49,8 @@
       <dt>Всего</dt><dd data-crm-total>{{ report.total }}</dd>
       <dt>Успешные</dt><dd>{{ report.won }}</dd>
       <dt>Конверсия</dt><dd data-crm-conversion>{% if report.conversion is not null %}{{ report.conversion|number_format(1, ',', ' ') }}%{% else %}—{% endif %}</dd>
-      <dt>Первый звонок</dt><dd>Записан по {{ report.calls.recorded }} из {{ report.calls.total }} сделок{% if report.calls.average_minutes is not null %}, в среднем {{ report.calls.average_minutes|number_format(1, ',', ' ') }} мин{% endif %}.</dd>
-      {% if report.sla_minutes is not null %}<dt>Звонки по SLA</dt><dd>В пределах {{ report.sla_minutes|number_format(1, ',', ' ') }} календарных минут после создания сделки — {{ report.calls.on_time }} из {{ report.calls.recorded }} записанных.</dd>{% endif %}
+      <dt>Первый звонок</dt><dd>Записан по {{ report.calls.recorded }} из {{ report.calls.total }} сделок{% if report.calls.average_minutes is not null %}, в среднем {{ report.calls.average_minutes|number_format(1, ',', ' ') }} рабочих мин{% endif %}.</dd>
+      {% if report.sla_minutes is not null %}<dt>Звонки по SLA</dt><dd>В пределах {{ report.sla_minutes|number_format(1, ',', ' ') }} рабочих минут после создания сделки — {{ report.calls.on_time }} из {{ report.calls.recorded }} записанных. График пн–пт 9:00–18:00 МСК.</dd>{% endif %}
     </dl>
     <div class="row">
       <section class="col-md-4" aria-labelledby="report-stages">
@@ -74,6 +74,13 @@
     </div>
     <h2>Оплаты и выезды за период</h2>
     <p>Получено с учётом возвратов · <strong data-crm-revenue>{{ report.revenue|number_format(2, ',', ' ') }} ₽</strong>.</p>
+    {% if report.revenue_by_month %}
+    <table class="table table-condensed" aria-label="Оплаты по месяцам">
+      <thead><tr><th scope="col">Месяц</th><th scope="col">Сумма с учётом возвратов</th></tr></thead><tbody>
+        {% for item in report.revenue_by_month %}<tr><th scope="row"><time datetime="{{ item.month|e }}">{{ item.month|date('m.Y') }}</time></th><td>{{ item.total|number_format(2, ',', ' ') }} ₽</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
     <table class="table table-condensed" style="table-layout: fixed; overflow-wrap: anywhere">
       <thead><tr><th scope="col">Бригада</th><th scope="col">Вид выезда</th><th scope="col">Количество</th><th scope="col">Минуты по расписанию</th></tr></thead><tbody>
         {% for item in report.visits %}<tr><th scope="row">{{ item.name|default('Без бригады')|e }}</th><td>{{ item.type == 'measure' ? 'Замер' : 'Монтаж' }}</td><td>{{ item.visits }}</td><td>{{ item.minutes|default('—') }}</td></tr>{% else %}<tr><td colspan="4">Выездов за период нет.</td></tr>{% endfor %}
@@ -96,8 +103,14 @@
       <dt>Версия согласия</dt><dd>{{ deal.consent_pd_version|default('—')|e }}</dd>
       {% endif %}
       <dt>Адрес</dt><dd>{{ deal.address|default('—')|e }}</dd>
+      <dt>Первый звонок</dt><dd data-crm-first-call>{% if deal.first_call_moscow %}{{ deal.first_call_moscow|e }} МСК{% else %}—{% endif %}</dd>
       {% endif %}
     </dl>
+    {% if can_record_call %}
+    <form method="post" action="{{ deal_url }}" style="margin-bottom: 15px">
+      <button class="btn btn-default" name="action" value="first_call" type="submit">Записать первый звонок</button>
+    </form>
+    {% endif %}
     {% if deal.company_id or can_edit_company %}
     <section class="panel panel-default" aria-labelledby="np-crm-company-heading">
       <h2 class="panel-heading" id="np-crm-company-heading">Компания</h2>
