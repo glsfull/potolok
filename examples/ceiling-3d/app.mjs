@@ -180,6 +180,26 @@ function closeCard() {
 $('cardClose').addEventListener('click', closeCard);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('card').hidden) closeCard(); });
 
+function addPointList(card) {
+  const list = el('details', 'step__more');
+  list.append(el('summary'), el('ul', 'step__chips'));
+  card.querySelector('.step__card > p:not(.step__no)').after(list);
+  return list;
+}
+
+function showPointList(list, points, label) {
+  list.hidden = !points.length;
+  list.querySelector('summary').textContent = `${label} (${points.length})`;
+  list.querySelector('ul').replaceChildren(...points.map((point) => {
+    const item = el('li');
+    const button = el('button', `chip chip--${point.kind}`, { type: 'button', 'data-code': point.code });
+    button.textContent = point.title;
+    button.addEventListener('click', () => openCard(point, button));
+    item.append(button);
+    return item;
+  }));
+}
+
 // ---------- Тексты шагов (обычный HTML — индексируется) ----------
 const stepsBox = $('steps');
 const stepNodes = cfg.steps.map((s, i) => {
@@ -249,9 +269,14 @@ function watchScroll(section, { onStep, onProgress = () => {}, onVisibility = ()
     if (i === current) return;
     current = i;
     document.documentElement.dataset.step = cfg.steps[i].id; // для автотестов и скриншотов
-    stepNodes.forEach((node, k) => node.classList.toggle('is-active', k === i));
+    stepNodes.forEach((node, k) => {
+      node.classList.toggle('is-active', k === i);
+      node.inert = k !== i;
+    });
     dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
-    $('textures').classList.toggle('is-visible', cfg.steps[i].id === 'canvas');
+    const showTextures = cfg.steps[i].id === 'canvas';
+    $('textures').classList.toggle('is-visible', showTextures);
+    $('textures').inert = !showTextures;
     onStep(i);
     tracker.step(i, n);
   };
@@ -299,9 +324,7 @@ function startPhoto() {
 
     // Карточка шага: список точек вне кадра и — для узлов в разрезе — ссылка на 3D-схему.
     const card = stepNodes[i].querySelector('.step__card');
-    const more = el('details', 'step__more');
-    more.innerHTML = '<summary></summary><ul class="step__chips"></ul>';
-    card.querySelector('.step__card > p:not(.step__no)').after(more);
+    const more = addPointList(card);
     if (sectionOfStep(s)) {
       const a = el('a', 'step__scheme', { href: `?mode=3d#step-${s.id}` });
       a.innerHTML = `<img src="${posterUrl(s.id)}" width="96" height="60" alt="" loading="lazy" decoding="async"><span>Узел в разрезе — <b>3D-схема</b></span>`;
@@ -346,17 +369,7 @@ function startPhoto() {
         buttons.forEach((b, k) => placeButton(b, pts[k]));
         if (!pts.some((pt) => pt.visible)) off.push(h);
       }
-      const list = [...off, ...L.rest];
-      L.more.hidden = !list.length;
-      L.more.querySelector('summary').textContent = `Ещё на этом шаге (${list.length})`;
-      L.more.querySelector('ul').replaceChildren(...list.map((h) => {
-        const li = el('li');
-        const b = el('button', `chip chip--${h.kind}`, { type: 'button', 'data-code': h.code });
-        b.textContent = h.title;
-        b.addEventListener('click', () => openCard(h, b));
-        li.append(b);
-        return li;
-      }));
+      showPointList(L.more, [...off, ...L.rest], 'Ещё на этом шаге');
     }
   };
 
@@ -395,7 +408,9 @@ function start2d(why) {
     const cam = stepCamera(s);
     const view = { fov: cam.fov, aspect: POSTER_ASPECT, shiftX: 0, shiftY: 0 };
     const pose = cameraPose(cam);
-    for (const h of hotspotsForStep(cfg, s.id)) {
+    const points = hotspotsForStep(cfg, s.id);
+    showPointList(addPointList(node.querySelector('.step__card')), points, 'Все точки шага');
+    for (const h of points) {
       const pts = hotspotPoints(cfg.room, h, cam.explode);
       hotspotButtons(h).forEach((b, k) => {
         placeButton(b, projectPoint(pose, view, pts[k]));
@@ -458,6 +473,10 @@ async function start3d() {
     return;
   }
   room.setTexture(texture);
+  cfg.steps.forEach((step, index) => {
+    const card = stepNodes[index].querySelector('.step__card');
+    showPointList(addPointList(card), hotspotsForStep(cfg, step.id), 'Все точки шага');
+  });
 
   // Сдвиг кадра: на компьютере сцена смещается вправо от карточки шага, на телефоне — вверх над ней.
   const layout = () => {
