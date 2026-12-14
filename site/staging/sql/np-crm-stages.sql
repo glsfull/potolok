@@ -8,6 +8,16 @@ PREPARE np_crm_stage_data FROM @np_crm_stage_data_sql;
 EXECUTE np_crm_stage_data;
 DEALLOCATE PREPARE np_crm_stage_data;
 
+SET @np_crm_first_call_sql = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = REPLACE('`oc_np_crm_deal`', '`', '') AND COLUMN_NAME = 'first_call_notified_at'),
+  'SET @np_crm_first_call_sql = NULL',
+  'ALTER TABLE `oc_np_crm_deal` ADD COLUMN first_call_notified_at DATETIME NULL AFTER first_call_at'
+);
+PREPARE np_crm_first_call FROM @np_crm_first_call_sql;
+EXECUTE np_crm_first_call;
+DEALLOCATE PREPARE np_crm_first_call;
+
 SET @np_crm_payment_request_sql = IF(
   EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
     AND TABLE_NAME = REPLACE('`oc_np_crm_payment`', '`', '') AND COLUMN_NAME = 'request_key'),

@@ -473,6 +473,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_deal` (
   `lost_reason_id`   INT UNSIGNED NULL,
   `lost_reason`      VARCHAR(255) NULL COMMENT 'Комментарий к причине провала',
   `first_call_at`    DATETIME     NULL COMMENT 'Первый звонок клиенту: SLA и отчёт «скорость первого звонка»',
+  `first_call_notified_at` DATETIME NULL COMMENT 'Руководитель получил уведомление о просрочке первого звонка',
   `stage_changed_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Вход на текущий этап: контроль SLA этапа',
   `stage_data`       JSON         NULL COMMENT 'Данные для обязательных полей этапов',
   `closed_at`        DATETIME     NULL,

@@ -1,20 +1,22 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
       {% if role != 'accountant' %}<a class="btn btn-default" href="{{ calendar }}">Календарь</a>{% endif %}
       {% if reports %}<a class="btn btn-default" href="{{ reports }}">Отчёты</a>{% endif %}
+      {% if call_alerts_url %}<a class="btn btn-default" href="{{ call_alerts_url }}">Первые звонки</a>{% endif %}
       {% if stages_url %}<a class="btn btn-default" href="{{ stages_url }}">Этапы воронки</a>{% endif %}
-      {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Группы CRM</a>{% endif %}
+      {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Настройки CRM</a>{% endif %}
       {% if document_settings %}<a class="btn btn-default" href="{{ document_settings }}">Реквизиты документов</a>{% endif %}
     </p>
   </div></div>
   <div class="container-fluid">
     {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
     {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
+    {% if overdue_call_alert %}<p class="alert alert-warning" role="status"><a href="{{ call_alerts_url }}">Есть просроченные первые звонки.</a></p>{% endif %}
 
     {% if mode == 'document_settings' %}
     <form method="post" action="{{ document_settings }}">
@@ -43,8 +45,26 @@
         </select>
       </div>
       {% endfor %}
-      <button class="btn btn-primary" type="submit">Сохранить группы</button>
+      <div class="form-group">
+        <label for="np-crm-call-email">Почта руководителя для уведомлений о звонках</label>
+        <input class="form-control" id="np-crm-call-email" name="first_call_email" type="email" maxlength="254" value="{{ first_call_email|e }}" autocomplete="off" aria-describedby="np-crm-call-email-help">
+        <p class="help-block" id="np-crm-call-email-help">При запуске очереди на этот адрес уходит уведомление с номером сделки. Если поле пустое, просрочки видны в CRM.</p>
+      </div>
+      <button class="btn btn-primary" type="submit">Сохранить настройки</button>
     </form>
+
+    {% elseif mode == 'call_alerts' %}
+    <p>Первые звонки по открытым сделкам. Срок считается в рабочие дни с 09:00 до 18:00 МСК.</p>
+    {% if call_alerts %}
+    <ul class="list-group">
+      {% for alert in call_alerts %}
+      <li class="list-group-item"><a href="{{ alert.href }}">Сделка №{{ alert.deal_id }}</a> · {{ alert.pipeline_name|e }}<br>
+        Создана {{ alert.created_moscow|e }} МСК · {{ alert.working_minutes }} рабочих мин при сроке {{ alert.sla_minutes|number_format(1, ',', ' ') }} мин</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Просроченных звонков нет.</p>{% endif %}
+    {% if call_alerts_previous %}<a class="btn btn-default" href="{{ call_alerts_previous }}">Предыдущая</a>{% endif %}
+    {% if call_alerts_next %}<a class="btn btn-default" href="{{ call_alerts_next }}">Следующая</a>{% endif %}
 
     {% elseif mode in ['board', 'stages'] %}
     {% include 'extension/module/np_crm_pipeline.twig' %}

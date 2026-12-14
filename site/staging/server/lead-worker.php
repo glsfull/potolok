@@ -24,7 +24,8 @@ try {
 	$config = new Config();
 	$config->set('config_url', HTTP_SERVER);
 	foreach ($db->query("SELECT `key`, value FROM `" . DB_PREFIX . "setting` WHERE store_id = 0 AND serialized = 0
-		AND (LEFT(`key`, 8) = 'np_lead_' OR LEFT(`key`, 12) = 'config_mail_') ORDER BY setting_id")->rows as $setting) {
+		AND (LEFT(`key`, 8) = 'np_lead_' OR LEFT(`key`, 12) = 'config_mail_' OR `key` = 'module_np_crm_first_call_email')
+		ORDER BY setting_id")->rows as $setting) {
 		$config->set($setting['key'], $setting['value']);
 	}
 	if ($config->get('np_lead_queue_status')) {
@@ -35,9 +36,19 @@ try {
 	exit(1);
 }
 
+$reminderFailed = false;
 try {
 	\Np\CrmReminder::sendDue($db, $config);
 } catch (Throwable $e) {
-	fwrite(STDERR, "Не удалось отправить напоминание CRM. Повтор при следующем запуске.\n");
-	exit(1);
+	fwrite(STDERR, "Не удалось отправить напоминание о выезде CRM. Повтор при следующем запуске.\n");
+	$reminderFailed = true;
 }
+try {
+	// SQL дат создания сделок использует UTC, как веб-приложение ocStore на стенде.
+	$db->query("SET time_zone = '+00:00'");
+	\Np\CrmReminder::sendFirstCalls($db, $config);
+} catch (Throwable $e) {
+	fwrite(STDERR, "Не удалось отправить уведомление о первом звонке CRM. Повтор при следующем запуске.\n");
+	$reminderFailed = true;
+}
+exit($reminderFailed ? 1 : 0);

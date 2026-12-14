@@ -4,6 +4,9 @@ use Np\CrmStage;
 use Np\CrmPayment;
 use Np\CrmDocument;
 use Np\CrmConversions;
+use Np\CrmSchedule;
+
+require_once DIR_SYSTEM . 'library/np/crmschedule.php';
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
@@ -58,9 +61,9 @@ class ModelExtensionModuleNpCrm extends Model {
 		$scope = $this->dealsScope($role);
 		$stages = array_column($this->pipelineStages($pipeline), null, 'stage_id');
 		$prefix = DB_PREFIX;
-		$localNow = "TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(), '1970-01-01 03:00:00')";
-		$localStage = "TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.stage_changed_at), '1970-01-01 03:00:00')";
-		$elapsed = $this->workingSeconds($localNow) . ' - ' . $this->workingSeconds($localStage);
+		$localNow = CrmSchedule::moscowTime('UNIX_TIMESTAMP()');
+		$localStage = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.stage_changed_at)');
+		$elapsed = CrmSchedule::workingSeconds($localNow) . ' - ' . CrmSchedule::workingSeconds($localStage);
 		$rows = $this->db->query("SELECT d.deal_id, d.stage_id, d.amount, CASE
 			WHEN s.sla_hours IS NOT NULL THEN $elapsed > s.sla_hours * 3600
 			WHEN s.code = 'measure_scheduled' THEN d.measure_at < $localNow
@@ -734,15 +737,16 @@ class ModelExtensionModuleNpCrm extends Model {
 		$revenueTotal = array_pop($revenue)['total'] ?? 0;
 		$sla = $this->db->query("SELECT sla_hours FROM `{$prefix}np_crm_stage` WHERE pipeline_id = $id AND active = 1
 			ORDER BY sort, stage_id LIMIT 1")->row;
-		$slaSeconds = isset($sla['sla_hours']) ? (int)round((float)$sla['sla_hours'] * 3600) : 'NULL';
-		$callSeconds = $this->workingSeconds('call_local') . ' - ' . $this->workingSeconds('lead_local');
+		$slaSeconds = isset($sla['sla_hours']) ? (int)round((float)$sla['sla_hours'] * 3600) : CrmSchedule::DEFAULT_FIRST_CALL_SECONDS;
+		$callSeconds = CrmSchedule::workingSeconds('call_local') . ' - ' . CrmSchedule::workingSeconds('lead_local');
+		$leadTime = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.created_at)');
+		$callTime = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.first_call_at)');
 		$calls = $this->db->query("SELECT COUNT(*) AS total,
 			COUNT(CASE WHEN $callSeconds >= 0 THEN 1 END) AS recorded,
 			ROUND(AVG(CASE WHEN $callSeconds >= 0 THEN $callSeconds END) / 60, 1) AS average_minutes,
 			COUNT(CASE WHEN $callSeconds BETWEEN 0 AND $slaSeconds THEN 1 END) AS on_time
-			FROM (SELECT TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.created_at), '1970-01-01 03:00:00') AS lead_local,
-				CASE WHEN d.first_call_at >= d.created_at THEN
-					TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.first_call_at), '1970-01-01 03:00:00') END AS call_local
+			FROM (SELECT $leadTime AS lead_local,
+				CASE WHEN d.first_call_at >= d.created_at THEN $callTime END AS call_local
 				FROM `{$prefix}np_crm_deal` d WHERE $cohort) calls")->row;
 		$visits = $this->db->query("SELECT c.name, t.type, COUNT(*) AS visits, SUM(t.duration_min) AS minutes
 			FROM `{$prefix}np_crm_task` t JOIN `{$prefix}np_crm_deal` d ON d.deal_id = t.deal_id
@@ -755,16 +759,12 @@ class ModelExtensionModuleNpCrm extends Model {
 		$won = array_sum(array_column(array_filter($stages, static function ($stage) { return $stage['is_won']; }), 'deals'));
 		return array('total' => $total, 'won' => $won, 'conversion' => $total > 0 ? round($won / $total * 100, 1) : null,
 			'stages' => $stages, 'sources' => $sources, 'reasons' => $reasons, 'revenue' => $revenueTotal, 'revenue_by_month' => $revenue,
-			'calls' => $calls, 'sla_minutes' => $slaSeconds === 'NULL' ? null : $slaSeconds / 60, 'visits' => $visits);
+			'calls' => $calls, 'sla_minutes' => $slaSeconds / 60, 'visits' => $visits);
 	}
 
-	private function workingSeconds($time) {
-		// Business hours agreed in Q16: Monday–Friday, 09:00–18:00 Moscow time.
-		// Count complete weeks, completed workdays and today's elapsed working seconds.
-		$weekday = "WEEKDAY($time)";
-		$week = "TO_DAYS(DATE_SUB(DATE($time), INTERVAL $weekday DAY)) DIV 7";
-		return "(($week) * 162000 + LEAST($weekday, 5) * 32400
-			+ CASE WHEN $weekday < 5 THEN LEAST(32400, GREATEST(TIME_TO_SEC(TIME($time)) - 32400, 0)) ELSE 0 END)";
+	public function overdueFirstCalls($role, int $limit, int $offset = 0): array {
+		return in_array($role, array('admin', 'leader'), true)
+			? CrmSchedule::overdueFirstCalls($this->db, time(), $limit, $offset) : array();
 	}
 
 	public function getDeal($role, $id) {

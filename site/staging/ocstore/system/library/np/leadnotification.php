@@ -18,8 +18,8 @@ class NpLeadNotification {
 		return trim((string)$config->get('np_lead_email_from')) ?: self::DEFAULT_EMAIL_FROM;
 	}
 
-	public static function email($config, array $letter) {
-		$to = self::emailTo($config);
+	public static function email($config, array $letter, ?string $recipient = null) {
+		$to = $recipient ?? self::emailTo($config);
 		$from = self::emailFrom($config);
 		if (!filter_var($to, FILTER_VALIDATE_EMAIL) || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
 			throw new RuntimeException('Invalid lead email address');

@@ -3,8 +3,40 @@
 namespace Np;
 
 require_once __DIR__ . '/leadnotification.php';
+require_once __DIR__ . '/crmschedule.php';
 
 final class CrmReminder {
+	public static function sendFirstCalls($db, $config, ?callable $send = null, ?int $now = null): int {
+		$recipient = trim((string)$config->get('module_np_crm_first_call_email'));
+		if ($recipient === '') {
+			return 0;
+		}
+		$send = $send ?? array(NpLeadNotification::class, 'email');
+		$lock = hash('sha224', DB_DATABASE . ':' . DB_PREFIX . ':np_crm_first_call');
+		if (!(int)$db->query("SELECT GET_LOCK('$lock', 0) AS acquired")->row['acquired']) {
+			return 0;
+		}
+		$deals = DB_PREFIX . 'np_crm_deal';
+		$count = 0;
+		try {
+			foreach (CrmSchedule::overdueFirstCalls($db, $now ?? time(), 6, 0, true) as $row) {
+				$id = (int)$row['deal_id'];
+				if (!$db->query("SELECT 1 FROM $deals WHERE deal_id = $id AND is_closed = 0 AND first_call_at IS NULL")->num_rows) {
+					continue;
+				}
+				$send($config, array(
+					'subject' => "Просрочен первый звонок по сделке №$id",
+					'text' => "В CRM истёк срок первого звонка по сделке №$id. Откройте раздел «Первые звонки» в CRM."
+				), $recipient);
+				$db->query("UPDATE $deals SET first_call_notified_at = UTC_TIMESTAMP() WHERE deal_id = $id");
+				$count++;
+			}
+		} finally {
+			$db->query("DO RELEASE_LOCK('$lock')");
+		}
+		return $count;
+	}
+
 	public static function sendDue($db, $config, ?callable $send = null): int {
 		if (!(int)$config->get('np_lead_telegram_status')) {
 			return 0;

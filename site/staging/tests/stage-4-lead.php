@@ -452,6 +452,44 @@ try {
 		&& !$crm->offlineConversions('leader', $reportPipeline, 'client_id', $tomorrow, $tomorrow),
 		'Conversion exports are scoped to supervisors and subsequent periods omit repeated transitions');
 
+	$moscow = new DateTimeZone('Europe/Moscow');
+	$slaStart = (new DateTimeImmutable('2025-03-07 17:55:00', $moscow))->getTimestamp();
+	$slaBoundary = (new DateTimeImmutable('2025-03-10 09:10:00', $moscow))->getTimestamp();
+	$db->query("INSERT INTO oc_np_crm_pipeline SET code = 'sla_fixture', name = 'Test first call alerts'");
+	$slaPipeline = $db->getLastId();
+	$db->query("INSERT INTO oc_np_crm_stage (pipeline_id, code, name, sort) VALUES ($slaPipeline, 'new', 'Новая', 10)");
+	$slaStage = $db->getLastId();
+	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, created_at, first_call_at, is_closed) VALUES
+		($slaPipeline, $slaStage, 'SLA fixture uncalled', FROM_UNIXTIME($slaStart), NULL, 0),
+		($slaPipeline, $slaStage, 'SLA fixture called', FROM_UNIXTIME($slaStart), FROM_UNIXTIME($slaBoundary), 0),
+		($slaPipeline, $slaStage, 'SLA fixture closed', FROM_UNIXTIME($slaStart), NULL, 1)");
+	$slaDeal = (int)$db->query("SELECT deal_id FROM oc_np_crm_deal WHERE pipeline_id = $slaPipeline AND title = 'SLA fixture uncalled'")->row['deal_id'];
+	$overdueAt = $slaBoundary + 1;
+	$overdue = Np\CrmSchedule::overdueFirstCalls($db, $overdueAt, 10);
+	verify(!Np\CrmSchedule::overdueFirstCalls($db, $slaBoundary, 10) && count($overdue) === 1
+		&& (int)$overdue[0]['deal_id'] === $slaDeal && (float)$overdue[0]['sla_minutes'] === 15.0,
+		'First call falls overdue after 15 working minutes spanning the weekend, only when open and uncalled');
+	verify(!$crm->overdueFirstCalls('manager', 10) && Np\CrmReminder::sendFirstCalls($db, $config, null, $overdueAt) === 0,
+		'First-call alerts are supervisor-only, with email disabled unless a recipient is configured');
+	$leaderEmail = new class {
+		public function get($key) { return $key === 'module_np_crm_first_call_email' ? 'leader@example.test' : null; }
+	};
+	try {
+		Np\CrmReminder::sendFirstCalls($db, $leaderEmail, static function () {
+			throw new RuntimeException('SLA transport failure fixture');
+		}, $overdueAt);
+		throw new LogicException('Failed transport should leave the alert pending');
+	} catch (RuntimeException $exception) {
+		verify($exception->getMessage() === 'SLA transport failure fixture', 'SLA transport failure reported');
+	}
+	$sendSlaAlert = static function ($config, $letter, $recipient) use ($slaDeal) {
+		verify($recipient === 'leader@example.test' && strpos($letter['text'], "№$slaDeal") !== false
+			&& strpos($letter['text'], 'fixture') === false, 'SLA email sends only the deal ID to the configured leader');
+	};
+	verify(Np\CrmReminder::sendFirstCalls($db, $leaderEmail, $sendSlaAlert, $overdueAt) === 1
+		&& Np\CrmReminder::sendFirstCalls($db, $leaderEmail, $sendSlaAlert, $overdueAt) === 0,
+		'An undelivered alert is retried and a delivered alert is skipped on future runs');
+
 	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, amount, address) VALUES
 		($reportPipeline, {$reportStages['new']}, 'Payment fixture one', 100.10, 'Проверочный адрес'),
 		($reportPipeline, {$reportStages['new']}, 'Payment fixture two', 210.20, 'Проверочный адрес'),

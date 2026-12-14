@@ -43,7 +43,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		}
 		$supervisor = in_array($role, array('admin', 'leader'), true);
-		if (in_array($mode, array('reports', 'stages', 'crews'), true) && !$supervisor) {
+		if (in_array($mode, array('reports', 'stages', 'crews', 'call_alerts'), true) && !$supervisor) {
 			$this->fail('403 Forbidden', 'Раздел доступен администратору и руководителю продаж.');
 			return;
 		}
@@ -62,6 +62,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'board_url' => $this->url('section=board'),
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
+			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
 			'stages_url' => $supervisor ? $this->url('section=stages') : '',
 			'crews_url' => $supervisor ? $this->url('section=crews') : '',
 			'settings' => $this->url('section=settings'),
@@ -70,7 +71,24 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'crm_route' => self::ROUTE,
 			'error' => ''
 		);
-		if ($mode === 'document_settings') {
+		if ($supervisor && in_array($mode, array('', 'board'), true)) {
+			$data['overdue_call_alert'] = (bool)$crm->overdueFirstCalls($role, 1);
+		}
+		if ($mode === 'call_alerts') {
+			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
+			$data['call_alerts'] = $crm->overdueFirstCalls($role, 51, ($page - 1) * 50);
+			if (count($data['call_alerts']) > 50) {
+				array_pop($data['call_alerts']);
+				$data['call_alerts_next'] = $data['call_alerts_url'] . '&page=' . ($page + 1);
+			}
+			if ($page > 1) {
+				$data['call_alerts_previous'] = $data['call_alerts_url'] . '&page=' . ($page - 1);
+			}
+			foreach ($data['call_alerts'] as &$alert) {
+				$alert['href'] = $this->url('section=deal&deal_id=' . (int)$alert['deal_id']);
+			}
+			unset($alert);
+		} elseif ($mode === 'document_settings') {
 			if ($role !== 'admin') {
 				$this->fail('403 Forbidden', 'Реквизиты документов доступны администратору.');
 				return;
@@ -580,6 +598,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$data['groups'] = $this->model_user_user_group->getUserGroups();
 		$data['roles'] = self::ROLES;
 		$data['mapping'] = (array)$this->config->get('module_np_crm_groups');
+		$data['first_call_email'] = (string)$this->config->get('module_np_crm_first_call_email');
 		if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST') {
 			return;
 		}
@@ -599,9 +618,17 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['error'] = 'У вашей роли нет прав редактирования.';
 			return;
 		}
-		$this->model_setting_setting->editSetting('module_np_crm', array('module_np_crm_groups' => $mapping));
+		$email = $this->request->post['first_call_email'] ?? $data['first_call_email'];
+		if (!is_string($email) || (trim($email) !== '' && !filter_var(trim($email), FILTER_VALIDATE_EMAIL))) {
+			$data['error'] = 'Укажите действительный адрес руководителя продаж.';
+			return;
+		}
+		$data['first_call_email'] = trim($email);
+		$this->model_setting_setting->editSetting('module_np_crm', array(
+			'module_np_crm_groups' => $mapping, 'module_np_crm_first_call_email' => $data['first_call_email']
+		));
 		$data['mapping'] = $mapping;
-		$this->session->data['np_crm_saved'] = 'Группы сохранены.';
+		$this->session->data['np_crm_saved'] = 'Настройки CRM сохранены.';
 	}
 
 	private function completeVisit($role, $id) {
