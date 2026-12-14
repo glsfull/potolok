@@ -35,5 +35,6 @@ FROM (
   SELECT 'np_seo_information' code, 'catalog/view/information/information/before' event_trigger
   UNION ALL SELECT 'np_seo_contact', 'catalog/view/information/contact/before'
   UNION ALL SELECT 'np_seo_article', 'catalog/view/blog/article/before'
+  UNION ALL SELECT 'np_seo_sitemap', 'catalog/view/information/np_sitemap/before'
 ) config
 WHERE NOT EXISTS (SELECT 1 FROM `oc_event` existing WHERE existing.code = config.code);

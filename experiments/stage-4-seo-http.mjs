@@ -59,6 +59,20 @@ test('rendered metadata is valid JSON and uses the visible service and contacts'
   const contact = await graph('kontakty/?utm_source=stage4');
   assert(contact.types.has('HomeAndConstructionBusiness'));
   assert(contact.html.includes(`<link href="${new URL('kontakty/', base).href}" rel="canonical"`));
+  assert.equal(contact.types.get('BreadcrumbList').itemListElement.at(-1).item, new URL('kontakty/', base).href);
+});
+
+test('service offers use the current calculator prices for second levels and light lines', { skip: !basicFile }, async () => {
+  const response = await fetchPage('index.php?route=api/np/calculator');
+  assert.equal(response.status, 200);
+  const { pricing } = await response.json();
+  for (const [path, item] of [['dvuhurovnevye/', 'secondLevelM'], ['so-svetovymi-liniyami/', 'lightLineM']]) {
+    const { types } = await graph(path);
+    const price = types.get('Service').offers.priceSpecification;
+    assert.equal(price.price, pricing.items[item].price);
+    assert.equal(price.priceCurrency, 'RUB');
+    assert.equal(price.unitText, 'пог. м');
+  }
 });
 
 test('published article metadata describes the visible article', { skip: !fixtureArticle }, async () => {

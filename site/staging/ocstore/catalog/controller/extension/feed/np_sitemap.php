@@ -37,6 +37,10 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 			'header' => $this->load->controller('common/header'),
 			'footer' => $this->load->controller('common/footer'),
 			'base' => $this->base(),
+			'breadcrumbs' => array(
+				array('text' => 'Главная', 'href' => $this->base()),
+				array('text' => 'Карта сайта', 'href' => $this->base() . self::HTML_PATH),
+			),
 			'sections' => array(
 				'Страницы' => iterator_to_array($this->pages(false)),
 				'Потолки и услуги' => iterator_to_array($this->pages(true)),

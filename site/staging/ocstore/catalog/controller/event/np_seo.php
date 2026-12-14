@@ -2,8 +2,8 @@
 class ControllerEventNpSeo extends Controller {
 	private const SERVICE_PRICES = array(
 		11 => 'canvas.matte', 12 => 'canvas.satin', 13 => 'canvas.glossy', 14 => 'canvas.descor',
-		15 => 'profile.floating', 16 => 'profile.shadow', 17 => 'items.secondLevelLitM',
-		18 => 'items.lightLineM', 19 => 'profile.seamless'
+		15 => 'profile.floating', 16 => 'profile.shadow', 17 => 'item.secondLevelM',
+		18 => 'item.lightLineM', 19 => 'profile.seamless'
 	);
 
 	public function normalize(&$route, &$args) {
@@ -80,6 +80,14 @@ class ControllerEventNpSeo extends Controller {
 				$parameters['page'] = $page;
 			}
 			$canonical = $this->urlValue($this->url->link($requestRoute, http_build_query($parameters), true));
+			if ($canonical !== '') {
+				$crumbs = array(array('text' => 'Главная', 'href' => $base));
+				if ($requestRoute === 'blog/category') {
+					$crumbs[] = array('text' => 'Блог', 'href' => $this->url->link('blog/latest', '', true));
+				}
+				$crumbs[] = array('text' => $data['title'], 'href' => $canonical);
+				$data['np_seo_graph'] = $this->encode(array($this->breadcrumbList($this->breadcrumbs($crumbs))));
+			}
 		}
 		if ($canonical !== '') {
 			$data['og_url'] = $canonical;
@@ -95,21 +103,12 @@ class ControllerEventNpSeo extends Controller {
 
 	public function page(&$route, &$data) {
 		$nodes = array();
-		$breadcrumbs = array();
-		foreach ($data['breadcrumbs'] ?? array() as $crumb) {
-			$name = trim(html_entity_decode(strip_tags($crumb['text']), ENT_QUOTES, 'UTF-8'));
-			$url = $this->urlValue($crumb['href']);
-			if (!$breadcrumbs && $name === '') {
-				$name = 'Главная';
-				$url = $this->base();
-			}
-			if ($name !== '' && $url !== '') {
-				$breadcrumbs[] = array('@type' => 'ListItem', 'position' => count($breadcrumbs) + 1,
-					'name' => $name, 'item' => $url);
-			}
-		}
+		$breadcrumbs = $this->breadcrumbs($data['breadcrumbs'] ?? array());
 		if (count($breadcrumbs) >= 2) {
-			$nodes[] = array('@type' => 'BreadcrumbList', 'itemListElement' => $breadcrumbs);
+			if ($route === 'information/contact' && ($canonical = $this->contactCanonical())) {
+				$breadcrumbs[count($breadcrumbs) - 1]['item'] = $canonical;
+			}
+			$nodes[] = $this->breadcrumbList($breadcrumbs);
 		}
 		$last = end($breadcrumbs);
 		$id = (int)($this->request->get['information_id'] ?? 0);
@@ -126,6 +125,27 @@ class ControllerEventNpSeo extends Controller {
 		if ($nodes) {
 			$data['np_seo_graph'] = $this->encode($nodes);
 		}
+	}
+
+	private function breadcrumbs(array $items) {
+		$breadcrumbs = array();
+		foreach ($items as $crumb) {
+			$name = trim(html_entity_decode(strip_tags($crumb['text']), ENT_QUOTES, 'UTF-8'));
+			$url = $this->urlValue($crumb['href']);
+			if (!$breadcrumbs && $name === '') {
+				$name = 'Главная';
+				$url = $this->base();
+			}
+			if ($name !== '' && $url !== '') {
+				$breadcrumbs[] = array('@type' => 'ListItem', 'position' => count($breadcrumbs) + 1,
+					'name' => $name, 'item' => $url);
+			}
+		}
+		return $breadcrumbs;
+	}
+
+	private function breadcrumbList(array $breadcrumbs) {
+		return array('@type' => 'BreadcrumbList', 'itemListElement' => $breadcrumbs);
 	}
 
 	private function organization() {
