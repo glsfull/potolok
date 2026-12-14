@@ -55,6 +55,20 @@ class ModelCatalogNpPortfolio extends Model {
 			WHERE r.project_id = p.project_id AND f.project_id = $id AND r.entity_type IN ('ceiling_page', 'room_page'))"), 4, 0, $choices);
 	}
 
+	public function nearStation(int $region): array {
+		return $region > 0 ? $this->cards(array("p.region_id = $region"), 3, 0, null) : array();
+	}
+
+	public function withLinks(array $projects): array {
+		$base = rtrim($this->config->get('config_ssl') ?: $this->config->get('config_url'), '/') . '/';
+		foreach ($projects as &$project) {
+			$project['url'] = $base . Portfolio::PATH . $project['slug'] . '/';
+			$project['cover'] = Portfolio::file($project['image'])
+				? $base . 'index.php?route=information/np_portfolio/photo&image_id=' . (int)$project['image_id'] . '&size=thumb' : '';
+		}
+		return $projects;
+	}
+
 	public function project(string $slug): array {
 		$prefix = DB_PREFIX;
 		$slug = $this->db->escape($slug);

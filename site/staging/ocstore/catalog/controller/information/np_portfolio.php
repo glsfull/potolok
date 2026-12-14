@@ -52,7 +52,7 @@ class ControllerInformationNpPortfolio extends Controller {
 			return $this->notFound();
 		}
 		$next = count($projects) > Portfolio::PAGE_SIZE;
-		$projects = $this->galleryCards(array_slice($projects, 0, Portfolio::PAGE_SIZE));
+		$projects = $this->model_catalog_np_portfolio->withLinks(array_slice($projects, 0, Portfolio::PAGE_SIZE));
 		$canonical = $filtered ? $catalog : $url;
 		if ($page > 1 && !$filtered) {
 			$breadcrumbs[] = array('name' => 'Страница ' . $page, 'url' => $canonical);
@@ -103,7 +103,7 @@ class ControllerInformationNpPortfolio extends Controller {
 			return;
 		}
 		$this->setup();
-		$data['np_portfolio_cards'] = $this->galleryCards($this->model_catalog_np_portfolio->featured($id));
+		$data['np_portfolio_cards'] = $this->model_catalog_np_portfolio->withLinks($this->model_catalog_np_portfolio->featured($id));
 	}
 
 	private function detail(array $project, string $canonical, array $breadcrumbs, array $choices) {
@@ -134,7 +134,7 @@ class ControllerInformationNpPortfolio extends Controller {
 			'estimate' => is_string($estimate) ? $estimate : '', 'video' => Review::providerUrl($project['video_url'], 'video'),
 			'calc' => $base . ($preset ? '?' . http_build_query($preset, '', '&', PHP_QUERY_RFC3986) : '') . '#calc',
 			'reviews' => $this->model_catalog_np_portfolio->reviews($id),
-			'projects' => $this->galleryCards($this->model_catalog_np_portfolio->related($id, $choices))
+			'projects' => $this->model_catalog_np_portfolio->withLinks($this->model_catalog_np_portfolio->related($id, $choices))
 		));
 	}
 
@@ -153,15 +153,6 @@ class ControllerInformationNpPortfolio extends Controller {
 			'breadcrumbs' => $breadcrumbs,
 			'np_seo_graph' => json_encode($graph, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
 		)));
-	}
-
-	private function galleryCards(array $projects): array {
-		$base = $this->base() . Portfolio::PATH;
-		foreach ($projects as &$project) {
-			$project['url'] = $base . $project['slug'] . '/';
-			$project['cover'] = Portfolio::file($project['image']) ? $this->photoUrl((int)$project['image_id']) . '&size=thumb' : '';
-		}
-		return $projects;
 	}
 
 	private function photoUrl(int $id): string {

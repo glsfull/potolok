@@ -20,12 +20,11 @@ class ControllerInformationNpMetro extends Controller {
 			return $this->response->redirect($canonical . ($query !== '' ? '?' . $query : ''), 301);
 		}
 
-		$stationId = $this->request->get['station'] ?? '';
-		$stationId = is_string($stationId) && ctype_digit($stationId) ? (int)$stationId : 0;
+		$stationId = $this->stationId();
 		$lines = array();
 		$selected = null;
 		$prefix = DB_PREFIX;
-		$rows = $this->db->query("SELECT station_id, `system`, line_no, line_name, line_color, name, travel_min, visit_days
+		$rows = $this->db->query("SELECT station_id, `system`, line_no, line_name, line_color, name, travel_min, visit_days, region_id
 			FROM `{$prefix}np_metro_station` WHERE active = 1
 			ORDER BY FIELD(`system`, 'metro', 'mck', 'mcd'), CAST(line_no AS UNSIGNED), line_no, sort, station_id")->rows;
 		foreach ($rows as $row) {
@@ -68,8 +67,35 @@ class ControllerInformationNpMetro extends Controller {
 			'header' => $this->load->controller('common/header'), 'footer' => $this->load->controller('common/footer'),
 			'base' => $this->base(), 'title' => $title, 'canonical' => $canonical,
 			'modes' => array('metro' => 'Метро', 'mck' => 'МЦК', 'mcd' => 'МЦД'), 'lines' => $lines, 'selected' => $selected,
+			'projects' => $this->nearby((int)($selected['region_id'] ?? 0)),
 			'faq' => $faq, 'structured' => json_encode($structured, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)
 		)));
+	}
+
+	public function projects() {
+		$prefix = DB_PREFIX;
+		$station = $this->stationId();
+		$region = $station ? $this->db->query("SELECT region_id FROM `{$prefix}np_metro_station`
+			WHERE station_id = $station AND active = 1")->row : array();
+		$projects = $this->nearby((int)($region['region_id'] ?? 0));
+		$html = $projects ? $this->load->view('np/project_cards', array('projects' => $projects)) : '';
+		$this->response->addHeader('Content-Type: application/json; charset=utf-8');
+		$this->response->setOutput(json_encode(array('html' => $html), JSON_UNESCAPED_UNICODE));
+	}
+
+	private function nearby(int $region): array {
+		if (!$region) {
+			return array();
+		}
+		require_once DIR_SYSTEM . 'library/np/portfolio.php';
+		$this->load->model('catalog/np_portfolio');
+		$model = $this->model_catalog_np_portfolio;
+		return $model->withLinks($model->nearStation($region));
+	}
+
+	private function stationId(): int {
+		$station = $this->request->get['station'] ?? '';
+		return is_string($station) && ctype_digit($station) ? (int)$station : 0;
 	}
 
 	private function path() {

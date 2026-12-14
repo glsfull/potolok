@@ -24,6 +24,12 @@
       {% include 'potolki/template/np/lead_form.twig' with {uid: 'metro', form_id: 'metro_zamer', station_id: selected.station_id, page_url: canonical, submit: 'Вызвать замерщика'} %}
     </section>
   </div>
+  <section class="np-metro__mode" aria-labelledby="metro-projects-title" data-metro-projects{% if not projects %} hidden{% endif %}>
+    <h2 id="metro-projects-title">Проекты рядом со станцией</h2>
+    <div data-metro-projects-list>
+      {% if projects %}{% include 'potolki/template/np/project_cards.twig' %}{% endif %}
+    </div>
+  </section>
   {% for code, label in modes %}
   {% if lines[code] %}
   <section class="np-metro__mode" aria-labelledby="metro-mode-{{ code }}">
@@ -33,7 +39,7 @@
       <section id="line-{{ key|e }}" aria-labelledby="metro-line-{{ key|e }}">
         <h3 id="metro-line-{{ key|e }}"><span class="np-metro__dot" style="background:{{ line.color|e }}" aria-hidden="true"></span>{{ line.number|e }} · <span>{{ line.name|e }}</span></h3>
         <ul>
-          {% for station in line.stations %}<li><a href="metro/?station={{ station.station_id }}#metro-search" data-metro-station="{{ station.station_id }}" data-minutes="{{ station.travel_min }}"{% if station.visit_days %} data-days="{{ station.visit_days|e }}"{% endif %}>{{ station.name|e }}</a></li>{% endfor %}
+          {% for station in line.stations %}<li><a href="metro/?station={{ station.station_id }}#metro-search" data-metro-station="{{ station.station_id }}" data-minutes="{{ station.travel_min }}"{% if station.visit_days %} data-days="{{ station.visit_days|e }}"{% endif %}{% if station.region_id %} data-metro-project-region{% endif %}>{{ station.name|e }}</a></li>{% endfor %}
         </ul>
       </section>
       {% endfor %}

@@ -12,6 +12,31 @@
   const empty = document.querySelector('[data-metro-empty]');
   const byLabel = new Map();
   const options = document.createDocumentFragment();
+  const projects = document.querySelector('[data-metro-projects]');
+  const projectList = projects.querySelector('[data-metro-projects-list]');
+  let projectRequest;
+
+  async function showProjects(station) {
+    projectRequest?.abort();
+    projects.hidden = true;
+    projectList.replaceChildren();
+    if (!station.projectRegion) return;
+    const request = new AbortController();
+    projectRequest = request;
+    const url = new URL('index.php', document.baseURI);
+    url.search = new URLSearchParams({ route: 'information/np_metro/projects', station: station.id });
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      if (!response.ok) return;
+      const { html } = await response.json();
+      if (!request.signal.aborted && html) {
+        projectList.innerHTML = html;
+        projects.hidden = false;
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') projects.hidden = true;
+    }
+  }
 
   function choose(station) {
     const changed = stationField.value !== station.id;
@@ -28,6 +53,7 @@
     days.hidden = !station.days;
     form.hidden = selection.hidden = false;
     empty.hidden = true;
+    if (changed) showProjects(station);
     if (changed && window.ym && window.np_ym_id) window.ym(window.np_ym_id, 'reachGoal', 'metro_search');
   }
 
@@ -37,6 +63,7 @@
     const station = {
       name, line, label: `${name} · ${line}`, id: link.dataset.metroStation,
       minutes: link.dataset.minutes, days: link.dataset.days || '',
+      projectRegion: link.hasAttribute('data-metro-project-region'),
       href: link.href.replace(/#metro-search$/, '#metro-zamer'),
     };
     byLabel.set(station.label.toLowerCase(), station);
