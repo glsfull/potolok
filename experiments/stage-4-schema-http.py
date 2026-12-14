@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 
 
 BASE = 'https://naketano.ru/staging/'
+PUBLIC = 'https://natyazhnyye-potolki.ru/'
 SITEMAP = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
 
 
@@ -96,10 +97,28 @@ def check_node(node, vocabulary, counts, ids, url):
                 )
 
 
+def validator_snippets(pages, output):
+    """Export JSON-LD only, with public URLs, for the external validator's code input."""
+    for kind in ('HomeAndConstructionBusiness', 'Service', 'FAQPage', 'BreadcrumbList', 'BlogPosting'):
+        nodes = next(nodes for nodes in pages.values() if kind in {node['@type'] for node in nodes})
+        references = {node['@id'] for node in nodes if '@id' in node}
+        if kind != 'HomeAndConstructionBusiness':
+            nodes = nodes + [
+                node for node in pages[BASE]
+                if node['@type'] == 'HomeAndConstructionBusiness' and node['@id'] not in references
+            ]
+        document = json.dumps({'@context': 'https://schema.org', '@graph': nodes}, ensure_ascii=False, indent=2)
+        document = document.replace(BASE, PUBLIC).replace('<', '\\u003c')
+        assert 'naketano.ru' not in document and '/admin/' not in document
+        snippet = '<script type="application/ld+json">\n' + document + '\n</script>\n'
+        (output / (kind + '.html')).write_text(snippet)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('basic_file', type=Path)
     parser.add_argument('schema_file', type=Path)
+    parser.add_argument('--validator-snippets', type=Path, help='Existing directory for redacted JSON-LD samples')
     args = parser.parse_args()
     if args.basic_file.stat().st_mode & 0o077:
         raise SystemExit('Protect the staging credentials with mode 600')
@@ -139,6 +158,8 @@ def main():
             assert [crumb['position'] for crumb in crumbs] == list(range(1, len(crumbs) + 1)), url
         for node in nodes:
             check_node(node, vocabulary, counts, ids, url)
+    if args.validator_snippets:
+        validator_snippets(pages, args.validator_snippets)
     print(f'{len(urls)} canonical pages, {sum(counts.values())} nodes: {dict(sorted(counts.items()))}')
 
 
