@@ -324,7 +324,7 @@ function contactShadow(tex, x, z, sx, sz, y = 0.004, rot = 0) {
 }
 
 // ---------- Сцена ----------
-function buildRoom(cfg) {
+function buildRoom(cfg, shadowSize) {
   const { w, d, h, gap, niche } = cfg.room;
   const X0 = -w / 2;
   const X1 = w / 2;
@@ -726,7 +726,7 @@ function buildRoom(cfg) {
   key.position.set(0.3, h - 0.1, -0.2);
   key.target.position.set(0.3, 0, -0.2);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(shadowSize, shadowSize);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
   key.shadow.radius = 6;
@@ -736,7 +736,7 @@ function buildRoom(cfg) {
   dusk.position.set(X1 + 4, 3.2, mid + 0.6);
   dusk.target.position.set(0, 0.6, mid - 0.4);
   dusk.castShadow = true;
-  dusk.shadow.mapSize.set(2048, 2048);
+  dusk.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(dusk.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
   dusk.shadow.bias = -0.0005;
   dusk.shadow.normalBias = 0.02;
@@ -757,8 +757,12 @@ const FINISH = {
  * Создаёт 3D-сцену в контейнере. Возвращает управление: setTarget(камера из cameraAt), setLayout(сдвиг кадра),
  * setTexture, resize, snapshot (постер). onFrame получает фактические параметры кадра — по ним app.mjs ставит точки.
  */
-export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = () => {}, maxPixelRatio = 1.75, size = null } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+export function createRoom3d(container, cfg, {
+  onFrame = () => {}, onMoving = () => {}, maxPixelRatio = 1.75, size = null, compact = false, context,
+} = {}) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas: context?.canvas, context, antialias: false, powerPreference: 'high-performance',
+  });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
@@ -770,14 +774,17 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
   container.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg);
+  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg, compact ? 1024 : 2048);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const environment = new RoomEnvironment();
+  const environmentMap = pmrem.fromScene(environment, 0.04, 0.1, 100, { size: compact ? 128 : 256 });
+  scene.environment = environmentMap.texture;
   scene.environmentIntensity = 0.3;
+  environment.dispose();
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(50, 1.6, 0.01, 60);
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: compact ? 0 : 4 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 2.0);
@@ -786,6 +793,7 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
 
   let W = 1;
   let H = 1;
+  let pixelRatio;
   let layout = { shiftX: 0, shiftY: 0 };
   let texture = 'matte';
   let goal = null;
@@ -797,12 +805,16 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
   let view = null;
 
   function resize() {
-    W = size ? size[0] : container.clientWidth;
-    H = size ? size[1] : container.clientHeight;
-    const pr = size ? 1 : Math.min(window.devicePixelRatio || 1, maxPixelRatio);
-    renderer.setPixelRatio(pr);
+    const [width, height] = size || [container.clientWidth, container.clientHeight];
+    if (!width || !height) return;
+    const ratio = size ? 1 : Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+    if (W === width && H === height && pixelRatio === ratio) return;
+    W = width;
+    H = height;
+    pixelRatio = ratio;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(W, H, !size);
-    composer.setPixelRatio(pr);
+    composer.setPixelRatio(ratio);
     composer.setSize(W, H);
     bloom.resolution.set(W, H);
     reflector.getRenderTarget().setSize(Math.min(1024, W), Math.min(1024, H));
@@ -893,11 +905,20 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
       } else schedule();
     },
     setLayout(l) { layout = { ...layout, ...l }; request(); },
-    setTexture(t) { texture = t; applyTexture(); request(); },
+    setTexture(t) {
+      if (texture === t) return;
+      texture = t;
+      applyTexture();
+      request();
+    },
     resize,
     get view() { return view; },
     /** Постер текущего кадра (WebP), читается сразу после отрисовки — буфер ещё не очищен. */
     snapshot(type = 'image/webp', quality = 0.82) { render(); return renderer.domElement.toDataURL(type, quality); },
-    dispose() { cancelAnimationFrame(raf); renderer.dispose(); },
+    dispose() {
+      cancelAnimationFrame(raf);
+      environmentMap.dispose();
+      renderer.dispose();
+    },
   };
 }

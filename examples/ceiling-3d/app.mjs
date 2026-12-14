@@ -78,22 +78,25 @@ async function loadStorefrontScene() {
     clearTimeout(deadline);
   }
 }
-const hasWebgl = () => {
+const getWebgl = () => {
   try {
-    return Boolean(document.createElement('canvas').getContext('webgl2'));
+    return document.createElement('canvas').getContext('webgl2', {
+      alpha: false, antialias: false, powerPreference: 'high-performance',
+    });
   } catch {
-    return false;
+    return null;
   }
 };
 const mode = params.get('mode');
 // Фото-режим — по умолчанию, когда у шагов есть фото (validateConfig требует фото у всех шагов или ни у одного).
 const photoMode = !posterStep && !mode && cfg.steps.every((s) => s.photo);
-const reason = posterStep || photoMode ? null : fallbackReason({
+const baseFallback = posterStep || photoMode ? null : fallbackReason({
   forced2d: mode === '2d',
-  supports3d: hasWebgl(),
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   deviceMemory: navigator.deviceMemory,
 });
+const webgl = posterStep || photoMode || baseFallback ? null : getWebgl();
+const reason = baseFallback || (!posterStep && !photoMode && !webgl ? 'no-3d' : null);
 
 let lastFocused = null;
 let selectedPoint = entryPoint;
@@ -132,10 +135,13 @@ function hotspotButtons(h, positions = [[h.left, h.top], ...(h.copies || [])]) {
   });
 }
 function placeButton(b, pt) {
-  const on = pt && pt.visible;
-  b.classList.toggle('is-off', !on);
-  b.tabIndex = on ? 0 : -1;
-  b.setAttribute('aria-hidden', on ? 'false' : 'true');
+  const on = Boolean(pt?.visible);
+  const hidden = String(!on);
+  if (b.getAttribute('aria-hidden') !== hidden) {
+    b.classList.toggle('is-off', !on);
+    b.tabIndex = on ? 0 : -1;
+    b.setAttribute('aria-hidden', hidden);
+  }
   if (!on) return;
   b.style.left = `${pt.left}%`;
   b.style.top = `${pt.top}%`;
@@ -419,14 +425,19 @@ async function start3d() {
   let mod;
   try {
     mod = await import('./room3d.mjs');
+    const mobile = innerWidth <= 760;
+    const compact = storefront && mobile;
     room = mod.createRoom3d(viewport, cfg, {
+      context: webgl,
+      compact,
       onFrame,
       onMoving: (m) => { document.documentElement.dataset.moving = String(m); }, // для автотестов и скриншотов
-      maxPixelRatio: innerWidth <= 760 ? 1.5 : 1.75,
+      maxPixelRatio: compact ? 1 : mobile ? 1.5 : 1.75,
     });
   } catch (err) {
     console.warn('3D-сцена недоступна, показываем 2D:', err);
     room = null;
+    webgl.getExtension('WEBGL_lose_context')?.loseContext();
     viewport.querySelector('canvas')?.remove();
     layer.replaceChildren();
     poster.hidden = true;
