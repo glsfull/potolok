@@ -14,11 +14,19 @@ async (page) => {
     await context.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       window.webglContexts = 0;
+      window.drawCalls = 0;
       HTMLCanvasElement.prototype.getContext = function(type, ...args) {
         const context = getContext.call(this, type, ...args);
         if (type === 'webgl2' && context) window.webglContexts++;
         return context;
       };
+      for (const name of ['drawArrays', 'drawElements']) {
+        const draw = WebGL2RenderingContext.prototype[name];
+        WebGL2RenderingContext.prototype[name] = function(...args) {
+          window.drawCalls++;
+          return draw.apply(this, args);
+        };
+      }
     });
     const tab = await context.newPage();
     const opened = await tab.goto(base, { waitUntil: 'domcontentloaded' });
@@ -59,7 +67,21 @@ async (page) => {
       await tab.keyboard.press('Escape');
       await card.waitFor({ state: 'hidden' });
     }
-    return { ...specs, elapsed, steps: 5 };
+    const before = await root.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      return window.drawCalls;
+    });
+    await frame.locator('#ceiling3d').evaluate(node => scrollTo({ top: node.offsetTop, behavior: 'instant' }));
+    await frame.locator('html[data-step="room"][data-moving="false"]').waitFor();
+    const paused = await root.evaluate(() => window.drawCalls);
+    if (!before || paused !== before) throw new Error('Hidden scene continued drawing');
+    await root.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await frame.locator('html[data-step="room"][data-moving="true"]').waitFor();
+    return { ...specs, elapsed, steps: 5, pausedWhenHidden: true };
   } finally {
     await context.close();
   }

@@ -230,7 +230,7 @@ function scrollToEntryStep(section) {
   scrollTo({ top: section.offsetTop + (run * (k + 0.5)) / cfg.steps.length, behavior: 'instant' });
 }
 /** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — в каждом кадре. */
-function watchScroll(section, { onStep, onProgress = () => {} }) {
+function watchScroll(section, { onStep, onProgress = () => {}, onVisibility = () => {} }) {
   const n = cfg.steps.length;
   let current = -1;
   const update = () => {
@@ -254,7 +254,11 @@ function watchScroll(section, { onStep, onProgress = () => {} }) {
     requestAnimationFrame(() => { queued = false; update(); });
   };
   let visible = false;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) onScroll(); }).observe(section);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    onVisibility(visible);
+    if (visible) onScroll();
+  }).observe(section);
   addEventListener('scroll', () => { if (visible) onScroll(); }, { passive: true });
   return { update, onScroll, current: () => current };
 }
@@ -460,13 +464,20 @@ async function start3d() {
 
   // Рендер только когда секция на экране и камера движется: в покое requestAnimationFrame не крутится.
   let immediate = true;
+  let visible = true;
+  const syncRendering = () => room.setActive(visible && !document.hidden);
   const scroll = watchScroll(section, {
     onProgress: (p) => { room.setTarget(cameraAt(cfg.steps, p), immediate); },
+    onVisibility: (onscreen) => {
+      visible = onscreen;
+      syncRendering();
+    },
     onStep: (i) => {
       active = new Set(hotspotsForStep(cfg, cfg.steps[i].id).map((h) => h.code));
       if (room.view) onFrame(room.view);
     },
   });
+  document.addEventListener('visibilitychange', syncRendering);
   addEventListener('resize', () => { room.resize(); layout(); scroll.onScroll(); });
   layout();
   scrollToEntryStep(section);

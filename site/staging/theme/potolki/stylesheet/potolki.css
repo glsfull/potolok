@@ -250,12 +250,15 @@ select.np-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 .np-demo-shot:hover, .np-demo-shot:focus { color: #fff; text-decoration: none; }
 .np-demo-shot img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .5s ease; }
 .np-demo-shot:hover img, .np-demo-shot:focus img { transform: scale(1.03); }
-.np-demo-shot__dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--cta); border: 3px solid #fff; animation: np-pulse 2.2s ease-out infinite; }
+.np-demo-shot__dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--cta); border: 3px solid #fff; }
+.np-demo-shot__dot::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: var(--cta); opacity: 0; animation: np-pulse 2.2s ease-out infinite; }
 .np-demo-shot__dot--1 { left: 50%; top: 9%; }
-.np-demo-shot__dot--2 { left: 22%; top: 18%; animation-delay: .7s; }
-.np-demo-shot__dot--3 { left: 84%; top: 8%; animation-delay: 1.4s; }
+.np-demo-shot__dot--2 { left: 22%; top: 18%; }
+.np-demo-shot__dot--3 { left: 84%; top: 8%; }
+.np-demo-shot__dot--2::before { animation-delay: .7s; }
+.np-demo-shot__dot--3::before { animation-delay: 1.4s; }
 .np-demo-shot__label { position: absolute; left: 16px; bottom: 16px; padding: 8px 16px; border-radius: 999px; background: rgba(17, 20, 24, .82); font-weight: 700; font-size: 15px; }
-@keyframes np-pulse { from { box-shadow: 0 0 0 0 rgba(242, 169, 59, .65); } to { box-shadow: 0 0 0 18px rgba(242, 169, 59, 0); } }
+@keyframes np-pulse { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(2.64); } }
 .np-sec--3d .np-mini-steps { margin: 0 0 20px; }
 .np-scene { margin-top: 24px; }
 .np-scene summary { cursor: pointer; font-weight: 700; }

@@ -803,6 +803,7 @@ export function createRoom3d(container, cfg, {
   let raf = 0;
   let last = 0;
   let view = null;
+  let active = true;
 
   function resize() {
     const [width, height] = size || [container.clientWidth, container.clientHeight];
@@ -887,7 +888,12 @@ export function createRoom3d(container, cfg, {
     onFrame(view);
   }
 
-  function schedule() { if (!raf) { onMoving(true); raf = requestAnimationFrame(step); } }
+  function schedule() {
+    if (active && !raf) {
+      onMoving(true);
+      raf = requestAnimationFrame(step);
+    }
+  }
   function request() { if (cur) schedule(); }
 
   resize();
@@ -903,6 +909,18 @@ export function createRoom3d(container, cfg, {
         cutK = cam.cut.host ? cam.cut.strength : 0;
         render();
       } else schedule();
+    },
+    setActive(visible) {
+      if (active === visible) return;
+      active = visible;
+      if (active) {
+        request();
+      } else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+        onMoving(false);
+      }
     },
     setLayout(l) { layout = { ...layout, ...l }; request(); },
     setTexture(t) {
