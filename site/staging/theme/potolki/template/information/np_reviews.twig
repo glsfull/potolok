@@ -1,0 +1,97 @@
+{{ header }}
+<main class="container np-sec np-reviews" id="content">
+  <ul class="breadcrumb"><li><a href="{{ base|e }}">Главная</a></li><li aria-current="page">Отзывы</li></ul>
+  <h1>Отзывы о натяжных потолках</h1>
+  {% if summary.total %}<p class="np-reviews__score">Средняя оценка <strong>{{ summary.average|e }} из 5</strong> · Отзывов: {{ summary.total|e }}</p>{% endif %}
+  <a class="np-btn np-btn--dark" href="#review-form">Оставить отзыв</a>
+
+  {% if summary.total %}
+  <form class="np-reviews__filters" action="{{ canonical|e }}" method="get" aria-label="Фильтры отзывов">
+    <div class="np-form__field">
+      <label for="review-stars">Оценка</label>
+      <select class="np-input" id="review-stars" name="rating">
+        <option value="0">Все оценки</option>
+        {% for stars in 5..1 %}<option value="{{ stars }}"{% if rating == stars %} selected{% endif %}>{{ stars }} из 5</option>{% endfor %}
+      </select>
+    </div>
+    {% if types %}
+    <div class="np-form__field">
+      <label for="review-type">Тип потолка</label>
+      <select class="np-input" id="review-type" name="type">
+        <option value="0">Все типы</option>
+        {% for choice in types %}<option value="{{ choice.id }}"{% if type == choice.id %} selected{% endif %}>{{ choice.name|e }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <button class="np-btn np-btn--dark" type="submit">Применить</button>
+    {% if rating or type %}<a href="{{ canonical|e }}">Сбросить</a>{% endif %}
+  </form>
+  {% endif %}
+
+  <section class="np-reviews__list" aria-label="Опубликованные отзывы">
+    {% for review in reviews %}
+    <article class="np-reviews__card" aria-labelledby="review-{{ review.review_id }}">
+      <header class="np-reviews__meta">
+        <h2 id="review-{{ review.review_id }}">{{ review.author_name|e }}</h2>
+        <span>{{ review.rating }} из 5</span>
+        <time datetime="{{ review.review_date|e }}">{{ review.review_date|date('d.m.Y') }}</time>
+      </header>
+      {% if review.verified %}<p class="np-reviews__verified">Проверенный клиент</p>{% endif %}
+      <p class="np-reviews__text">{{ review.text|e }}</p>
+      {% if review.photos %}
+      <ul class="np-reviews__photos">
+        {% for photo in review.photos %}<li><a href="{{ photo|e }}"><img src="{{ photo|e }}" loading="lazy" decoding="async" width="104" height="80" alt="Фото к отзыву {{ loop.index }}"></a></li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if review.video_url %}<p><a href="{{ review.video_url|e }}" rel="ugc">Смотреть видеоотзыв</a></p>{% endif %}
+      {% if review.source_url %}<p><a href="{{ review.source_url|e }}" rel="ugc">Оригинал отзыва · {{ review.source_name|e }}</a></p>{% endif %}
+      {% if review.answer %}
+      <div class="np-reviews__answer"><strong>Ответ компании</strong><p class="np-reviews__text">{{ review.answer|e }}</p></div>
+      {% endif %}
+    </article>
+    {% else %}
+    <p>{% if summary.total %}По выбранным фильтрам отзывов нет.{% else %}Здесь появятся отзывы после модерации.{% endif %}</p>
+    {% endfor %}
+  </section>
+  {% if last > 1 %}
+  <nav class="np-reviews__pagination" aria-label="Страницы отзывов">
+    {% if previous %}<a href="{{ previous|e }}" rel="prev">Предыдущая</a>{% endif %}
+    <span>Страница {{ page }} из {{ last }}</span>
+    {% if next %}<a href="{{ next|e }}" rel="next">Следующая</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  <section class="np-reviews__form" id="review-form" aria-labelledby="review-form-title">
+    <h2 id="review-form-title">Оставить отзыв</h2>
+    {% if received %}<p role="status">Спасибо! Отзыв принят и появится после модерации.</p>{% endif %}
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error|e }}</p>{% endif %}
+    <form action="{{ canonical|e }}#review-form" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf|e }}">
+      <div hidden><label>Сайт <input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label></div>
+      <div class="np-form__field">
+        <label for="review-author">Имя</label>
+        <input id="review-author" class="np-input" name="author_name" value="{{ input.author_name|e }}" required maxlength="100" autocomplete="given-name">
+      </div>
+      <div class="np-form__field">
+        <label for="review-rating">Оценка</label>
+        <select id="review-rating" class="np-input" name="rating" required>
+          <option value="">Выберите оценку</option>
+          {% for stars in 5..1 %}<option value="{{ stars }}"{% if input.rating == stars %} selected{% endif %}>{{ stars }} из 5</option>{% endfor %}
+        </select>
+      </div>
+      <div class="np-form__field">
+        <label for="review-text">Отзыв</label>
+        <textarea id="review-text" class="np-input" name="text" required maxlength="4000" rows="5">{{ input.text|e }}</textarea>
+      </div>
+      <div class="np-form__field">
+        <label for="review-photos">Фотографии</label>
+        <input id="review-photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="review-photos-help">
+        <small id="review-photos-help">До пяти файлов JPEG, PNG или WebP, до 5 МБ и 6 Мп каждый.</small>
+      </div>
+      <p><label><input type="checkbox" name="consent_publish" value="1"{% if input.consent_publish %} checked{% endif %} required>
+        Даю <a href="soglasie-na-obrabotku-personalnyh-dannyh/">согласие на обработку персональных данных</a> и публикацию отзыва вместе с именем и фотографиями.</label></p>
+      <button class="np-btn np-btn--dark" type="submit">Отправить отзыв</button>
+    </form>
+  </section>
+</main>
+{{ footer }}

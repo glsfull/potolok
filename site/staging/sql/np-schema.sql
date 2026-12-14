@@ -690,7 +690,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_review` (
   `author_name`     VARCHAR(100) NOT NULL,
   `rating`          TINYINT UNSIGNED NOT NULL DEFAULT 5 COMMENT '1–5 (проверка в модуле: CHECK в MySQL 5.7 не работает)',
   `text`            TEXT         NOT NULL,
-  `photos`          JSON         NULL COMMENT 'До 5 путей в image/',
+  `photos`          JSON         NULL COMMENT 'До 5 файлов WebP в закрытом каталоге np-review-photos',
   `video_url`       VARCHAR(255) NULL COMMENT 'Видеоотзыв Rutube / VK Видео',
   `source`          VARCHAR(16)  NOT NULL DEFAULT 'site' COMMENT 'site | yandex_maps | 2gis | avito',
   `source_url`      VARCHAR(500) NULL COMMENT 'Ссылка на оригинал при переносе',
