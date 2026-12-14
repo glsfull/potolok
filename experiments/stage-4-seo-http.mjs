@@ -96,6 +96,7 @@ test('the published editorial articles are discoverable below /blog/', { skip: !
     assert(categoryPage.html.includes(`src="${coverUrl}"`));
     const article = await graph(`${path}?utm_source=issue29`);
     assert(article.html.includes(`<link href="${url}" rel="canonical"`));
+    assert.doesNotMatch(article.html, /<meta name="robots" content="noindex/);
     assert.equal(article.types.get('BlogPosting').headline, title);
     const body = article.html.match(/<div[^>]+id="tab-description">([\s\S]+?)<\/div>/)?.[1];
     assert.ok(body, 'Visible article body');
@@ -143,4 +144,35 @@ test('site search covers published articles and services', { skip: !basicFile },
   const missing = await fetchPage('f4-absent-page/');
   assert.equal(missing.status, 404);
   assert.match(await missing.text(), /data-np-search/);
+});
+
+test('XML sitemap sections list canonical public routes in the CMS', { skip: !basicFile }, async () => {
+  async function locations(path, root) {
+    const response = await fetchPage(path);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^application\/xml/);
+    const xml = await response.text();
+    assert.match(xml, new RegExp(`<${root} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`));
+    const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    assert.equal(new Set(urls).size, urls.length);
+    assert.doesNotMatch(xml, /<(changefreq|priority)>/);
+    return urls;
+  }
+
+  const index = await locations('sitemap.xml', 'sitemapindex');
+  assert.deepEqual(index, ['pages', 'services', 'blog'].map((section) => new URL(`sitemap-${section}.xml`, base).href));
+  const sections = await Promise.all(index.map((path) => locations(path, 'urlset')));
+  assert(sections[0].includes(base.href));
+  assert(sections[1].includes(new URL('paryashchie/', base).href));
+  assert(sections[2].includes(new URL('blog/svetovye-linii-v-natyazhnom-potolke/', base).href));
+  const urls = sections.flat();
+  assert.equal(new Set(urls).size, urls.length);
+  for (let offset = 0; offset < urls.length; offset += 4) {
+    await Promise.all(urls.slice(offset, offset + 4).map(async (url) => {
+      assert.match(url, /\/$/);
+      const { html } = await graph(url);
+      assert(html.includes(`<link href="${url}" rel="canonical"`), url);
+      assert.doesNotMatch(html, /<meta name="robots" content="noindex/, url);
+    }));
+  }
 });

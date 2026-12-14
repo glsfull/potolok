@@ -1,0 +1,119 @@
+<?php
+
+class ControllerExtensionFeedNpSitemap extends Controller {
+	private const FILES = array('sitemap.xml', 'sitemap-pages.xml', 'sitemap-services.xml', 'sitemap-blog.xml');
+	private const NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+
+	public function route(&$route) {
+		if (in_array($this->filename(), self::FILES, true)) {
+			$this->request->get['route'] = $route = 'extension/feed/np_sitemap';
+		}
+	}
+
+	public function index() {
+		$file = $this->filename();
+		if (!in_array($file, self::FILES, true)) {
+			$this->response->redirect($this->base() . self::FILES[0], 301);
+		}
+
+		$xml = new XMLWriter();
+		$xml->openMemory();
+		$xml->startDocument('1.0', 'UTF-8');
+		if ($file === self::FILES[0]) {
+			$xml->startElementNS(null, 'sitemapindex', self::NS);
+			foreach (array_slice(self::FILES, 1) as $section) {
+				$this->location($xml, 'sitemap', $section);
+			}
+		} else {
+			$xml->startElementNS(null, 'urlset', self::NS);
+			if ($file === 'sitemap-blog.xml') {
+				$this->blog($xml);
+			} else {
+				$this->pages($xml, $file === 'sitemap-services.xml');
+			}
+		}
+		$xml->endDocument();
+		$this->response->addHeader('Content-Type: application/xml; charset=utf-8');
+		$this->response->setOutput($xml->outputMemory());
+	}
+
+	private function pages(XMLWriter $xml, $services) {
+		if (!$services) {
+			$this->location($xml, 'url', '');
+			$contact = $this->query("SELECT keyword FROM `" . DB_PREFIX . "seo_url` WHERE `query` = 'information/contact'
+				AND store_id = %d AND language_id = %d ORDER BY seo_url_id LIMIT 1");
+			if ($contact && $this->slug($contact[0]['keyword'])) {
+				$this->location($xml, 'url', $contact[0]['keyword'] . '/');
+			}
+		}
+		$prefix = DB_PREFIX;
+		// The approved service, ceiling type, room and price pages use these information IDs.
+		$group = $services ? '' : 'NOT';
+		foreach ($this->query("SELECT DISTINCT u.keyword FROM `{$prefix}information` i
+			JOIN `{$prefix}information_to_store` s USING (information_id)
+			JOIN `{$prefix}seo_url` u ON u.store_id = s.store_id AND u.`query` = CONCAT('information_id=', i.information_id)
+			JOIN `{$prefix}information_description` d ON d.information_id = i.information_id AND d.language_id = u.language_id
+			WHERE i.status = 1 AND i.noindex = 1 AND s.store_id = %d AND u.language_id = %d
+			AND $group (i.information_id BETWEEN 9 AND 28 OR i.information_id = 7)
+			ORDER BY u.keyword LIMIT 49998") as $row) {
+			if ($this->slug($row['keyword'])) {
+				$this->location($xml, 'url', $row['keyword'] . '/');
+			}
+		}
+	}
+
+	private function blog(XMLWriter $xml) {
+		$this->location($xml, 'url', 'blog/');
+		$prefix = DB_PREFIX;
+		$sections = array('blog_category' => 'blog_category_id', 'article' => 'article_id');
+		$remaining = 49999;
+		$visited = array();
+		foreach ($sections as $table => $id) {
+			$dates = $table === 'article' ? 'a.date_modified AS changed' : 'NULL AS changed';
+			$available = $table === 'article' ? 'AND a.date_available <= NOW()' : '';
+			foreach ($this->query("SELECT u.keyword, $dates FROM `{$prefix}{$table}` a
+				JOIN `{$prefix}{$table}_to_store` s USING ($id)
+				JOIN `{$prefix}{$table}_description` d USING ($id)
+				JOIN `{$prefix}seo_url` u ON u.store_id = s.store_id AND u.language_id = d.language_id
+					AND u.`query` = CONCAT('$id=', a.$id)
+				WHERE a.status = 1 AND a.noindex = 1 AND s.store_id = %d AND u.language_id = %d $available
+				ORDER BY u.keyword LIMIT $remaining") as $row) {
+				$slug = preg_replace('#^blog/#', '', $row['keyword']);
+				if ($slug !== 'page' && !isset($visited[$slug]) && $this->slug($slug)) {
+					$this->location($xml, 'url', 'blog/' . $slug . '/', $row['changed']);
+					$visited[$slug] = true;
+					$remaining--;
+				}
+			}
+		}
+	}
+
+	private function query($sql) {
+		return $this->db->query(sprintf($sql, (int)$this->config->get('config_store_id'),
+			(int)$this->config->get('config_language_id')))->rows;
+	}
+
+	private function location(XMLWriter $xml, $tag, $path, $changed = null) {
+		$xml->startElement($tag);
+		$xml->writeElement('loc', $this->base() . $path);
+		if ($changed && $changed >= '2000-01-01') {
+			$xml->writeElement('lastmod', substr($changed, 0, 10));
+		}
+		$xml->endElement();
+	}
+
+	private function slug($keyword) {
+		return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $keyword);
+	}
+
+	private function filename() {
+		$uri = (string)($this->request->server['REQUEST_URI'] ?? '');
+		$path = explode('?', $uri, 2)[0];
+		$root = parse_url($this->base(), PHP_URL_PATH) ?: '/';
+		return strpos($path, $root) === 0 ? substr($path, strlen($root)) : '';
+	}
+
+	private function base() {
+		return rtrim($this->config->get('config_ssl') ?: $this->config->get('config_url'), '/') . '/';
+	}
+}
