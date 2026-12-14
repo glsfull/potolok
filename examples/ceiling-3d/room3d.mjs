@@ -282,12 +282,6 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, { cast = true, receive = true } = {
   m.receiveShadow = receive;
   return m;
 }
-/** Прямоугольное тело по границам (x0..x1, y0..y1, z0..z1); r > 0 — скруглённые рёбра. */
-function slab(mat, x0, x1, y0, y1, z0, z1, r = 0, opts) {
-  const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-  const geo = r > 0 ? new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
-  return mesh(geo, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, opts);
-}
 /** Профиль вдоль стены: сечение [[u, v], …] (u — от стены, v — вниз от плиты), вытянутое на length по направлению along. */
 function profile(points, length, mat, origin, u, along) {
   const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, -b)));
@@ -325,6 +319,15 @@ function contactShadow(tex, x, z, sx, sz, y = 0.004, rot = 0) {
 
 // ---------- Сцена ----------
 function buildRoom(cfg, compact) {
+  /** Прямоугольное тело по границам (x0..x1, y0..y1, z0..z1); r > 0 — скруглённые рёбра. */
+  function slab(mat, x0, x1, y0, y1, z0, z1, r = 0, opts) {
+    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+    const radius = Math.min(r, w / 2, h / 2, d / 2);
+    const geo = radius > 0
+      ? new RoundedBoxGeometry(w, h, d, compact ? 1 : 3, radius)
+      : new THREE.BoxGeometry(w, h, d);
+    return mesh(geo, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, opts);
+  }
   const { w, d, h, gap, niche } = cfg.room;
   const X0 = -w / 2;
   const X1 = w / 2;
@@ -711,7 +714,9 @@ function buildRoom(cfg, compact) {
     const p = [new THREE.Vector3(...jb)];
     for (const [x, z] of stops) p.push(new THREE.Vector3(x, yW, z));
     const curve = new THREE.CatmullRomCurve3(p, false, 'centripetal', 0.3);
-    fixed.add(mesh(new THREE.TubeGeometry(curve, p.length * 24, 0.009, 8, false), corr, 0, 0, 0, { cast: false }));
+    const segments = p.length * (compact ? 12 : 24);
+    const radial = compact ? 6 : 8;
+    fixed.add(mesh(new THREE.TubeGeometry(curve, segments, 0.009, radial, false), corr, 0, 0, 0, { cast: false }));
   };
   const S = pts('spot');
   const at2 = (p) => (p ? [p[0], p[2]] : null);

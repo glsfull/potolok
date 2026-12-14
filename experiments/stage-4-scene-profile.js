@@ -1,5 +1,8 @@
 async (page) => {
-  const capture = { '#before': 'before', '#after': 'after' }[new URL(page.url()).hash];
+  const capture = {
+    '#before': 'lighting-before', '#after': 'lighting-after',
+    '#geometry-before': 'geometry-before', '#geometry-after': 'geometry-after',
+  }[new URL(page.url()).hash];
   const grant = await page.request.post('http://127.0.0.1:25291/basic-auth');
   if (!grant.ok()) throw new Error('Local test credentials were unavailable');
   const basic = await grant.json();
@@ -20,7 +23,13 @@ async (page) => {
       const source = await original.text();
       const instrumented = source
         .replace('const { scene, film', "performance.mark('scene-before-room');\n  const { scene, film")
-        .replace('const pmrem = new ', "performance.mark('scene-after-room');\n  const pmrem = new ")
+        .replace('const pmrem = new ', `performance.mark('scene-after-room');
+  let triangles = 0;
+  scene.traverse(node => {
+    if (node.isMesh) triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3;
+  });
+  window.__stage4Triangles = triangles;
+  const pmrem = new `)
         .replace('const camera = new THREE.PerspectiveCamera', "performance.mark('scene-after-lighting');\n  const camera = new THREE.PerspectiveCamera")
         .replace(/^    (.*composer\.render\(\);)$/m, "    performance.mark('scene-before-draw');\n    $1\n    performance.mark('scene-after-draw');");
       await route.fulfill({ status: original.status(), contentType: 'text/javascript', body: instrumented });
@@ -36,7 +45,7 @@ async (page) => {
     await frame.locator('html[data-mode="3d"][data-ready="true"]').waitFor({ timeout: 60000 });
     step = 'collect first-frame measures';
     if (capture) await frame.locator('#viewport').screenshot({
-      path: `docs/screenshots/issue-29-scene-lighting-${capture}.jpg`, type: 'jpeg', quality: 83,
+      path: `docs/screenshots/issue-29-scene-${capture}.jpg`, type: 'jpeg', quality: 83,
     });
     return await frame.locator('html').evaluate(() => {
       const times = Object.fromEntries([...new Set(performance.getEntriesByType('mark').map(mark => mark.name))]
@@ -46,6 +55,7 @@ async (page) => {
         buildRoom: delta('scene-before-room', 'scene-after-room'),
         environment: delta('scene-after-room', 'scene-after-lighting'),
         firstDraw: delta('scene-before-draw', 'scene-after-draw'),
+        triangles: window.__stage4Triangles,
       };
       if (Object.values(metrics).some(value => !Number.isFinite(value))) throw new Error('Missing frame timings');
       return metrics;
