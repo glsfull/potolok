@@ -153,8 +153,12 @@ try {
 	verify($estimate['subtotal'] > 99900 && $estimate['perimeter'] === 40 && $estimate['perimeterEstimated'], 'Server quote uses the edited price and computed perimeter');
 	verify($estimate['discount'] === (int)round($estimate['subtotal'] * 0.3) && $lead['promo_id'] === $promoId,
 		'Quote and lead use the confirmed campaign even with a client-supplied promo ID');
-	verify((int)$lead['calc_total'] === $estimate['total'] && !$lead['deal_id'], 'Quote persisted before the worker runs');
-	verify($db->query("SELECT * FROM oc_np_lead_queue WHERE lead_id = $id AND status = 'pending'")->num_rows === 3, 'Three jobs saved with the lead');
+	verify((int)$lead['calc_total'] === $estimate['total'] && $lead['deal_id'],
+		'Quote and CRM deal are saved before acknowledging the submission');
+	verify($db->query("SELECT * FROM oc_np_lead_queue WHERE lead_id = $id AND status = 'pending'")->num_rows === 2,
+		'Only external notifications are pending');
+	verify($db->query("SELECT * FROM oc_np_lead_queue WHERE lead_id = $id AND channel = 'crm' AND status = 'sent'
+		AND external_id = '" . (int)$lead['deal_id'] . "'")->num_rows === 1, 'CRM status is committed with the deal');
 
 	$counts = array('email' => 0, 'telegram' => 0);
 	$delivery = new Np\LeadQueue($db, DB_PREFIX, $config, static function ($channel, $row) use (&$counts, $id) {
@@ -164,7 +168,7 @@ try {
 		}
 		return $channel === 'telegram' ? '51' : null;
 	});
-	verify($delivery->run() === 3, 'First pass handles all due channels');
+	verify($delivery->run() === 2, 'First pass handles both external channels');
 	$deal = $db->query("SELECT d.deal_id, d.amount, d.promo_id, p.code pipeline, s.code stage FROM oc_np_crm_deal d JOIN oc_np_crm_pipeline p USING (pipeline_id)
 		JOIN oc_np_crm_stage s USING (stage_id) WHERE d.lead_id = $id")->row;
 	verify($deal['pipeline'] === 'b2c' && $deal['stage'] === 'new' && (int)$deal['amount'] === $estimate['total'], 'B2C starts with the saved quote');
@@ -179,8 +183,17 @@ try {
 	verify($delivery->run() === 1, 'CRM job can be retried after committing a deal');
 	$form->index();
 	$repeat = (int)$form->response->body['id'];
-	verify($repeat !== $id && $delivery->run(1) === 1, 'Second form submission runs its CRM job');
+	verify($repeat !== $id, 'Second form submission creates a separate lead');
 	verify($db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $repeat")->row['deal_id'] === $deal['deal_id'], 'Repeat lead attaches to the same B2C deal');
+	$db->query("DELETE FROM oc_np_crm_activity WHERE lead_id = $repeat");
+	$db->query("UPDATE oc_np_lead SET deal_id = NULL, contact_id = NULL WHERE lead_id = $repeat");
+	$db->query("UPDATE oc_np_lead_queue SET status = 'retry', next_try_at = DATE_ADD(NOW(), INTERVAL 1 MINUTE)
+		WHERE lead_id = $repeat AND channel = 'crm'");
+	verify($delivery->run() === 0, 'Legacy external jobs wait for the deal');
+	$db->query("UPDATE oc_np_lead_queue SET next_try_at = NOW() WHERE lead_id = $repeat AND channel = 'crm'");
+	verify($delivery->run(1) === 1, 'Legacy CRM job can complete normally');
+	verify($db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $repeat")->row['deal_id'] === $deal['deal_id'],
+		'Backfilled lead remains attached to the same deal');
 	verify($db->query("SELECT deal_id FROM oc_np_crm_deal")->num_rows === 1, 'There is exactly one deal');
 	verify($db->query("SELECT * FROM oc_np_lead_event WHERE lead_id = $id AND type = 'delivery_failed'")->num_rows === 1, 'Failure is recorded');
 

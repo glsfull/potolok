@@ -21,11 +21,15 @@ class LeadQueue {
 		$this->deliver = $deliver ?? array($this, 'deliverNotification');
 	}
 
-	// Вызывается в той же транзакции, что INSERT заявки и события created.
-	public function enqueue($leadId) {
-		$id = (int)$leadId;
-		$this->db->query("INSERT INTO " . $this->table('lead_queue') . " (lead_id, channel) VALUES
-			($id, 'crm'), ($id, 'email'), ($id, 'telegram')");
+	// Вызывается в транзакции сохранения заявки.
+	public function enqueue(int $leadId): void {
+		$dealId = $this->createDeal($leadId, 'api');
+		$queue = $this->table('lead_queue');
+		$this->db->query("INSERT INTO $queue (lead_id, channel, status, attempts, external_id, sent_at) VALUES
+			($leadId, 'crm', 'sent', 1, " . $this->quote($dealId) . ", NOW()),
+			($leadId, 'email', 'pending', 0, NULL, NULL),
+			($leadId, 'telegram', 'pending', 0, NULL, NULL)");
+		$this->event($leadId, 'delivered', array('channel' => 'crm'));
 	}
 
 	public function run($limit = 12) {
@@ -36,11 +40,12 @@ class LeadQueue {
 		}
 		try {
 			$queue = $this->table('lead_queue');
-			$rows = $db->query("SELECT queue_id, lead_id, channel, attempts FROM $queue
-				WHERE status IN ('pending', 'retry') AND next_try_at <= NOW()
-				AND (locked_until IS NULL OR locked_until <= NOW())
-				AND channel IN ('crm', 'email', 'telegram')
-				ORDER BY next_try_at, queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
+			$leads = $this->table('lead');
+			$rows = $db->query("SELECT q.queue_id, q.lead_id, q.channel, q.attempts FROM $queue q JOIN $leads l USING (lead_id)
+				WHERE q.status IN ('pending', 'retry') AND q.next_try_at <= NOW()
+				AND (q.locked_until IS NULL OR q.locked_until <= NOW())
+				AND (q.channel = 'crm' OR (q.channel IN ('email', 'telegram') AND l.deal_id IS NOT NULL))
+				ORDER BY q.next_try_at, q.queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
 			foreach ($rows as $job) {
 				$this->process($job);
 			}
@@ -116,7 +121,7 @@ class LeadQueue {
 			return;
 		}
 		try {
-			$externalId = $channel === 'crm' ? $this->createDeal($leadId) : call_user_func($this->deliver, $channel, $lead);
+			$externalId = $channel === 'crm' ? $this->completeIntake($leadId) : call_user_func($this->deliver, $channel, $lead);
 		} catch (Throwable $e) {
 			// Сообщения драйверов могут содержать данные клиента или параметры транспорта.
 			$delay = 60 * (2 ** min($attempt - 1, 6));
@@ -129,76 +134,80 @@ class LeadQueue {
 			external_id = " . $this->quote($externalId) . ", sent_at = NOW(), last_error = NULL, locked_until = NULL", $id);
 	}
 
-	private function createDeal($leadId) {
-		$db = $this->db;
-		$leads = $this->table('lead');
-		$db->query('START TRANSACTION');
+	private function completeIntake(int $leadId): string {
+		$this->db->query('START TRANSACTION');
 		try {
-			$lead = $db->query("SELECT * FROM $leads WHERE lead_id = $leadId FOR UPDATE")->row;
-			if (!$lead || !$lead['phone'] || $lead['anonymized_at']) {
-				throw new RuntimeException('Lead unavailable');
-			}
-			if ($lead['deal_id']) {
-				$db->query('COMMIT');
-				return (string)$lead['deal_id'];
-			}
-
-			$phone = $this->quote($lead['phone']);
-			$name = $this->quote($lead['name']);
-			$version = $this->quote($lead['consent_pd_version']);
-			$at = $this->quote($lead['consent_pd_at']);
-			$contacts = $this->table('crm_contact');
-			$db->query("INSERT INTO $contacts (name, phone, consent_pd, consent_pd_version, consent_pd_at, consent_lead_id)
-				VALUES ($name, $phone, 1, $version, $at, $leadId) ON DUPLICATE KEY UPDATE
-				name = COALESCE(VALUES(name), name),
-				consent_pd = IF((consent_revoked_at IS NULL OR consent_revoked_at < VALUES(consent_pd_at))
-					AND (consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at)), 1, consent_pd),
-				consent_pd_version = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_version), consent_pd_version),
-				consent_lead_id = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_lead_id), consent_lead_id),
-				consent_revoked_at = IF(consent_revoked_at < VALUES(consent_pd_at), NULL, consent_revoked_at),
-				consent_pd_at = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_at), consent_pd_at)");
-			$contactId = (int)$db->query("SELECT contact_id FROM $contacts WHERE phone = $phone FOR UPDATE")->row['contact_id'];
-			$pipeline = in_array($lead['type'], array('b2b', 'service'), true) ? $lead['type'] : 'b2c';
-			$start = CrmIntake::opening($db, $this->prefix, $pipeline);
-			if (!$start) {
-				throw new RuntimeException('CRM pipeline unavailable');
-			}
-			$pipelineId = (int)$start['pipeline_id'];
-			$stageId = (int)$start['stage_id'];
-			$deals = $this->table('crm_deal');
-			$existing = CrmIntake::recent($db, $this->prefix, $contactId, $pipelineId, $lead['created_at']);
-			if ($existing) {
-				$dealId = (int)$existing['deal_id'];
-			} else {
-				$values = array(
-					'title' => 'Заявка №' . $leadId, 'amount' => $lead['calc_total'], 'calc_payload' => $lead['calc_payload'],
-					'area_m2' => $lead['area_m2'], 'address' => $lead['address'], 'metro_station_id' => $lead['metro_station_id'],
-					'yclid' => $lead['yclid'], 'ym_client_id' => $lead['ym_client_id'], 'promo_id' => $lead['promo_id'],
-					'source' => $lead['utm_source'] !== null ? mb_substr($lead['utm_source'], 0, 32, 'UTF-8') : 'site',
-					'utm' => $this->json(array_filter(array_intersect_key($lead, array_flip(array(
-						'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
-					))), static function ($value) { return $value !== null && $value !== ''; })),
-				);
-				$fields = array();
-				foreach ($values as $key => $value) {
-					$fields[] = $key . ' = ' . $this->quote($value);
-				}
-				$db->query("INSERT INTO $deals SET pipeline_id = $pipelineId, stage_id = $stageId,
-					contact_id = $contactId, lead_id = $leadId, " . implode(', ', $fields));
-				$dealId = (int)$db->getLastId();
-				$db->query("INSERT INTO " . $this->table('audit_log') . "
-					SET actor = 'cron', module = 'np_crm', entity_type = 'deal', entity_id = $dealId, action = 'create'");
-			}
-			$db->query("UPDATE $leads SET deal_id = $dealId, contact_id = $contactId WHERE lead_id = $leadId");
-			$db->query("INSERT INTO " . $this->table('crm_activity') . "
-				SET deal_id = $dealId, lead_id = $leadId, contact_id = $contactId, type = 'lead'");
-			$this->event($leadId, $existing ? 'repeat' : 'deal_created', array('deal_id' => $dealId));
-			$db->query('COMMIT');
-			return (string)$dealId;
+			$dealId = $this->createDeal($leadId, 'cron');
+			$this->db->query('COMMIT');
+			return $dealId;
 		} catch (Throwable $e) {
-			$db->query('ROLLBACK');
+			$this->db->query('ROLLBACK');
 			throw $e;
 		}
+	}
+
+	private function createDeal(int $leadId, string $actor): string {
+		$db = $this->db;
+		$leads = $this->table('lead');
+		$lead = $db->query("SELECT * FROM $leads WHERE lead_id = $leadId FOR UPDATE")->row;
+		if (!$lead || !$lead['phone'] || $lead['anonymized_at'] || $lead['is_spam']) {
+			throw new RuntimeException('Lead unavailable');
+		}
+		if ($lead['deal_id']) {
+			return (string)$lead['deal_id'];
+		}
+
+		$phone = $this->quote($lead['phone']);
+		$name = $this->quote($lead['name']);
+		$version = $this->quote($lead['consent_pd_version']);
+		$at = $this->quote($lead['consent_pd_at']);
+		$contacts = $this->table('crm_contact');
+		$db->query("INSERT INTO $contacts (name, phone, consent_pd, consent_pd_version, consent_pd_at, consent_lead_id)
+			VALUES ($name, $phone, 1, $version, $at, $leadId) ON DUPLICATE KEY UPDATE
+			name = COALESCE(VALUES(name), name),
+			consent_pd = IF((consent_revoked_at IS NULL OR consent_revoked_at < VALUES(consent_pd_at))
+				AND (consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at)), 1, consent_pd),
+			consent_pd_version = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_version), consent_pd_version),
+			consent_lead_id = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_lead_id), consent_lead_id),
+			consent_revoked_at = IF(consent_revoked_at < VALUES(consent_pd_at), NULL, consent_revoked_at),
+			consent_pd_at = IF(consent_pd_at IS NULL OR consent_pd_at <= VALUES(consent_pd_at), VALUES(consent_pd_at), consent_pd_at)");
+		$contactId = (int)$db->query("SELECT contact_id FROM $contacts WHERE phone = $phone FOR UPDATE")->row['contact_id'];
+		$pipeline = in_array($lead['type'], array('b2b', 'service'), true) ? $lead['type'] : 'b2c';
+		$start = CrmIntake::opening($db, $this->prefix, $pipeline);
+		if (!$start) {
+			throw new RuntimeException('CRM pipeline unavailable');
+		}
+		$pipelineId = (int)$start['pipeline_id'];
+		$stageId = (int)$start['stage_id'];
+		$deals = $this->table('crm_deal');
+		$existing = CrmIntake::recent($db, $this->prefix, $contactId, $pipelineId, $lead['created_at']);
+		if ($existing) {
+			$dealId = (int)$existing['deal_id'];
+		} else {
+			$values = array(
+				'title' => 'Заявка №' . $leadId, 'amount' => $lead['calc_total'], 'calc_payload' => $lead['calc_payload'],
+				'area_m2' => $lead['area_m2'], 'address' => $lead['address'], 'metro_station_id' => $lead['metro_station_id'],
+				'yclid' => $lead['yclid'], 'ym_client_id' => $lead['ym_client_id'], 'promo_id' => $lead['promo_id'],
+				'source' => $lead['utm_source'] !== null ? mb_substr($lead['utm_source'], 0, 32, 'UTF-8') : 'site',
+				'utm' => $this->json(array_filter(array_intersect_key($lead, array_flip(array(
+					'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+				))), static function ($value) { return $value !== null && $value !== ''; })),
+			);
+			$fields = array();
+			foreach ($values as $key => $value) {
+				$fields[] = $key . ' = ' . $this->quote($value);
+			}
+			$db->query("INSERT INTO $deals SET pipeline_id = $pipelineId, stage_id = $stageId,
+				contact_id = $contactId, lead_id = $leadId, " . implode(', ', $fields));
+			$dealId = (int)$db->getLastId();
+			$db->query("INSERT INTO " . $this->table('audit_log') . "
+				SET actor = " . $this->quote($actor) . ", module = 'np_crm', entity_type = 'deal', entity_id = $dealId, action = 'create'");
+		}
+		$db->query("UPDATE $leads SET deal_id = $dealId, contact_id = $contactId WHERE lead_id = $leadId");
+		$db->query("INSERT INTO " . $this->table('crm_activity') . "
+			SET deal_id = $dealId, lead_id = $leadId, contact_id = $contactId, type = 'lead'");
+		$this->event($leadId, $existing ? 'repeat' : 'deal_created', array('deal_id' => $dealId));
+		return (string)$dealId;
 	}
 
 	public function deliverNotification($channel, array $row) {
