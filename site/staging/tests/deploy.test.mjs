@@ -72,6 +72,8 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
   const sql = readFileSync(join(root, 'applied.sql'), 'utf8');
   assert.match(sql, /SET value = 'potolki' WHERE store_id = 0 AND `key` = 'theme_default_directory'/);
   assert.match(sql, /SET value = '1' WHERE store_id = 0 AND `key` = 'np_lead_queue_status'/);
+  assert.match(sql, /ALTER TABLE `qa_article_description` ADD FULLTEXT KEY np_search_text/);
+  assert.match(sql, /table_name = REPLACE\('`qa_information_description`', '`', ''\)/);
   assert.deepEqual(readFileSync(join(root, 'worker-args'), 'utf8').trim().split('\n'), [join(storage, 'np-lead-worker.php'), site]);
   assert.match(result.stdout, /Планировщик хостинга.*np-lead-worker\.php/);
 

@@ -97,6 +97,17 @@ test('the published editorial articles are discoverable below /blog/', { skip: !
     const article = await graph(`${path}?utm_source=issue29`);
     assert(article.html.includes(`<link href="${url}" rel="canonical"`));
     assert.equal(article.types.get('BlogPosting').headline, title);
+    const body = article.html.match(/<div[^>]+id="tab-description">([\s\S]+?)<\/div>/)?.[1];
+    assert.ok(body, 'Visible article body');
+    const links = [...body.matchAll(/<a href="([^"]+)"/g)].map((match) => match[1]);
+    const related = links.filter((link) => link.startsWith('blog/'));
+    assert.equal(related.length, 1);
+    assert.ok(articles.some((other) => other.slug !== slug && related[0] === `blog/${other.slug}/`));
+    assert.ok(links.length >= 3 && links.length <= 6);
+    for (const link of links) {
+      const target = await graph(link);
+      assert(target.html.includes(`<link href="${new URL(link, base)}" rel="canonical"`));
+    }
     const photos = [...article.html.matchAll(/<img src="(image\/catalog\/blog\/issue-29\/[^"]+)"[^>]+alt="[^"]+"/g)]
       .map((match) => match[1]);
     assert.equal(new Set(photos).size, 5);
@@ -107,4 +118,29 @@ test('the published editorial articles are discoverable below /blog/', { skip: !
       await response.body.cancel();
     }
   }
+});
+
+test('site search covers published articles and services', { skip: !basicFile }, async () => {
+  const query = 'световые линии';
+  const params = new URLSearchParams({ q: query });
+  const results = await fetchPage(`search/?${params}`);
+  assert.equal(results.status, 200);
+  assert.match(results.headers.get('x-robots-tag'), /noindex/);
+  assert.match(await results.text(), /<meta name="robots" content="noindex,follow"/);
+  params.set('suggest', '1');
+  const suggestions = await fetchPage(`search/?${params}`);
+  assert.equal(suggestions.status, 200);
+  const matches = await suggestions.json();
+  assert(matches.length > 1 && matches.length <= 5);
+  assert(matches.some(({ href }) => href.endsWith('/blog/svetovye-linii-v-natyazhnom-potolke/')));
+  assert(matches.some(({ href }) => !href.includes('/blog/')));
+
+  const legacy = await fetchPage(`index.php?route=product/search&search=${encodeURIComponent(query)}`);
+  assert.equal(legacy.status, 301);
+  assert.equal(new URL(legacy.headers.get('location')).searchParams.get('q'), query);
+  const blog = await fetchPage('blog/');
+  assert.match(await blog.text(), /data-np-search/);
+  const missing = await fetchPage('f4-absent-page/');
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /data-np-search/);
 });

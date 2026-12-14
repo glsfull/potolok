@@ -8,6 +8,7 @@
 //  - калькулятор на главной (#calc, [data-np-calc]) — тот же расчёт, что examples/calculator
 //    (javascript/calculator.js — его копия, совпадение проверяет тест темы).
 import { calculate, DEFAULT_PRICING } from './calculator.js';
+import './search.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));

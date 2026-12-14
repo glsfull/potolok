@@ -164,6 +164,7 @@
             </ul>
           </li>
           <li class="np-nav__item"><a class="np-nav__link" href="{{ contact }}">Контакты</a></li>
+          {% if np_search_action %}<li class="np-nav__item"><a class="np-nav__link" href="{{ np_search_action }}" aria-label="Поиск по сайту"><i class="fa fa-search" aria-hidden="true"></i> <span>Поиск</span></a></li>{% endif %}
         </ul>
       </nav>
       <div class="np-bar__actions">
