@@ -431,6 +431,53 @@ try {
 	$crm->moveStage('leader', $reportPipeline, $unpaid, (int)$reportStages['new'], (int)$reportStages['paid'], 0);
 	verify((int)$crm->getDeal('leader', $unpaid)['is_closed'] === 1, 'Full payment closes the deal');
 
+	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, amount, address) VALUES
+		($reportPipeline, {$reportStages['new']}, 'Payment fixture one', 100.10, 'Проверочный адрес'),
+		($reportPipeline, {$reportStages['new']}, 'Payment fixture two', 210.20, 'Проверочный адрес'),
+		($reportPipeline, {$reportStages['new']}, 'Payment fixture three', 400.30, 'Проверочный адрес'),
+		($reportPipeline, {$reportStages['new']}, 'Payment fixture no contract', 50.00, 'Проверочный адрес')");
+	$paymentDeals = $db->query("SELECT deal_id, amount FROM oc_np_crm_deal
+		WHERE pipeline_id = $reportPipeline AND title LIKE 'Payment fixture %' ORDER BY deal_id")->rows;
+	$paymentInput = static function ($amount, $kind = 'prepay', $status = 'paid') {
+		return array('request_key' => bin2hex(random_bytes(16)), 'amount' => $amount,
+			'kind' => $kind, 'method' => 'bank', 'status' => $status, 'due_at' => '2027-01-19');
+	};
+	$noContract = (int)$paymentDeals[3]['deal_id'];
+	$crm->savePayment('accountant', $reportPipeline, $noContract, $paymentInput('50'));
+	verify(!(int)$crm->getDeal('accountant', $noContract)['is_closed'], 'Full payment does not close a deal before the contract is signed');
+	foreach (array_slice($paymentDeals, 0, 3) as $index => $fixture) {
+		$fixtureId = (int)$fixture['deal_id'];
+		$amount = $fixture['amount'];
+		$db->query("INSERT INTO oc_np_crm_document SET deal_id = $fixtureId, type = 'contract',
+			number = 'F4-TEST-$index', issued_on = CURRENT_DATE, file = 'fixture.pdf', total = $amount, status = 'signed'");
+		$prepay = $paymentInput('0,10');
+		verify(refusesMove(static function () use ($crm, $reportPipeline, $fixtureId, $prepay) {
+			$crm->savePayment('manager', $reportPipeline, $fixtureId, $prepay);
+		}, 'бухгалтер'), 'A manager cannot post a payment');
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, $prepay);
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, $prepay);
+		$deal = $crm->getDeal('accountant', $fixtureId);
+		verify($deal['paid_amount'] === '0.10' && !(int)$deal['is_closed'], 'A duplicate request does not record a second partial payment');
+		$remainder = Np\CrmPayment::amount(Np\CrmPayment::cents($amount) - 10);
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, $paymentInput($remainder, 'installment', 'planned'));
+		$planned = (int)$crm->payments('accountant', $fixtureId, 1)[0]['payment_id'];
+		verify($crm->getDeal('accountant', $fixtureId)['paid_amount'] === '0.10', 'A planned installment does not count until paid');
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, array('payment_id' => $planned, 'status' => 'paid'));
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, array('payment_id' => $planned, 'status' => 'paid'));
+		$deal = $crm->getDeal('accountant', $fixtureId);
+		verify($deal['paid_amount'] === $amount && (int)$deal['is_closed'], 'Exactly paid signed contract automatically closes the deal');
+		verify(count($crm->stageChanges('accountant', $fixtureId)) === 1, 'Payment closes the deal only once');
+	}
+	$refund = $paymentInput('0.01', 'refund');
+	verify(refusesMove(static function () use ($crm, $reportPipeline, $fixtureId, $paymentInput) {
+		$crm->savePayment('accountant', $reportPipeline, $fixtureId, $paymentInput('1000', 'refund'));
+	}, 'Итоговая'), 'Refund above net receipts is rolled back');
+	$crm->savePayment('accountant', $reportPipeline, $fixtureId, $refund);
+	$deal = $crm->getDeal('accountant', $fixtureId);
+	verify($deal['paid_amount'] === '400.29' && !(int)$deal['is_closed'], 'Refund returns deal to its last active stage');
+	verify(count($crm->payments('accountant', $fixtureId, 1)) === 3 && count($crm->stageChanges('accountant', $fixtureId)) === 2,
+		'The payment ledger and stage history record a single refund');
+
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

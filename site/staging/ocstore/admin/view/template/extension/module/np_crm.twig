@@ -119,6 +119,10 @@
       <dt>Воронка</dt><dd>{{ deal.pipeline_name|e }}</dd>
       <dt>Этап</dt><dd>{{ deal.stage_name|e }}</dd>
       <dt>Сумма</dt><dd>{{ deal.amount|default('—') }} ₽</dd>
+      <dt>Оплачено</dt><dd data-crm-paid>{{ deal.paid_amount|e }} ₽</dd>
+      {% if payment_balance is not null %}
+      <dt>{% if overpayment %}Переплата{% else %}К получению{% endif %}</dt><dd data-crm-balance>{{ payment_balance|e }} ₽</dd>
+      {% endif %}
       {% if role != 'accountant' %}
       <dt>Контакт</dt><dd>{{ deal.contact_name|default('—')|e }}</dd>
       <dt>Телефон</dt><dd>{% if deal.phone %}<a href="tel:{{ deal.phone|e }}">{{ deal.phone|e }}</a>{% else %}—{% endif %}</dd>
@@ -193,6 +197,77 @@
       </ul>
     </section>
     {% endif %}
+    <section class="panel panel-default" id="np-crm-payments" aria-labelledby="np-crm-payments-title">
+      <div class="panel-heading"><h2 class="panel-title" id="np-crm-payments-title">Оплаты</h2></div>
+      <div class="panel-body">
+        {% if can_add_payment %}
+        <form method="post" action="{{ deal_url }}#np-crm-payments" class="row">
+          <input type="hidden" name="action" value="payment">
+          <input type="hidden" name="request_key" value="{{ payment_key }}">
+          <div class="form-group col-sm-3">
+            <label for="payment-kind">Вид</label>
+            <select class="form-control" id="payment-kind" name="kind">
+              {% for key, label in payment_kinds %}{% if not deal.is_closed or key == 'refund' %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endif %}{% endfor %}
+            </select>
+          </div>
+          <div class="form-group col-sm-3">
+            <label for="payment-amount">Сумма, ₽</label>
+            <input class="form-control" id="payment-amount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required>
+          </div>
+          <div class="form-group col-sm-3">
+            <label for="payment-method">Способ</label>
+            <select class="form-control" id="payment-method" name="method">
+              {% for key, label in payment_methods %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group col-sm-3">
+            <label for="payment-status">Статус</label>
+            <select class="form-control" id="payment-status" name="status">
+              <option value="paid">{{ payment_statuses.paid }}</option>
+              <option value="planned">{{ payment_statuses.planned }}</option>
+            </select>
+          </div>
+          <div class="form-group col-sm-3">
+            <label for="payment-due">Дата планового платежа</label>
+            <input class="form-control" id="payment-due" name="due_at" type="date">
+          </div>
+          <div class="form-group col-sm-12"><button class="btn btn-primary" type="submit">Добавить платёж</button></div>
+        </form>
+        {% endif %}
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th scope="col">Вид</th><th scope="col">Сумма, ₽</th><th scope="col">Способ</th><th scope="col">Статус</th><th scope="col">Дата</th>{% if can_edit_payments %}<th scope="col">Действия</th>{% endif %}</tr></thead>
+            <tbody>
+              {% for item in payments %}
+              <tr data-crm-payment="{{ item.payment_id }}">
+                <th scope="row">{{ payment_kinds[item.kind]|default('—') }}</th>
+                <td>{% if item.kind == 'refund' %}−{% endif %}{{ item.amount|e }}</td>
+                <td>{{ payment_methods[item.method]|default('—') }}</td>
+                <td>{{ payment_statuses[item.status]|default('—') }}</td>
+                <td>{% if item.paid_moscow %}{{ item.paid_moscow|e }} МСК{% else %}{{ item.due_at|default('—')|e }}{% endif %}</td>
+                {% if can_edit_payments %}
+                <td>{% if item.status == 'planned' %}
+                  <form method="post" action="{{ deal_url }}#np-crm-payments">
+                    <input type="hidden" name="action" value="payment">
+                    <input type="hidden" name="payment_id" value="{{ item.payment_id }}">
+                    {% if not deal.is_closed or (deal.stage_code == 'paid' and item.kind == 'refund') %}
+                    <button class="btn btn-default btn-sm" type="submit" name="status" value="paid">Провести</button>
+                    {% endif %}
+                    <button class="btn btn-default btn-sm" type="submit" name="status" value="canceled">Отменить</button>
+                  </form>
+                {% endif %}</td>
+                {% endif %}
+              </tr>
+              {% else %}<tr><td colspan="{{ can_edit_payments ? 6 : 5 }}">Платежей пока нет.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if payments_previous %}<a class="btn btn-default" href="{{ payments_previous }}">Предыдущие платежи</a>{% endif %}
+        {% if payments_next %}<a class="btn btn-default" href="{{ payments_next }}">Следующие платежи</a>{% endif %}
+      </div>
+    </section>
     {% if deal.company_id or can_edit_company %}
     <section class="panel panel-default" aria-labelledby="np-crm-company-heading">
       <h2 class="panel-heading" id="np-crm-company-heading">Компания</h2>

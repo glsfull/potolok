@@ -1,6 +1,7 @@
 <?php
 
 use Np\CrmStage;
+use Np\CrmPayment;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -146,6 +147,28 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				$this->response->redirect($data['deal_url']);
 				return;
 			}
+			require_once DIR_SYSTEM . 'library/np/crmpayment.php';
+			$paymentPage = min(max(1, $this->id($this->request->get['payment_page'] ?? null)), 100000);
+			$data['payments'] = $crm->payments($role, $id, $paymentPage);
+			if (count($data['payments']) > 25) {
+				array_pop($data['payments']);
+				$data['payments_next'] = $data['deal_url'] . '&payment_page=' . ($paymentPage + 1) . '#np-crm-payments';
+			}
+			if ($paymentPage > 1) {
+				$data['payments_previous'] = $data['deal_url'] . '&payment_page=' . ($paymentPage - 1) . '#np-crm-payments';
+			}
+			$data['payment_kinds'] = CrmPayment::KINDS;
+			$data['payment_methods'] = CrmPayment::METHODS;
+			$data['payment_statuses'] = CrmPayment::STATUSES;
+			$data['payment_key'] = bin2hex(random_bytes(16));
+			$data['can_edit_payments'] = in_array($role, array('admin', 'leader', 'accountant'), true)
+				&& !$data['deal']['is_lost'] && $this->user->hasPermission('modify', self::ROUTE);
+			$data['can_add_payment'] = $data['can_edit_payments']
+				&& (!$data['deal']['is_closed'] || $data['deal']['stage_code'] === 'paid');
+			$paid = CrmPayment::cents((string)$data['deal']['paid_amount']);
+			$amount = CrmPayment::cents((string)$data['deal']['amount']);
+			$data['payment_balance'] = $data['deal']['amount'] === null ? null : CrmPayment::amount(abs($amount - $paid));
+			$data['overpayment'] = $amount < $paid;
 			if ($data['deal']['contact_id'] && $role !== 'accountant') {
 				$page = min(max(1, $this->id($this->request->get['history_page'] ?? null)), 100000);
 				$data['history'] = $crm->contactHistory($role, $id, $page);
@@ -333,6 +356,17 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		if (!$this->user->hasPermission('modify', self::ROUTE)) {
 			$data['error'] = 'У вашей роли нет прав редактирования.';
 			return false;
+		}
+		if (($post['action'] ?? '') === 'payment') {
+			try {
+				$crm->savePayment($role, (int)$data['deal']['pipeline_id'], $id, $post);
+				$this->session->data['np_crm_saved'] = 'Платёж сохранён.';
+				return true;
+			} catch (InvalidArgumentException $exception) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $exception->getMessage();
+				return false;
+			}
 		}
 		if (($post['action'] ?? '') === 'manager') {
 			if ($crm->assignManager($role, $id, $this->id($post['assignee'] ?? null))) {

@@ -1,6 +1,7 @@
 <?php
 
 use Np\CrmStage;
+use Np\CrmPayment;
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
@@ -134,7 +135,6 @@ class ModelExtensionModuleNpCrm extends Model {
 		require_once DIR_SYSTEM . 'library/np/crmstage.php';
 		$scope = $this->dealsScope($role);
 		$prefix = DB_PREFIX;
-		$user = (int)$this->user->getId();
 		$this->db->query('START TRANSACTION');
 		try {
 			if (!$this->db->query("SELECT 1 FROM `{$prefix}np_crm_pipeline` WHERE pipeline_id = $pipeline AND active = 1 FOR UPDATE")->num_rows) {
@@ -151,7 +151,6 @@ class ModelExtensionModuleNpCrm extends Model {
 				throw new InvalidArgumentException('Выберите другой активный этап этой воронки.');
 			}
 			$lost = (int)$target['is_lost'];
-			$closed = (int)($lost || (int)$target['is_won']);
 			$lostReason = 'NULL';
 			if ($lost) {
 				$reasons = array_column($this->lostReasons($pipeline), null, 'lost_reason_id');
@@ -160,27 +159,52 @@ class ModelExtensionModuleNpCrm extends Model {
 				}
 				$lostReason = (string)$reason;
 			}
-			$required = $this->requirementsForMove($stages, $from, $to, (bool)$lost);
-			$details = $this->stageFacts($deal, $required);
-			$details['lost_reason_id'] = $lostReason !== 'NULL';
-			$missing = array_filter($required, static function ($field) use ($details) { return empty($details[$field]); });
+			$missing = $this->missingForMove($deal, $stages, $to, $lostReason !== 'NULL');
 			if ($missing) {
 				$labels = array_map(static function ($field) { return CrmStage::REQUIREMENTS[$field] ?? $field; }, $missing);
 				throw new InvalidArgumentException('Для перехода заполните: ' . implode(', ', $labels) . '.');
 			}
-			$closedAt = $closed ? 'CURRENT_TIMESTAMP' : 'NULL';
-			$this->db->query("UPDATE `{$prefix}np_crm_deal` SET stage_id = $to, stage_changed_at = CURRENT_TIMESTAMP,
-				is_closed = $closed, closed_at = $closedAt, lost_reason_id = $lostReason WHERE deal_id = $id");
-			$change = array('from' => $from, 'to' => $to);
-			$payload = $this->db->escape(json_encode($change, JSON_THROW_ON_ERROR));
-			$this->db->query("INSERT INTO `{$prefix}np_crm_activity` (deal_id, contact_id, type, payload, user_id)
-				SELECT deal_id, contact_id, 'stage', '$payload', $user FROM `{$prefix}np_crm_deal` WHERE deal_id = $id");
-			$this->audit('deal', $id, 'update', $change);
+			$this->applyStageMove($id, $from, $target, $lostReason);
+			$deal['stage_id'] = $to;
+			$deal['is_closed'] = $target['is_lost'] || $target['is_won'];
+			$this->closePaidDeal($deal, $stages);
 			$this->db->query('COMMIT');
 		} catch (Throwable $e) {
 			$this->db->query('ROLLBACK');
 			throw $e;
 		}
+	}
+
+	private function missingForMove(array $deal, array $stages, int $to, bool $lossReason = false): array {
+		$required = $this->requirementsForMove($stages, (int)$deal['stage_id'], $to, (bool)$stages[$to]['is_lost']);
+		$facts = $this->stageFacts($deal, $required);
+		$facts['lost_reason_id'] = $lossReason;
+		$hasContractStage = in_array('contract', array_column($stages, 'code'), true);
+		if ($hasContractStage && $stages[$to]['code'] === 'paid' && !empty($facts['paid_amount=amount'])) {
+			$required[] = 'document:contract';
+			$facts['document:contract'] = $this->hasPaidContract($deal);
+		}
+		return array_filter(array_unique($required), static function ($field) use ($facts) { return empty($facts[$field]); });
+	}
+
+	private function applyStageMove(int $id, int $from, array $target, string $lossReason = 'NULL'): void {
+		$table = DB_PREFIX . 'np_crm_deal';
+		$to = (int)$target['stage_id'];
+		$closed = (int)($target['is_lost'] || $target['is_won']);
+		$closedAt = $closed ? 'CURRENT_TIMESTAMP' : 'NULL';
+		$this->db->query("UPDATE $table SET stage_id = $to, stage_changed_at = CURRENT_TIMESTAMP,
+			is_closed = $closed, closed_at = $closedAt, lost_reason_id = $lossReason WHERE deal_id = $id");
+		$change = array('from' => $from, 'to' => $to);
+		$this->addActivity($id, 'stage', $change);
+		$this->audit('deal', $id, 'update', $change);
+	}
+
+	private function addActivity(int $id, string $type, array $data): void {
+		$prefix = DB_PREFIX;
+		$user = (int)$this->user->getId();
+		$payload = $this->db->escape(json_encode($data, JSON_THROW_ON_ERROR));
+		$this->db->query("INSERT INTO `{$prefix}np_crm_activity` (deal_id, contact_id, type, payload, user_id)
+			SELECT deal_id, contact_id, '$type', '$payload', $user FROM `{$prefix}np_crm_deal` WHERE deal_id = $id");
 	}
 
 	private function requirementsForMove(array $stages, int $from, int $to, bool $lost): array {
@@ -205,6 +229,158 @@ class ModelExtensionModuleNpCrm extends Model {
 			$required[] = 'paid_amount=amount';
 		}
 		return array_unique($required);
+	}
+
+	public function payments($role, int $id, int $page): array {
+		$scope = $this->dealsScope($role);
+		$prefix = DB_PREFIX;
+		$offset = (max(1, $page) - 1) * 25;
+		return $this->db->query("SELECT p.payment_id, p.kind, p.amount, p.method, p.status, p.due_at,
+			TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(p.paid_at), '1970-01-01 03:00:00') AS paid_moscow
+			FROM `{$prefix}np_crm_payment` p JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+			WHERE $scope AND p.deal_id = $id ORDER BY p.payment_id DESC LIMIT 26 OFFSET $offset")->rows;
+	}
+
+	public function savePayment($role, int $pipeline, int $id, array $input): void {
+		if (!in_array($role, array('admin', 'leader', 'accountant'), true)) {
+			throw new InvalidArgumentException('Платежи может проводить бухгалтер или руководитель.');
+		}
+		require_once DIR_SYSTEM . 'library/np/crmpayment.php';
+		require_once DIR_SYSTEM . 'library/np/crmstage.php';
+		$prefix = DB_PREFIX;
+		$payments = $prefix . 'np_crm_payment';
+		$user = (int)$this->user->getId();
+		$existing = filter_var($input['payment_id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+		if ($existing === false) {
+			throw new InvalidArgumentException('Платёж не найден.');
+		}
+		$this->db->query('START TRANSACTION');
+		try {
+			if (!$this->db->query("SELECT 1 FROM `{$prefix}np_crm_pipeline`
+				WHERE pipeline_id = $pipeline AND active = 1 FOR UPDATE")->num_rows) {
+				throw new InvalidArgumentException('Воронка недоступна.');
+			}
+			$deal = $this->db->query("SELECT * FROM `{$prefix}np_crm_deal`
+				WHERE deal_id = $id AND pipeline_id = $pipeline FOR UPDATE")->row;
+			if (!$deal) {
+				throw new InvalidArgumentException('Сделка недоступна.');
+			}
+			$stages = array_column($this->pipelineStages($pipeline), null, 'stage_id');
+			$stage = $stages[$deal['stage_id']];
+			if ($stage['is_lost']) {
+				throw new InvalidArgumentException('Платёж по отменённой сделке недоступен.');
+			}
+			if ($existing) {
+				$status = $input['status'] ?? null;
+				$payment = $this->db->query("SELECT kind, status FROM $payments WHERE payment_id = $existing AND deal_id = $id")->row;
+				if (!$payment || !in_array($status, array('paid', 'canceled'), true)
+					|| !in_array($payment['status'], array('planned', $status), true)) {
+					throw new InvalidArgumentException('Можно изменить статус только планового платежа этой сделки.');
+				}
+				if ($payment['status'] === $status) {
+					$this->db->query('COMMIT');
+					return;
+				}
+				$kind = $payment['kind'];
+				$this->validateClosedPayment($stage, $kind, $status);
+				$paidAt = $status === 'paid' ? 'CURRENT_TIMESTAMP' : 'NULL';
+				$this->db->query("UPDATE $payments SET status = '$status', paid_at = $paidAt, user_id = $user WHERE payment_id = $existing");
+				$paymentId = $existing;
+			} else {
+				$payment = CrmPayment::input($input);
+				$key = $payment['key'];
+				if ($this->db->query("SELECT 1 FROM $payments WHERE deal_id = $id AND request_key = '$key'")->num_rows) {
+					$this->db->query('COMMIT');
+					return;
+				}
+				$kind = $payment['kind'];
+				$status = $payment['status'];
+				$this->validateClosedPayment($stage, $kind, $status);
+				$method = $payment['method'];
+				$amount = $payment['amount'];
+				$due = $payment['due'] ? "'" . $payment['due'] . "'" : 'NULL';
+				$paidAt = $status === 'paid' ? 'CURRENT_TIMESTAMP' : 'NULL';
+				$this->db->query("INSERT INTO $payments SET deal_id = $id, request_key = '$key', kind = '$kind',
+					method = '$method', status = '$status', amount = $amount, due_at = $due, paid_at = $paidAt, user_id = $user");
+				$paymentId = (int)$this->db->getLastId();
+			}
+			if ($status === 'paid') {
+				$this->updatePaymentBalance($deal, $stages);
+			}
+			$this->addActivity($id, 'change', array('payment_id' => $paymentId, 'status' => $status));
+			$this->audit('payment', $paymentId, $existing ? 'update' : 'create', array('deal_id' => $id, 'status' => $status));
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
+	private function validateClosedPayment(array $stage, string $kind, string $status): void {
+		if ($stage['is_won'] && $status !== 'canceled' && !($stage['code'] === 'paid' && $kind === 'refund')) {
+			throw new InvalidArgumentException('По закрытой сделке доступны возврат и отмена планового платежа.');
+		}
+	}
+
+	private function updatePaymentBalance(array $deal, array $stages): void {
+		$prefix = DB_PREFIX;
+		$id = (int)$deal['deal_id'];
+		$from = (int)$deal['stage_id'];
+		$total = $this->db->query("SELECT COALESCE(SUM(IF(kind = 'refund', -amount, amount)), 0) AS total
+			FROM `{$prefix}np_crm_payment` WHERE deal_id = $id AND status = 'paid'")->row['total'];
+		if ((float)$total < 0 || (float)$total > 9999999999.99) {
+			throw new InvalidArgumentException('Итоговая сумма оплат должна быть от 0 до 9 999 999 999,99 ₽.');
+		}
+		$this->db->query("UPDATE `{$prefix}np_crm_deal` SET paid_amount = $total WHERE deal_id = $id");
+		$deal['paid_amount'] = $total;
+		if ($stages[$from]['code'] === 'paid') {
+			if (CrmPayment::cents($total) !== CrmPayment::cents((string)$deal['amount'])) {
+				$this->reopenAfterRefund($id, $from, $stages);
+			}
+			return;
+		}
+		$this->closePaidDeal($deal, $stages);
+	}
+
+	private function closePaidDeal(array $deal, array $stages): void {
+		require_once DIR_SYSTEM . 'library/np/crmpayment.php';
+		$amount = CrmPayment::cents((string)$deal['amount']);
+		if ($deal['is_closed'] || $amount <= 0 || $amount !== CrmPayment::cents((string)$deal['paid_amount'])) {
+			return;
+		}
+		$paid = array_column($stages, null, 'code')['paid'] ?? null;
+		if (!$paid || !$paid['active'] || !$paid['is_won']) {
+			return;
+		}
+		if ($this->hasPaidContract($deal)
+			&& !$this->missingForMove($deal, $stages, (int)$paid['stage_id'])) {
+			$this->applyStageMove((int)$deal['deal_id'], (int)$deal['stage_id'], $paid);
+		}
+	}
+
+	private function hasPaidContract(array $deal): bool {
+		require_once DIR_SYSTEM . 'library/np/crmpayment.php';
+		$id = (int)$deal['deal_id'];
+		$prefix = DB_PREFIX;
+		$contract = $this->db->query("SELECT total FROM `{$prefix}np_crm_document`
+			WHERE deal_id = $id AND type = 'contract' AND status = 'signed' AND file IS NOT NULL AND file <> ''
+			ORDER BY document_id DESC LIMIT 1")->row;
+		return $contract && CrmPayment::cents((string)$contract['total']) === CrmPayment::cents((string)$deal['paid_amount']);
+	}
+
+	private function reopenAfterRefund(int $id, int $from, array $stages): void {
+		$activity = DB_PREFIX . 'np_crm_activity';
+		$prior = $this->db->query("SELECT JSON_EXTRACT(payload, '$.from') AS stage_id FROM $activity
+			WHERE deal_id = $id AND type = 'stage' AND JSON_EXTRACT(payload, '$.to') = $from
+			ORDER BY activity_id DESC LIMIT 1")->row;
+		$options = array_filter($stages, static function ($stage) {
+			return $stage['active'] && !$stage['is_lost'] && !$stage['is_won'];
+		});
+		$target = $options[(int)($prior['stage_id'] ?? 0)] ?? end($options);
+		if (!$target) {
+			throw new InvalidArgumentException('Добавьте открытый этап для возврата сделки.');
+		}
+		$this->applyStageMove($id, $from, $target);
 	}
 
 	private function stageFacts(array $deal, array $required): array {
@@ -434,11 +610,11 @@ class ModelExtensionModuleNpCrm extends Model {
 	public function getDeal($role, $id) {
 		$scope = $this->dealsScope($role);
 		$id = (int)$id;
-		$deal = $this->db->query("SELECT d.deal_id, d.pipeline_id, d.stage_id, d.amount, d.address, d.area_m2, d.crew_id,
+		$deal = $this->db->query("SELECT d.deal_id, d.pipeline_id, d.stage_id, d.amount, d.paid_amount, d.address, d.area_m2, d.crew_id,
 				d.stage_data, d.calc_payload, d.responsible_id,
 				d.is_closed, d.first_call_at,
 				TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.first_call_at), '1970-01-01 03:00:00') AS first_call_moscow,
-				s.name AS stage_name, p.name AS pipeline_name, c.name AS contact_name,
+				s.name AS stage_name, s.code AS stage_code, s.is_lost, p.name AS pipeline_name, c.name AS contact_name,
 				p.code AS pipeline_code, c.contact_id, c.phone, c.email, c.messenger, c.messenger_handle,
 				c.consent_pd, c.consent_pd_version, c.consent_pd_at, c.consent_revoked_at,
 				company.company_id, company.name AS company_name, company.inn, company.kpp, company.ogrn,
