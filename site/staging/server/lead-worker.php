@@ -16,6 +16,7 @@ require DIR_SYSTEM . 'library/db/' . DB_DRIVER . '.php';
 require DIR_SYSTEM . 'library/mail.php';
 require DIR_SYSTEM . 'library/mail/smtp.php';
 require DIR_SYSTEM . 'library/np/leadqueue.php';
+require DIR_SYSTEM . 'library/np/crmreminder.php';
 
 try {
 	$db = new DB(DB_DRIVER, DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, DB_PORT);
@@ -31,5 +32,12 @@ try {
 	}
 } catch (Throwable $e) {
 	fwrite(STDERR, "Не удалось обработать очередь заявок staging. Проверьте конфигурацию ocStore и соединение с БД.\n");
+	exit(1);
+}
+
+try {
+	\Np\CrmReminder::sendDue($db, $config);
+} catch (Throwable $e) {
+	fwrite(STDERR, "Не удалось отправить напоминание CRM. Повтор при следующем запуске.\n");
 	exit(1);
 }

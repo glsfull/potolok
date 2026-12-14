@@ -71,6 +71,7 @@ try {
 	}
 	require DIR_SYSTEM . 'library/np/calculator.php';
 	require DIR_SYSTEM . 'library/np/leadqueue.php';
+	require DIR_SYSTEM . 'library/np/crmreminder.php';
 	require DIR_SYSTEM . '../catalog/controller/api/np/lead.php';
 
 	$pricing = Np\Calculator::pricing($db, DB_PREFIX);
@@ -304,10 +305,21 @@ try {
 		$crm->moveStage('manager', $pipeline, $dealId, $scheduled, $lost, 0);
 	}, 'причину провала'), 'Loss requires a valid reason');
 	$time = new DateTimeImmutable('2027-01-19 10:00:00', new DateTimeZone('Europe/Moscow'));
+	$crm->saveCrew('leader', 0, 'Проверочная бригада', true);
+	$crew = (int)$crm->activeCrews()[0]['crew_id'];
+	verify(refusesMove(static function () use ($crm) {
+		$crm->saveCrew('manager', 0, 'Лишняя бригада', true);
+	}, 'руководителю продаж'), 'Manager cannot change installation crews');
 	verify($crm->book($crm->role(), $dealId, 4, 'measure', $time, 60), 'Manager books a site visit');
 	verify(!$crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+30 minutes'), 60), 'Overlapping time rejected');
 	verify(!$crm->book($crm->role(), $otherDeal, 4, 'measure', $time, 60), 'Manager cannot schedule another deal');
-	verify($crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+60 minutes'), 60), 'Adjacent interval accepted');
+	verify($crm->book($crm->role(), $dealId, 4, 'install', $time->modify('+60 minutes'), 60, $crew), 'Adjacent interval accepted with a crew');
+	verify(!$crm->book('leader', $otherDeal, 5, 'install', $time->modify('+90 minutes'), 60, $crew), 'A different assignee cannot double-book the same crew');
+	verify(count($crm->visits('leader', $time, 4, $crew)) === 1 && !$crm->visits('leader', $time, 5, $crew),
+		'The calendar filters by staff and crew');
+	$install = (int)$crm->visits('leader', $time, 4, $crew)[0]['task_id'];
+	verify($db->query("SELECT remind_at FROM oc_np_crm_task WHERE task_id = $install")->row['remind_at'] === '2027-01-19 10:30:00',
+		'Visits schedule a reminder 30 minutes ahead');
 	$crm->user->group = 30;
 	$crm->user->id = 5;
 	verify($crm->role() === 'field' && !$crm->visits($crm->role(), $time), 'Unassigned field staff does not see visits');
@@ -325,6 +337,22 @@ try {
 	verify(!$crm->completeVisit($crm->role(), $task, 'retry.jpg', ''), 'Repeated completion does not duplicate evidence');
 	verify($db->query("SELECT audit_id FROM oc_np_audit_log WHERE entity_type = 'task' AND entity_id = $task AND action IN ('create', 'view_pd', 'update')")->num_rows === 4,
 		'Creation, personal-data views and completion logged');
+
+	$db->query("UPDATE oc_np_crm_task SET remind_at = UTC_TIMESTAMP() + INTERVAL 2 HOUR,
+		due_at = UTC_TIMESTAMP() + INTERVAL 190 MINUTE WHERE task_id IN ($task, $install)");
+	try {
+		Np\CrmReminder::sendDue($db, $config, static function () {
+			throw new RuntimeException('Telegram unavailable');
+		});
+		throw new LogicException('Failed delivery should be reported by the worker');
+	} catch (RuntimeException $exception) {
+		verify($exception->getMessage() === 'Telegram unavailable', 'Telegram transport error is recoverable');
+	}
+	$send = static function ($settings, $text) use ($install, $dealId) {
+		verify(strpos($text, "Монтаж №$install по сделке №$dealId") === 0, 'Only the open visit is sent, using its IDs');
+	};
+	verify(Np\CrmReminder::sendDue($db, $config, $send) === 1
+		&& Np\CrmReminder::sendDue($db, $config, $send) === 0, 'A delivered reminder is excluded from subsequent runs');
 
 	$crm->user->group = 20;
 	$crm->user->id = 2;

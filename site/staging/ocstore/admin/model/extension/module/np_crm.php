@@ -251,9 +251,51 @@ class ModelExtensionModuleNpCrm extends Model {
 		return $details;
 	}
 
-	public function activeCrews(): array {
-		return $this->db->query("SELECT crew_id, name FROM " . DB_PREFIX . "np_crm_crew
-			WHERE active = 1 AND kind = 'install' ORDER BY sort, crew_id")->rows;
+	public function activeCrews(int $assigned = 0): array {
+		return $this->db->query("SELECT crew_id, name, active FROM " . DB_PREFIX . "np_crm_crew
+			WHERE (active = 1 AND kind = 'install') OR crew_id = $assigned
+			ORDER BY active DESC, sort, crew_id")->rows;
+	}
+
+	public function installCrews(): array {
+		return $this->db->query("SELECT crew_id, name, active FROM " . DB_PREFIX . "np_crm_crew
+			WHERE kind = 'install' ORDER BY active DESC, sort, crew_id")->rows;
+	}
+
+	public function saveCrew($role, int $id, $name, bool $active): void {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			throw new InvalidArgumentException('Справочник бригад доступен руководителю продаж.');
+		}
+		$name = is_string($name) ? trim(html_entity_decode($name, ENT_QUOTES, 'UTF-8')) : '';
+		if (!preg_match('/\A[^\p{C}]{1,64}\z/u', $name)) {
+			throw new InvalidArgumentException('Укажите название бригады до 64 символов.');
+		}
+		$table = DB_PREFIX . 'np_crm_crew';
+		$name = $this->db->escape($name);
+		$enabled = (int)$active;
+		$this->db->query('START TRANSACTION');
+		try {
+			if ($this->db->query("SELECT crew_id FROM $table WHERE name = '$name' AND crew_id <> $id")->num_rows) {
+				throw new InvalidArgumentException('Бригада с таким названием уже существует.');
+			}
+			if ($id) {
+				if (!$this->db->query("SELECT crew_id FROM $table WHERE crew_id = $id AND kind = 'install' FOR UPDATE")->num_rows) {
+					throw new InvalidArgumentException('Бригада не найдена.');
+				}
+				$this->db->query("UPDATE $table SET name = '$name', active = $enabled WHERE crew_id = $id");
+			} else {
+				$this->db->query("INSERT INTO $table SET name = '$name', active = $enabled, kind = 'install'");
+				$id = (int)$this->db->getLastId();
+			}
+			$this->audit('crew', $id, 'update');
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			if ($e->getCode() === 1062) {
+				throw new InvalidArgumentException('Бригада с таким названием уже существует.');
+			}
+			throw $e;
+		}
 	}
 
 	public function saveStageDetails($role, int $id, array $input): void {
@@ -264,9 +306,6 @@ class ModelExtensionModuleNpCrm extends Model {
 		$scope = $this->dealsScope($role);
 		$prefix = DB_PREFIX;
 		$crew = filter_var($input['crew_id'] ?? '', FILTER_VALIDATE_INT);
-		if ($crew && !in_array($crew, array_map('intval', array_column($this->activeCrews(), 'crew_id')), true)) {
-			throw new InvalidArgumentException('Выберите действующую бригаду.');
-		}
 		$address = $input['address'] ?? '';
 		$area = $input['area_m2'] ?? '';
 		$amount = $input['amount'] ?? '';
@@ -289,6 +328,14 @@ class ModelExtensionModuleNpCrm extends Model {
 			}
 			if (!array_key_exists('crew_id', $input)) {
 				$crew = (int)$deal['crew_id'] ?: 'NULL';
+			}
+			if ($crew !== 'NULL' && $crew !== (int)$deal['crew_id']
+				&& !in_array($crew, array_map('intval', array_column($this->activeCrews(), 'crew_id')), true)) {
+				throw new InvalidArgumentException('Выберите действующую бригаду.');
+			}
+			if ((int)$crew !== (int)$deal['crew_id'] && $this->db->query("SELECT task_id FROM `{$prefix}np_crm_task`
+				WHERE deal_id = $id AND type = 'install' AND status = 'open' LIMIT 1")->num_rows) {
+				throw new InvalidArgumentException('Бригада уже закреплена за открытым выездом на монтаж.');
 			}
 			$data = array_replace(json_decode($deal['stage_data'] ?? 'null', true) ?? array(), $changes);
 			$details = $this->db->escape(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -535,14 +582,17 @@ class ModelExtensionModuleNpCrm extends Model {
 		return true;
 	}
 
-	public function visits($role, DateTimeImmutable $day) {
+	public function visits($role, DateTimeImmutable $day, int $assignee = 0, int $crew = 0) {
 		$first = $day->format('Y-m-d 00:00:00');
 		$next = $day->modify('+1 day')->format('Y-m-d 00:00:00');
 		$scope = $this->visitsScope($role);
+		$scope .= $assignee ? " AND t.assignee_id = $assignee" : '';
+		$scope .= $crew ? " AND t.crew_id = $crew" : '';
 		return $this->db->query("SELECT t.task_id, t.type, t.due_at, t.duration_min, t.status, d.deal_id,
-				u.firstname, u.lastname
+				u.firstname, u.lastname, c.name AS crew_name
 			FROM " . DB_PREFIX . "np_crm_task t JOIN " . DB_PREFIX . "np_crm_deal d USING(deal_id)
 			LEFT JOIN " . DB_PREFIX . "user u ON u.user_id = t.assignee_id
+			LEFT JOIN " . DB_PREFIX . "np_crm_crew c ON c.crew_id = t.crew_id
 			WHERE $scope AND t.type IN ('measure', 'install') AND t.status <> 'canceled'
 				AND t.due_at >= '$first' AND t.due_at < '$next' ORDER BY t.due_at, t.task_id")->rows;
 	}
@@ -599,9 +649,9 @@ class ModelExtensionModuleNpCrm extends Model {
 		return json_decode($row['payload'] ?? 'null', true);
 	}
 
-	public function book($role, $dealId, $assigneeId, $type, DateTimeImmutable $start, $duration) {
+	public function book($role, $dealId, $assigneeId, $type, DateTimeImmutable $start, $duration, int $crew = 0) {
 		if (!in_array($role, array('admin', 'leader', 'manager'), true) || !in_array($type, array('measure', 'install'), true)
-				|| $duration < 15 || $duration > 720) {
+				|| $duration < 15 || $duration > 720 || ($crew && $type !== 'install')) {
 			return false;
 		}
 		$scope = $this->dealsScope($role);
@@ -610,31 +660,38 @@ class ModelExtensionModuleNpCrm extends Model {
 		$duration = (int)$duration;
 		$first = $start->format('Y-m-d H:i:s');
 		$last = $start->modify("+$duration minutes")->format('Y-m-d H:i:s');
+		$remind = $start->modify('-30 minutes')->format('Y-m-d H:i:s');
 		$lock = 'np-crm-' . substr(hash('sha256', DB_DATABASE . '/' . DB_PREFIX . '/' . $assigneeId), 0, 40);
 		if ((int)$this->db->query("SELECT GET_LOCK('$lock', 5) AS acquired")->row['acquired'] !== 1) {
 			return false;
 		}
 		try {
 			$this->db->query('START TRANSACTION');
-			$deal = $this->db->query("SELECT d.deal_id FROM " . DB_PREFIX . "np_crm_deal d WHERE $scope AND d.deal_id = $dealId AND d.is_closed = 0 FOR UPDATE")->row;
+			$deal = $this->db->query("SELECT d.deal_id, d.crew_id FROM " . DB_PREFIX . "np_crm_deal d WHERE $scope AND d.deal_id = $dealId AND d.is_closed = 0 FOR UPDATE")->row;
+			$crew = $type === 'install' ? ($crew ?: (int)($deal['crew_id'] ?? 0)) : 0;
+			$activeCrew = !$crew || $this->db->query("SELECT crew_id FROM " . DB_PREFIX . "np_crm_crew
+				WHERE crew_id = $crew AND kind = 'install' AND active = 1 FOR UPDATE")->num_rows;
 			$staff = in_array($assigneeId, array_map('intval', array_column($this->activeStaff('field'), 'user_id')), true);
-			$overlap = $this->db->query("SELECT task_id FROM " . DB_PREFIX . "np_crm_task WHERE assignee_id = $assigneeId
+			$resource = "assignee_id = $assigneeId" . ($crew ? " OR crew_id = $crew" : '');
+			$overlap = $this->db->query("SELECT task_id FROM " . DB_PREFIX . "np_crm_task WHERE ($resource)
 				AND status <> 'canceled' AND type IN ('measure', 'install') AND due_at < '$last'
 				AND TIMESTAMPADD(MINUTE, COALESCE(duration_min, 60), due_at) > '$first' LIMIT 1")->num_rows > 0;
 			$existing = $this->db->query("SELECT task_id FROM " . DB_PREFIX . "np_crm_task
 				WHERE deal_id = $dealId AND type = '$type' AND status = 'open' LIMIT 1")->num_rows > 0;
-			if (!$deal || !$staff || $overlap || $existing) {
+			if (!$deal || !$staff || !$activeCrew || $overlap || $existing) {
 				$this->db->query('ROLLBACK');
 				return false;
 			}
 			$title = $type === 'measure' ? 'Замер' : 'Монтаж';
 			$user = (int)$this->user->getId();
+			$crewValue = $crew ?: 'NULL';
 			$this->db->query("INSERT INTO " . DB_PREFIX . "np_crm_task SET deal_id = $dealId, assignee_id = $assigneeId, type = '$type',
-				title = '$title', due_at = '$first', duration_min = $duration, created_by = $user");
+				crew_id = $crewValue, title = '$title', due_at = '$first', remind_at = '$remind', duration_min = $duration, created_by = $user");
 			$task = (int)$this->db->getLastId();
 			$column = $type === 'measure' ? 'measure_at' : 'install_at';
-			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET $column = '$first'" . ($type === 'measure' ? ", measurer_id = $assigneeId" : '') . " WHERE deal_id = $dealId");
-			$this->audit('task', $task, 'create', array('deal_id' => $dealId, 'assignee_id' => $assigneeId, 'type' => $type));
+			$resource = $type === 'measure' ? "measurer_id = $assigneeId" : "crew_id = $crewValue";
+			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET $column = '$first', $resource WHERE deal_id = $dealId");
+			$this->audit('task', $task, 'create', array('deal_id' => $dealId, 'assignee_id' => $assigneeId, 'crew_id' => $crew, 'type' => $type));
 			$this->db->query('COMMIT');
 			return true;
 		} catch (Throwable $e) {

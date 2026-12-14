@@ -40,8 +40,12 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		}
 		$supervisor = in_array($role, array('admin', 'leader'), true);
-		if (in_array($mode, array('reports', 'stages'), true) && !$supervisor) {
+		if (in_array($mode, array('reports', 'stages', 'crews'), true) && !$supervisor) {
 			$this->fail('403 Forbidden', 'Раздел доступен администратору и руководителю продаж.');
+			return;
+		}
+		if ($role === 'accountant' && $mode === 'calendar') {
+			$this->fail('403 Forbidden', 'Календарь выездов недоступен для вашей роли.');
 			return;
 		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
@@ -56,6 +60,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'stages_url' => $supervisor ? $this->url('section=stages') : '',
+			'crews_url' => $supervisor ? $this->url('section=crews') : '',
 			'settings' => $this->url('section=settings'),
 			'token' => $this->session->data['user_token'],
 			'crm_route' => self::ROUTE,
@@ -70,6 +75,27 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		} elseif (in_array($mode, array('board', 'stages'), true)) {
 			$this->pipelineView($data, $role);
 			return;
+		} elseif ($mode === 'crews') {
+			$crew = $this->id($this->request->get['crew_id'] ?? null);
+			$data['install_crews'] = array_column($crm->installCrews(), null, 'crew_id');
+			$data['editing_crew'] = $data['install_crews'][$crew] ?? array();
+			$data['can_edit_crews'] = $this->user->hasPermission('modify', self::ROUTE);
+			$data['crew_action'] = $data['crews_url'] . ($crew ? '&crew_id=' . $crew : '');
+			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+				if (!$data['can_edit_crews']) {
+					$this->fail('403 Forbidden', 'У вашей роли нет прав редактирования.');
+					return;
+				}
+				try {
+					$crm->saveCrew($role, $crew, $this->request->post['name'] ?? '', ($this->request->post['active'] ?? '') === '1');
+					$this->session->data['np_crm_saved'] = 'Бригада сохранена.';
+					$this->response->redirect($data['crews_url']);
+					return;
+				} catch (InvalidArgumentException $exception) {
+					$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+					$data['error'] = $exception->getMessage();
+				}
+			}
 		} elseif ($mode === 'reports') {
 			$data['pipelines'] = $crm->pipelines();
 			$data['pipeline'] = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
@@ -105,7 +131,8 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['stage_changes'] = $crm->stageChanges($role, $id);
 			if ($data['can_edit_stage_details']) {
 				require_once DIR_SYSTEM . 'library/np/crmstage.php';
-				$data['crews'] = $crm->activeCrews();
+				$data['crews'] = $crm->activeCrews((int)$data['deal']['crew_id']);
+				$data['visit_crews'] = array_filter($data['crews'], static function ($crew) { return $crew['active']; });
 				$data['detail_values'] = json_decode($data['deal']['stage_data'] ?? 'null', true) ?? array();
 				$required = array();
 				foreach ($crm->pipelineStages((int)$data['deal']['pipeline_id']) as $stage) {
@@ -137,12 +164,21 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		} elseif ($mode === 'calendar') {
 			$day = $this->date($this->request->get['day'] ?? '', 'Y-m-d', $today->getTimezone()) ?? $today;
 			$data['day'] = $day->format('Y-m-d');
-			$data['previous'] = $this->url('section=calendar&day=' . $day->modify('-1 day')->format('Y-m-d'));
-			$data['next'] = $this->url('section=calendar&day=' . $day->modify('+1 day')->format('Y-m-d'));
-			$data['visits'] = $crm->visits($role, $day);
+			$data['assignee_filter'] = $role === 'field' ? 0 : $this->id($this->request->get['assignee'] ?? null);
+			$data['crew_filter'] = $role === 'field' ? 0 : $this->id($this->request->get['crew'] ?? null);
+			if ($role !== 'field') {
+				$data['calendar_staff'] = $crm->activeStaff('field');
+				$data['calendar_crews'] = $crm->activeCrews($data['crew_filter']);
+			}
+			$calendar = 'section=calendar&assignee=' . $data['assignee_filter'] . '&crew=' . $data['crew_filter'] . '&day=';
+			$data['previous'] = $this->url($calendar . $day->modify('-1 day')->format('Y-m-d'));
+			$data['next'] = $this->url($calendar . $day->modify('+1 day')->format('Y-m-d'));
+			$data['visits'] = $crm->visits($role, $day, $data['assignee_filter'], $data['crew_filter']);
+			$now = (new DateTimeImmutable('now', $today->getTimezone()))->format('Y-m-d H:i:s');
 			foreach ($data['visits'] as &$visit) {
 				$visit['href'] = $this->url('section=visit&task_id=' . $visit['task_id']);
 				$visit['time'] = substr($visit['due_at'], 11, 5);
+				$visit['overdue'] = $visit['status'] === 'open' && $visit['due_at'] < $now;
 			}
 			unset($visit);
 		} elseif ($mode === 'visit') {
@@ -343,7 +379,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$start = $this->date($post['starts'] ?? '', 'Y-m-d\TH:i', $today->getTimezone());
 		if (($post['action'] ?? '') === 'book' && $start && $start >= $today
 				&& $crm->book($role, $id, $this->id($post['assignee'] ?? null), $post['type'] ?? null,
-					$start, $this->id($post['duration'] ?? null))) {
+					$start, $this->id($post['duration'] ?? null), $this->id($post['crew'] ?? null))) {
 			$this->session->data['np_crm_saved'] = 'Выезд добавлен в календарь.';
 			return true;
 		}

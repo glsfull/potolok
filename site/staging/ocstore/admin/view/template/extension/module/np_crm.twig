@@ -1,7 +1,7 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
@@ -32,6 +32,27 @@
 
     {% elseif mode in ['board', 'stages'] %}
     {% include 'extension/module/np_crm_pipeline.twig' %}
+
+    {% elseif mode == 'crews' %}
+    <ul class="list-group">
+      {% for crew in install_crews %}
+      <li class="list-group-item">
+        {% if can_edit_crews %}<a href="{{ crews_url }}&amp;crew_id={{ crew.crew_id }}">{{ crew.name|e }}</a>{% else %}{{ crew.name|e }}{% endif %}
+        {% if not crew.active %} · архив{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if can_edit_crews %}
+    <form class="form-inline well well-sm" method="post" action="{{ crew_action }}">
+      <label for="crew-name">Название</label>
+      <input class="form-control" id="crew-name" name="name" required maxlength="64" value="{{ editing_crew.name|e }}">
+      <label class="checkbox-inline">
+        <input type="checkbox" name="active" value="1"{{ not editing_crew or editing_crew.active ? ' checked' }}> Активна
+      </label>
+      <button class="btn btn-primary" type="submit">Сохранить бригаду</button>
+      {% if editing_crew %}<a class="btn btn-default" href="{{ crews_url }}">Добавить бригаду</a>{% endif %}
+    </form>
+    {% endif %}
 
     {% elseif mode == 'reports' %}
     <form class="form-inline" action="index.php" method="get" aria-label="Период отчёта">
@@ -140,7 +161,7 @@
           <label for="stage-detail-crew">Бригада</label>
           <select class="form-control" id="stage-detail-crew" name="details[crew_id]">
             <option value="">Не назначена</option>
-            {% for crew in crews %}<option value="{{ crew.crew_id }}"{{ crew.crew_id == deal.crew_id ? ' selected' }}>{{ crew.name|e }}</option>{% endfor %}
+            {% for crew in crews %}<option value="{{ crew.crew_id }}"{{ crew.crew_id == deal.crew_id ? ' selected' }}>{{ crew.name|e }}{% if not crew.active %} · архив{% endif %}</option>{% endfor %}
           </select>
         </div>
         {% endif %}
@@ -249,6 +270,12 @@
           <option value="">Выберите исполнителя</option>
           {% for member in visit_options %}<option value="{{ member.user_id }}">{{ member.firstname|e }} {{ member.lastname|e }}</option>{% endfor %}
         </select></div>
+        {% if visit_crews %}
+        <div class="form-group"><label for="np-crm-visit-crew">Бригада для монтажа</label><select class="form-control" name="crew" id="np-crm-visit-crew">
+          <option value="">{% if deal.crew_id %}Использовать бригаду сделки{% else %}Без бригады{% endif %}</option>
+          {% for crew in visit_crews %}<option value="{{ crew.crew_id }}">{{ crew.name|e }}</option>{% endfor %}
+        </select></div>
+        {% endif %}
         <div class="form-group"><label for="np-crm-start">Дата и время (Москва)</label><input class="form-control" id="np-crm-start" type="datetime-local" name="starts" min="{{ today }}T00:00" required></div>
         <div class="form-group"><label for="np-crm-duration">Длительность, мин</label><input class="form-control" id="np-crm-duration" type="number" name="duration" min="15" max="720" value="60" required></div>
         <button class="btn btn-primary" type="submit">Назначить выезд</button>
@@ -257,6 +284,7 @@
     {% endif %}
 
     {% elseif mode == 'calendar' %}
+    {% if crews_url %}<p><a class="btn btn-default" href="{{ crews_url }}">Бригады монтажа</a></p>{% endif %}
     <form class="form-inline" method="get" action="index.php">
       <input type="hidden" name="route" value="{{ crm_route }}">
       <input type="hidden" name="user_token" value="{{ token|e }}">
@@ -264,6 +292,20 @@
       <a class="btn btn-default" href="{{ previous }}" aria-label="Предыдущий день">‹</a>
       <label for="np-crm-day">День</label>
       <input class="form-control" id="np-crm-day" type="date" name="day" value="{{ day }}" required>
+      {% if calendar_staff %}
+      <label for="np-crm-calendar-assignee">Исполнитель</label>
+      <select class="form-control" id="np-crm-calendar-assignee" name="assignee">
+        <option value="0">Все исполнители</option>
+        {% for user in calendar_staff %}<option value="{{ user.user_id }}"{{ user.user_id == assignee_filter ? ' selected' }}>{{ user.firstname|e }} {{ user.lastname|e }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      {% if calendar_crews %}
+      <label for="np-crm-calendar-crew">Бригада</label>
+      <select class="form-control" id="np-crm-calendar-crew" name="crew">
+        <option value="0">Все бригады</option>
+        {% for crew in calendar_crews %}<option value="{{ crew.crew_id }}"{{ crew.crew_id == crew_filter ? ' selected' }}>{{ crew.name|e }}{% if not crew.active %} · архив{% endif %}</option>{% endfor %}
+      </select>
+      {% endif %}
       <button class="btn btn-default" type="submit">Показать</button>
       <a class="btn btn-default" href="{{ next }}" aria-label="Следующий день">›</a>
     </form>
@@ -273,7 +315,8 @@
       <a class="list-group-item" href="{{ item.href }}">
         <strong>{{ item.time }} · {% if item.type == 'measure' %}Замер{% else %}Монтаж{% endif %}</strong>
         <span> №{{ item.task_id }} · {{ item.duration_min }} мин{% if item.status == 'done' %} · выполнено{% endif %}</span><br>
-        {{ item.firstname|e }} {{ item.lastname|e }}
+        {{ item.firstname|e }} {{ item.lastname|e }}{% if item.crew_name %} · {{ item.crew_name|e }}{% endif %}
+        {% if item.overdue %}<span class="text-danger"> · Просрочен</span>{% endif %}
       </a>
       {% else %}
       <p>Выездов на этот день нет.</p>
