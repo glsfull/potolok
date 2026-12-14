@@ -700,6 +700,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_review` (
   `review_date`     DATE         NOT NULL COMMENT 'Дата отзыва (поле date в 2.2.3)',
   `status`          VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending (на модерации) | published | rejected',
   `consent_publish` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'Согласие автора на публикацию (форма на сайте)',
+  `schema_approved` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'Подлинность подтверждена модератором',
   `answer`          TEXT         NULL COMMENT 'Ответ компании',
   `answered_at`     DATETIME     NULL,
   `ip_hash`         CHAR(64)     NULL,

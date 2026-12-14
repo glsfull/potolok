@@ -18,6 +18,14 @@ final class Review {
 		'video' => array('rutube.ru', 'vkvideo.ru', 'vk.com')
 	);
 
+	public static function ratingBadgeId(string $source): string {
+		if (!preg_match('~\Ahttps://yandex\.ru/sprav/widget/rating-badge/([1-9][0-9]{0,19})(?:\?type=rating(?:&theme=(?:light|dark))?)?\z~D',
+			$source, $matches)) {
+			return '';
+		}
+		return $matches[1];
+	}
+
 	public static function field(array $input, string $key): string {
 		$value = $input[$key] ?? '';
 		return is_string($value) ? trim(html_entity_decode($value, ENT_QUOTES, 'UTF-8')) : '';
@@ -57,6 +65,26 @@ final class Review {
 			return '';
 		}
 		return $url;
+	}
+
+	public static function schema(array $rows, string $base, string $business): array {
+		$organization = array('@type' => 'HomeAndConstructionBusiness', '@id' => $base . '#org',
+			'name' => $business, 'url' => $base);
+		$nodes = array();
+		foreach ($rows as $row) {
+			$rating = (int)$row['rating'];
+			if (empty($row['schema_approved']) || $row['status'] !== 'published' || !(int)$row['consent_publish']
+				|| $rating < 1 || $rating > 5 || empty($row['author_name']) || empty($row['text'])
+				|| $row['review_date'] === '0000-00-00') {
+				continue;
+			}
+			$nodes[] = array('@type' => 'Review', '@id' => $base . 'otzyvy/#review-' . (int)$row['review_id'],
+				'itemReviewed' => array('@id' => $organization['@id']),
+				'author' => array('@type' => 'Person', 'name' => $row['author_name']),
+				'reviewBody' => $row['text'], 'datePublished' => $row['review_date'],
+				'reviewRating' => array('@type' => 'Rating', 'ratingValue' => $rating, 'bestRating' => 5, 'worstRating' => 1));
+		}
+		return $nodes ? array('@context' => 'https://schema.org', '@graph' => array_merge(array($organization), $nodes)) : array();
 	}
 
 	public static function photoNames(?string $json): array {

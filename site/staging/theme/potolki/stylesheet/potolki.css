@@ -705,9 +705,12 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-reviews__filters, .np-reviews__pagination { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 24px; }
 .np-reviews__filters .np-form__field { margin: 0; min-width: 140px; }
 .np-reviews__list { display: grid; gap: 16px; max-width: 820px; margin-block: 24px; }
+.np-reviews__list--featured { max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.np-reviews__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.np-reviews__badge { border: 0; }
 .np-reviews__card { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); }
 .np-reviews__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
-.np-reviews__meta h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.np-reviews__meta :is(h2, h3) { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
 .np-reviews__meta time, .np-reviews__verified { color: var(--muted); }
 .np-reviews__verified { margin-block: 8px; }
 .np-reviews__text { margin-block: 12px; white-space: pre-line; overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 <?php
 
+use Np\Consent;
 use Np\Review;
 
 class ControllerInformationNpReviews extends Controller {
@@ -10,6 +11,26 @@ class ControllerInformationNpReviews extends Controller {
 		if (strcasecmp(trim($this->path(), '/'), 'otzyvy') === 0) {
 			$this->request->get['route'] = $route = self::ROUTE;
 		}
+	}
+
+	public function featured(&$route, &$data) {
+		$id = $route === 'common/home' ? 0 : (int)($this->request->get['information_id'] ?? 0);
+		if ($route !== 'common/home' && !(($id >= 11 && $id <= 19) || ($id >= 21 && $id <= 26))) {
+			return;
+		}
+		require_once DIR_SYSTEM . 'library/np/review.php';
+		$prefix = DB_PREFIX;
+		$conditions = Review::PUBLIC_ROWS;
+		if ($id) {
+			$entity = $id <= 19 ? 'ceiling_page' : 'room_page';
+			$conditions .= " AND EXISTS (SELECT 1 FROM `{$prefix}np_project` p
+				JOIN `{$prefix}np_project_relation` f USING (project_id) WHERE p.project_id = r.project_id
+				AND p.status = 1 AND f.entity_type = '$entity' AND f.entity_id = $id)";
+		}
+		$data['np_featured_reviews'] = $this->db->query("SELECT review_id, author_name, rating, text, answer,
+			project_id, lead_id, review_date FROM `{$prefix}np_review` r WHERE $conditions
+			ORDER BY review_date DESC, review_id DESC LIMIT 3")->rows;
+		$data['np_reviews_page'] = $this->base() . self::PATH;
 	}
 
 	public function index() {
@@ -57,7 +78,7 @@ class ControllerInformationNpReviews extends Controller {
 		$offset = ($page - 1) * Review::PAGE_SIZE;
 		$limit = Review::PAGE_SIZE;
 		$rows = $this->db->query("SELECT review_id, author_name, rating, text, photos, source, source_url, video_url,
-			project_id, lead_id, review_date, answer FROM `{$prefix}np_review` WHERE $conditions
+			project_id, lead_id, review_date, answer, status, consent_publish, schema_approved FROM `{$prefix}np_review` WHERE $conditions
 			ORDER BY review_date DESC, review_id DESC LIMIT $offset, $limit")->rows;
 		$reviews = array();
 		foreach ($rows as $row) {
@@ -75,6 +96,16 @@ class ControllerInformationNpReviews extends Controller {
 		}
 
 		$query = array_filter(array('rating' => $rating, 'type' => $type));
+		$graph = !$query && $method !== 'POST' ? Review::schema($rows, $base, (string)$this->config->get('config_name')) : array();
+		$badge = (string)($this->config->get('module_np_reviews_rating_badge') ?? '');
+		$badgeId = Review::ratingBadgeId($badge);
+		$loadBadge = false;
+		if ($badgeId !== '' && $this->config->get('module_np_cookie_status')) {
+			require_once DIR_SYSTEM . 'library/np/consent.php';
+			$choice = Consent::read($this->request->cookie[Consent::COOKIE] ?? null,
+				$this->config->get('np_cookie_signing_key'), Consent::version($this->config));
+			$loadBadge = !empty($choice['categories']['marketing']);
+		}
 		$pageUrl = static function (int $number) use ($canonical, $query): string {
 			$arguments = $query;
 			if ($number > 1) {
@@ -98,6 +129,8 @@ class ControllerInformationNpReviews extends Controller {
 		$this->response->setOutput($this->load->view(self::ROUTE, array(
 			'header' => $this->load->controller('common/header'), 'footer' => $this->load->controller('common/footer'),
 			'base' => $base, 'canonical' => $canonical, 'reviews' => $reviews, 'summary' => $summary,
+			'np_seo_graph' => $graph ? json_encode($graph, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
+			'rating_badge' => $loadBadge ? $badge : '', 'rating_link' => $badgeId ? "https://yandex.ru/maps/org/$badgeId/reviews/" : '',
 			'rating' => $rating, 'type' => $type, 'types' => $types, 'page' => $page, 'last' => $last,
 			'previous' => $page > 1 ? $pageUrl($page - 1) : '', 'next' => $page < $last ? $pageUrl($page + 1) : '',
 			'csrf' => $token, 'received' => $received, 'error' => $error,

@@ -3,7 +3,15 @@
   <ul class="breadcrumb"><li><a href="{{ base|e }}">Главная</a></li><li aria-current="page">Отзывы</li></ul>
   <h1>Отзывы о натяжных потолках</h1>
   {% if summary.total %}<p class="np-reviews__score">Средняя оценка <strong>{{ summary.average|e }} из 5</strong> · Отзывов: {{ summary.total|e }}</p>{% endif %}
-  <a class="np-btn np-btn--dark" href="#review-form">Оставить отзыв</a>
+  <div class="np-reviews__actions">
+    <a class="np-btn np-btn--dark" href="#review-form">Оставить отзыв</a>
+    {% if rating_badge %}
+    <iframe class="np-reviews__badge" src="{{ rating_badge|e }}" width="150" height="50" loading="lazy"
+      title="Рейтинг на Яндекс Картах" referrerpolicy="no-referrer"></iframe>
+    {% elseif rating_link %}
+    <a href="{{ rating_link|e }}" rel="noreferrer">Отзывы на Яндекс Картах</a>
+    {% endif %}
+  </div>
 
   {% if summary.total %}
   <form class="np-reviews__filters" action="{{ canonical|e }}" method="get" aria-label="Фильтры отзывов">
@@ -94,4 +102,5 @@
     </form>
   </section>
 </main>
+{% include 'potolki/template/np/seo.twig' %}
 {{ footer }}

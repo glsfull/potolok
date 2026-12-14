@@ -4,6 +4,20 @@
   <div class="container-fluid">
     {% if error %}<p class="alert alert-danger" role="alert">{{ error|e }}</p>{% endif %}
     {% if notice %}<p class="alert alert-success" role="status">{{ notice|e }}</p>{% endif %}
+    {% if can_edit and not review %}
+    <details class="well well-sm">
+      <summary>Виджет рейтинга Яндекс Карт</summary>
+      <form method="post" action="{{ new_review }}">
+        <input type="hidden" name="form" value="rating_badge">
+        <div class="form-group">
+          <label for="rating-badge">Адрес src из кода бейджа</label>
+          <input class="form-control" id="rating-badge" name="rating_badge" type="url" maxlength="160" value="{{ rating_badge|e }}">
+          <p class="help-block">Яндекс Бизнес → О компании → Промоматериалы. Пустое поле отключает виджет.</p>
+        </div>
+        <button class="btn btn-primary" type="submit">Сохранить виджет</button>
+      </form>
+    </details>
+    {% endif %}
     <div class="row">
       <section class="col-md-6" aria-label="Список отзывов">
         <ul class="nav nav-tabs">
@@ -48,6 +62,7 @@
           <div class="form-group"><label for="review-type">Номер товара — тип потолка</label><input class="form-control" id="review-type" name="ceiling_type_id" type="number" min="1" value="{{ review.ceiling_type_id }}"></div>
           <div class="form-group"><label for="review-video">Ссылка на Rutube или VK Видео</label><input class="form-control" id="review-video" name="video_url" type="url" maxlength="255" value="{{ review.video_url|e }}"></div>
           <div class="form-group"><label for="review-answer">Ответ компании</label><textarea class="form-control" id="review-answer" name="answer" rows="4" maxlength="3000">{{ review.answer|e }}</textarea></div>
+          <div class="checkbox"><label><input type="checkbox" name="schema_approved" value="1"{% if review.schema_approved %} checked{% endif %}> Подлинность подтверждена. Включить опубликованный отзыв в микроразметку</label></div>
           <button type="submit" class="btn btn-primary">Сохранить</button>
         </form>
         {% elseif review.answer %}

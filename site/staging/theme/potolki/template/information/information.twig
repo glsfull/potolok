@@ -97,6 +97,7 @@
           {% else %}
             {% include 'potolki/template/np/related_works.twig' %}
           {% endif %}
+          {% include 'potolki/template/np/reviews_featured.twig' with {review_section_class: 'np-related-works', review_section_title: 'Отзывы о монтаже'} %}
           {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
           <section class="np-related-works" id="msd">
             <h2>Сертификаты и протоколы испытаний MSD</h2>

@@ -35,13 +35,23 @@ class ControllerExtensionModuleNpReviews extends Controller {
 			return $this->photo($row, Review::id($this->request->get, 'photo'));
 		}
 		$canEdit = $this->user->hasPermission('modify', self::ROUTE);
+		$badge = (string)($this->config->get('module_np_reviews_rating_badge') ?? '');
 		$error = '';
 		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
 			try {
 				if (!$canEdit) {
 					throw new InvalidArgumentException('У вашей роли нет прав редактирования.');
 				}
-				if ($row) {
+				if (Review::field($this->request->post, 'form') === 'rating_badge') {
+					$source = Review::field($this->request->post, 'rating_badge');
+					if ($source !== '' && Review::ratingBadgeId($source) === '') {
+						throw new InvalidArgumentException('Укажите адрес src из кода бейджа в Яндекс Бизнесе.');
+					}
+					$this->load->model('setting/setting');
+					$this->model_setting_setting->editSetting('module_np_reviews', array('module_np_reviews_rating_badge' => $source));
+					$this->session->data['np_review_notice'] = 'Виджет рейтинга сохранён.';
+					return $this->response->redirect($link());
+				} elseif ($row) {
 					$this->moderate($row);
 				} elseif (!$id) {
 					$id = $this->import();
@@ -91,7 +101,7 @@ class ControllerExtensionModuleNpReviews extends Controller {
 			'action' => $link($id ? array('review_id' => $id) : array()), 'tabs' => $tabs,
 			'previous' => $page > 1 ? $link(array('status' => $status, 'review_page' => $page - 1)) : '',
 			'next' => $page < $last ? $link(array('status' => $status, 'review_page' => $page + 1)) : '',
-			'new_review' => $link(), 'today' => date('Y-m-d')
+			'new_review' => $link(), 'today' => date('Y-m-d'), 'rating_badge' => $badge
 		)));
 	}
 
@@ -145,8 +155,9 @@ class ControllerExtensionModuleNpReviews extends Controller {
 		}
 		$video = $video === '' ? 'NULL' : "'" . $this->db->escape($video) . "'";
 		$answer = $answer === '' ? 'NULL' : "'" . $this->db->escape($answer) . "'";
+		$schema = (int)($status === 'published' && Review::field($post, 'schema_approved') === '1');
 		$this->db->query("UPDATE `{$prefix}np_review` SET status = '$status', project_id = $project,
-			lead_id = $lead, ceiling_type_id = $type, video_url = $video,
+			lead_id = $lead, ceiling_type_id = $type, video_url = $video, schema_approved = $schema,
 			answered_at = CASE WHEN $answer IS NULL THEN NULL WHEN NOT (answer <=> $answer) THEN NOW() ELSE answered_at END,
 			answer = $answer WHERE review_id = $id");
 	}

@@ -39,3 +39,34 @@ test('serves only generated private photo names and at most five per review', ()
   assert.deepEqual(review(expression, ['../example.webp', ['x'], '/x.webp', ...names]), names.slice(0, 5));
   assert.deepEqual(review(expression, { path: 'example.php' }), []);
 });
+
+test('accepts only the official Yandex rating badge endpoint', () => {
+  const expression = 'Np\\Review::ratingBadgeId($input)';
+  const badge = 'https://yandex.ru/sprav/widget/rating-badge/123';
+  assert.equal(review(expression, badge + '?type=rating&theme=dark'), '123');
+  for (const address of [badge + '?next=https://example.test/', badge + '#tracking',
+    badge.replace('yandex.ru', 'yandex.ru.example.test'), badge.replace('/sprav/', '/other/'),
+    badge.replace('https:', 'http:'), badge.replace('yandex.ru', 'not-yandex.example@yandex.ru')]) {
+    assert.equal(review(expression, address), '');
+  }
+});
+
+test('marks up only consented, published reviews confirmed by a moderator', () => {
+  const example = { review_id: '10', author_name: 'Первый клиент', rating: '2', text: 'Текст отзыва',
+    review_date: '2026-12-10', status: 'published', consent_publish: '1', schema_approved: '1' };
+  const expression = "Np\\Review::schema($input, 'https://example.test/', 'Компания')";
+  const variants = [
+    { schema_approved: '0' }, { consent_publish: '0' }, { status: 'pending' },
+    { status: 'rejected' }, { rating: '8' }, { author_name: '' }, { review_date: '0000-00-00' },
+  ].map((values, i) => ({ ...example, review_id: String(20 + i), ...values }));
+  assert.deepEqual(review(expression, variants), []);
+  const graph = review(expression, [example, ...variants]);
+  assert.equal(graph['@context'], 'https://schema.org');
+  const [business, node] = graph['@graph'];
+  assert.equal(graph['@graph'].length, 2);
+  assert.equal(business['@type'], 'HomeAndConstructionBusiness');
+  assert.equal(node['@type'], 'Review');
+  assert.equal(node['@id'], 'https://example.test/otzyvy/#review-10');
+  assert.equal(node.itemReviewed['@id'], business['@id']);
+  assert.equal(node.reviewRating.ratingValue, 2);
+});
