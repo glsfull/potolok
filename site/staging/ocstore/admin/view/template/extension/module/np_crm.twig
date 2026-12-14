@@ -1,7 +1,7 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Группы CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
@@ -9,13 +9,29 @@
       {% if reports %}<a class="btn btn-default" href="{{ reports }}">Отчёты</a>{% endif %}
       {% if stages_url %}<a class="btn btn-default" href="{{ stages_url }}">Этапы воронки</a>{% endif %}
       {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Группы CRM</a>{% endif %}
+      {% if document_settings %}<a class="btn btn-default" href="{{ document_settings }}">Реквизиты документов</a>{% endif %}
     </p>
   </div></div>
   <div class="container-fluid">
     {% if error %}<div class="alert alert-danger" role="alert">{{ error|e }}</div>{% endif %}
     {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
 
-    {% if mode == 'settings' %}
+    {% if mode == 'document_settings' %}
+    <form method="post" action="{{ document_settings }}">
+      {% for key, label in seller_fields %}
+      <div class="form-group">
+        <label for="seller-{{ key }}">{{ label }}</label>
+        {% if key in ['bank', 'contract_terms', 'act_terms'] %}
+        <textarea class="form-control" id="seller-{{ key }}" name="seller[{{ key }}]" rows="5"{{ not can_edit_seller ? ' readonly' }}>{{ seller[key]|e }}</textarea>
+        {% else %}
+        <input class="form-control" id="seller-{{ key }}" name="seller[{{ key }}]" value="{{ seller[key]|e }}"{{ not can_edit_seller ? ' readonly' }}>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% if can_edit_seller %}<button class="btn btn-primary" type="submit">Сохранить реквизиты</button>{% endif %}
+    </form>
+
+    {% elseif mode == 'settings' %}
     <form method="post" action="{{ settings }}">
       <p>Права доступа и изменения для маршрута <code>extension/module/np_crm</code> задаются в группах пользователей ocStore. Выберите назначение каждой группы в CRM.</p>
       {% for code, label in roles %}
@@ -197,6 +213,7 @@
       </ul>
     </section>
     {% endif %}
+    {% include 'extension/module/np_crm_documents.twig' %}
     <section class="panel panel-default" id="np-crm-payments" aria-labelledby="np-crm-payments-title">
       <div class="panel-heading"><h2 class="panel-title" id="np-crm-payments-title">Оплаты</h2></div>
       <div class="panel-body">

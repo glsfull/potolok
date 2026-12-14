@@ -2,6 +2,7 @@
 
 use Np\CrmStage;
 use Np\CrmPayment;
+use Np\CrmDocument;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -63,11 +64,18 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'stages_url' => $supervisor ? $this->url('section=stages') : '',
 			'crews_url' => $supervisor ? $this->url('section=crews') : '',
 			'settings' => $this->url('section=settings'),
+			'document_settings' => $role === 'admin' ? $this->url('section=document_settings') : '',
 			'token' => $this->session->data['user_token'],
 			'crm_route' => self::ROUTE,
 			'error' => ''
 		);
-		if ($mode === 'settings') {
+		if ($mode === 'document_settings') {
+			if ($role !== 'admin') {
+				$this->fail('403 Forbidden', 'Реквизиты документов доступны администратору.');
+				return;
+			}
+			$this->documentSettings($data);
+		} elseif ($mode === 'settings') {
 			if ($role !== 'admin') {
 				$this->fail('403 Forbidden', 'Настройки групп доступны администратору.');
 				return;
@@ -119,6 +127,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				return;
 			}
 			$data['deal_url'] = $this->url('section=deal&deal_id=' . $id);
+			$documentId = $this->id($this->request->get['document_id'] ?? null);
+			if ($documentId && ($this->request->server['REQUEST_METHOD'] ?? '') === 'GET') {
+				$this->downloadDocument($crm, $role, $id, $documentId);
+				return;
+			}
 			$data['manager_options'] = in_array($role, array('admin', 'leader'), true) ? $crm->activeStaff('manager') : array();
 			$data['visit_options'] = !$data['deal']['is_closed'] && $role !== 'accountant' ? $crm->activeStaff('field') : array();
 			$data['today'] = $today->format('Y-m-d');
@@ -147,6 +160,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				$this->response->redirect($data['deal_url']);
 				return;
 			}
+			$this->dealDocuments($data, $role, $id);
 			require_once DIR_SYSTEM . 'library/np/crmpayment.php';
 			$paymentPage = min(max(1, $this->id($this->request->get['payment_page'] ?? null)), 100000);
 			$data['payments'] = $crm->payments($role, $id, $paymentPage);
@@ -265,6 +279,72 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
 	}
 
+	private function documentSettings(array &$data): void {
+		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
+		$data['seller'] = (array)$this->config->get('module_np_crm_docs_seller');
+		$data['seller_fields'] = CrmDocument::SELLER_FIELDS;
+		$data['can_edit_seller'] = $this->user->hasPermission('modify', self::ROUTE);
+		if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST' || !$data['can_edit_seller']) {
+			return;
+		}
+		try {
+			$seller = CrmDocument::seller((array)($this->request->post['seller'] ?? array()));
+			$this->load->model('setting/setting');
+			$this->model_setting_setting->editSetting('module_np_crm_docs', array('module_np_crm_docs_seller' => $seller));
+			$data['seller'] = $seller;
+			$this->session->data['np_crm_saved'] = 'Настройки документов сохранены.';
+		} catch (InvalidArgumentException $exception) {
+			$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+			$data['error'] = $exception->getMessage();
+		}
+	}
+
+	private function dealDocuments(array &$data, string $role, int $id): void {
+		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
+		$crm = $this->model_extension_module_np_crm;
+		$data['documents'] = $crm->documents($role, $id);
+		foreach ($data['documents'] as &$item) {
+			$item['href'] = $data['deal_url'] . '&document_id=' . $item['document_id'];
+			$item['transitions'] = CrmDocument::TRANSITIONS[$item['status']] ?? array();
+		}
+		unset($item);
+		$data['document_types'] = CrmDocument::typesForRole($role);
+		$data['document_statuses'] = CrmDocument::STATUSES;
+		$data['can_edit_documents'] = !$data['deal']['is_lost'] && $this->user->hasPermission('modify', self::ROUTE);
+		$data['document_pdf'] = CrmDocument::available();
+		if ($data['deal']['is_closed']) {
+			$data['new_document_types'] = array_intersect_key($data['document_types'], array('act' => true, 'invoice' => true));
+		} else {
+			$data['new_document_types'] = $data['document_types'];
+		}
+		if ($data['can_edit_documents'] && $data['document_pdf']) {
+			$data['document_key'] = bin2hex(random_bytes(16));
+			$data['document_lines'] = array_slice($data['estimate'], 0, 40);
+			if (!$data['document_lines'] && (float)$data['deal']['amount'] > 0) {
+				$data['document_lines'][] = array('title' => 'Монтаж и материалы', 'qty' => '1', 'unitPrice' => $data['deal']['amount']);
+			}
+			$data['document_customer'] = $data['deal']['company_name'] ?: ($role === 'accountant' ? '' : $data['deal']['contact_name']);
+			$this->document->addScript('view/javascript/np-crm-documents.js');
+		}
+	}
+
+	private function downloadDocument($crm, string $role, int $deal, int $id): void {
+		$document = $crm->documents($role, $deal, $id);
+		$file = $document['file'] ?? '';
+		$pdf = is_string($file) && preg_match('/\A[a-f0-9]{48}\.pdf\z/', $file)
+			? @file_get_contents(CrmDocument::directory() . $file) : false;
+		if ($pdf === false) {
+			$this->fail('404 Not Found', 'Документ недоступен.');
+			return;
+		}
+		$crm->auditDocumentDownload($id, $deal);
+		$this->response->addHeader('Content-Type: application/pdf');
+		$this->response->addHeader('Content-Disposition: attachment; filename="crm-document-' . $id . '.pdf"');
+		$this->response->addHeader('Cache-Control: private, no-store');
+		$this->response->addHeader('X-Content-Type-Options: nosniff');
+		$this->response->setOutput($pdf);
+	}
+
 	private function pipelineView(array $data, string $role): void {
 		$crm = $this->model_extension_module_np_crm;
 		$board = $data['mode'] === 'board';
@@ -356,6 +436,28 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		if (!$this->user->hasPermission('modify', self::ROUTE)) {
 			$data['error'] = 'У вашей роли нет прав редактирования.';
 			return false;
+		}
+		if (in_array($post['action'] ?? '', array('document_create', 'document_status'), true)) {
+			try {
+				if ($post['action'] === 'document_create') {
+					$crm->createDocument($role, $id, $post);
+					$this->session->data['np_crm_saved'] = 'PDF создан.';
+				} else {
+					$crm->setDocumentStatus($role, (int)$data['deal']['pipeline_id'], $id,
+						$this->id($post['document_id'] ?? null), $post['status'] ?? '');
+					$this->session->data['np_crm_saved'] = 'Статус документа сохранён.';
+				}
+				return true;
+			} catch (InvalidArgumentException $exception) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $exception->getMessage();
+				return false;
+			} catch (Throwable $exception) {
+				$this->response->addHeader('HTTP/1.1 500 Internal Server Error');
+				$this->log->write('CRM document operation failed (' . get_class($exception) . ')');
+				$data['error'] = 'Документ не сохранён. Проверьте хранилище и конфигурацию PDF.';
+				return false;
+			}
 		}
 		if (($post['action'] ?? '') === 'payment') {
 			try {

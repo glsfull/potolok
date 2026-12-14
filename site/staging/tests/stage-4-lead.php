@@ -478,6 +478,76 @@ try {
 	verify(count($crm->payments('accountant', $fixtureId, 1)) === 3 && count($crm->stageChanges('accountant', $fixtureId)) === 2,
 		'The payment ledger and stage history record a single refund');
 
+	require DIR_SYSTEM . 'library/np/crmdocument.php';
+	$seller = Np\CrmDocument::seller(array('name' => 'Проверочный исполнитель', 'inn' => '0000000000',
+		'ogrn' => '0000000000000', 'address' => 'Проверочный адрес', 'bank' => 'Проверочный банк',
+		'contract_terms' => 'Синтетические условия договора'));
+	$customer = array('name' => 'Проверочный заказчик');
+	$items = array(array('title' => 'Монтаж и материалы', 'qty' => '6,25', 'unitPrice' => '7.13'),
+		array('title' => '', 'qty' => '', 'unitPrice' => ''));
+	foreach (array('estimate', 'contract', 'invoice') as $type) {
+		$document = Np\CrmDocument::details($type, $seller, $customer, $items);
+		verify($document['total'] === '44.56' && count($document['lines']) === 1,
+			'PDF estimate uses rounded line totals and skips empty rows');
+	}
+	verify(refusesMove(static function () use ($seller, $customer, $items) {
+		Np\CrmDocument::details('act', $seller, $customer, $items);
+	}, 'согласованный'), 'Act requires configured terms');
+	verify(array_keys(Np\CrmDocument::typesForRole('accountant')) === array('act', 'invoice'),
+		'Accounting document access is scoped to acts and invoices');
+
+	$pdfVendor = getenv('NP_TEST_CRM_PDF_VENDOR');
+	if ($pdfVendor !== false) {
+		verify(is_file($pdfVendor . '/autoload.php'), 'PDF integration requires installed Composer dependencies');
+		$storage = sys_get_temp_dir() . '/' . DB_DATABASE . '-pdf/';
+		define('DIR_STORAGE', $storage);
+		define('DIR_APPLICATION', DIR_SYSTEM . '../admin/');
+		mkdir($storage . 'np-crm-pdf', 0700, true);
+		symlink(realpath($pdfVendor), $storage . 'np-crm-pdf/vendor');
+		try {
+			$crm->config = new class($seller) {
+				private $seller;
+				public function __construct(array $seller) { $this->seller = $seller; }
+				public function get($key) {
+					return $key === 'module_np_crm_docs_seller' ? array_replace($this->seller, array('act_terms' => 'Проверочный акт')) : null;
+				}
+			};
+			$input = array('customer' => $customer['name'], 'items' => array(
+				array('title' => 'Монтаж и материалы', 'qty' => '1', 'unitPrice' => '400.30')));
+			foreach (array('estimate', 'contract', 'act', 'invoice') as $type) {
+				$input['type'] = $type;
+				$input['document_key'] = bin2hex(random_bytes(16));
+				$crm->createDocument('leader', $fixtureId, $input);
+				$crm->createDocument('leader', $fixtureId, $input);
+			}
+			$documents = array_filter($crm->documents('leader', $fixtureId), static function ($doc) {
+				return preg_match('/\A[a-f0-9]{48}\.pdf\z/', $doc['file']);
+			});
+			verify(count($documents) === 4 && count($crm->documents('accountant', $fixtureId)) === 2,
+				'Four retried PDF requests are stored once each and accountant sees permitted documents');
+			foreach ($documents as $document) {
+				$path = $storage . 'np-crm-documents/' . $document['file'];
+				verify(file_get_contents($path, false, null, 0, 5) === '%PDF-' && (fileperms($path) & 0777) === 0600,
+					'Generated PDF is readable in private storage');
+			}
+			$input['type'] = 'estimate';
+			$input['document_key'] = bin2hex(random_bytes(16));
+			$crm->createDocument('leader', $noContract, $input);
+			verify($crm->documents('leader', $noContract)[0]['number'] === 'SM-000002',
+				'Numbering continues across deals with the same document type');
+		} finally {
+			foreach (glob($storage . 'np-crm-documents/*.pdf') as $file) {
+				unlink($file);
+			}
+			if (is_dir($storage . 'np-crm-documents')) {
+				rmdir($storage . 'np-crm-documents');
+			}
+			unlink($storage . 'np-crm-pdf/vendor');
+			rmdir($storage . 'np-crm-pdf');
+			rmdir($storage);
+		}
+	}
+
 	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

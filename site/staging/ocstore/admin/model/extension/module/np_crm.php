@@ -2,6 +2,7 @@
 
 use Np\CrmStage;
 use Np\CrmPayment;
+use Np\CrmDocument;
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
@@ -229,6 +230,137 @@ class ModelExtensionModuleNpCrm extends Model {
 			$required[] = 'paid_amount=amount';
 		}
 		return array_unique($required);
+	}
+
+	public function documents(string $role, int $id, int $documentId = 0): array {
+		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
+		$scope = $this->dealsScope($role);
+		$types = $role === 'accountant' ? "AND c.type IN ('invoice', 'act')" : '';
+		$prefix = DB_PREFIX;
+		$filter = $documentId ? "AND c.document_id = $documentId" : '';
+		$rows = $this->db->query("SELECT c.document_id, c.type, c.number, c.issued_on, c.total, c.status, c.file
+			FROM `{$prefix}np_crm_document` c JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+			WHERE $scope AND d.deal_id = $id $types $filter ORDER BY c.document_id DESC LIMIT 50")->rows;
+		return $documentId ? ($rows[0] ?? array()) : $rows;
+	}
+
+	public function auditDocumentDownload(int $document, int $deal): void {
+		$this->audit('document', $document, 'view_pd', array('deal_id' => $deal));
+	}
+
+	public function createDocument(string $role, int $id, array $input): void {
+		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
+		$type = $input['type'] ?? null;
+		$key = $input['document_key'] ?? null;
+		if (!in_array($role, array('admin', 'leader', 'manager', 'accountant'), true)
+			|| !is_string($type) || !isset(CrmDocument::typesForRole($role)[$type])
+			|| !is_string($key) || !preg_match('/\A[a-f0-9]{32}\z/', $key) || !is_array($input['items'] ?? null)) {
+			throw new InvalidArgumentException('Проверьте доступ и поля документа.');
+		}
+		$prefix = DB_PREFIX;
+		$scope = $this->dealsScope($role);
+		$user = (int)$this->user->getId();
+		$table = $prefix . 'np_crm_document';
+		$path = '';
+		$this->db->query('START TRANSACTION');
+		try {
+			$deal = $this->db->query("SELECT d.amount, d.is_closed, s.is_lost, d.contact_id, d.company_id
+				FROM `{$prefix}np_crm_deal` d JOIN `{$prefix}np_crm_stage` s USING(stage_id)
+				WHERE $scope AND d.deal_id = $id FOR UPDATE")->row;
+			if (!$deal || $deal['is_lost'] || ($deal['is_closed'] && in_array($type, array('contract', 'offer', 'estimate'), true))) {
+				throw new InvalidArgumentException('Документ недоступен для этой сделки.');
+			}
+			if ($this->db->query("SELECT 1 FROM $table WHERE deal_id = $id AND request_key = '$key'")->num_rows) {
+				$this->db->query('COMMIT');
+				return;
+			}
+			$contactId = (int)$deal['contact_id'];
+			$contact = $this->db->query("SELECT name, company_id FROM `{$prefix}np_crm_contact` WHERE contact_id = $contactId")->row;
+			$companyId = (int)($deal['company_id'] ?: ($contact['company_id'] ?? 0));
+			$customer = $this->db->query("SELECT name, inn, kpp, ogrn, address FROM `{$prefix}np_crm_company` WHERE company_id = $companyId")->row;
+			$customer['name'] = ($input['customer'] ?? '') ?: ($customer['name'] ?? ($role === 'accountant' ? '' : ($contact['name'] ?? '')));
+			$seller = CrmDocument::seller((array)$this->config->get('module_np_crm_docs_seller'));
+			$values = CrmDocument::details($type, $seller, $customer, $input['items']);
+			$total = $values['total'];
+			if (in_array($type, array('contract', 'act', 'invoice'), true)
+				&& CrmPayment::cents($total) !== CrmPayment::cents((string)$deal['amount'])) {
+				throw new InvalidArgumentException('Сумма позиций должна совпадать с суммой сделки.');
+			}
+			$number = $this->nextDocumentNumber($type);
+			$issued = (new DateTimeImmutable('today', new DateTimeZone('Europe/Moscow')))->format('Y-m-d');
+			$directory = CrmDocument::directory();
+			if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+				throw new RuntimeException('Каталог документов недоступен.');
+			}
+			$file = bin2hex(random_bytes(24)) . '.pdf';
+			$path = $directory . $file;
+			$pdf = CrmDocument::render($type, $number, $issued, $values);
+			$written = file_put_contents($path, $pdf);
+			if ($written !== strlen($pdf) || !chmod($path, 0600)) {
+				throw new RuntimeException('Файл PDF не записан.');
+			}
+			$items = $this->db->escape(json_encode($values, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+			$this->db->query("INSERT INTO $table SET deal_id = $id, type = '$type', number = '$number',
+				issued_on = '$issued', file = '$file', total = $total, items = '$items', user_id = $user, request_key = '$key'");
+			$documentId = (int)$this->db->getLastId();
+			$this->addActivity($id, 'file', array('document_id' => $documentId));
+			$this->audit('document', $documentId, 'create', array('deal_id' => $id, 'type' => $type));
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			if ($path !== '' && is_file($path)) {
+				unlink($path);
+			}
+			throw $e;
+		}
+	}
+
+	private function nextDocumentNumber(string $type): string {
+		$prefix = DB_PREFIX;
+		$code = array('estimate' => 'SM', 'contract' => 'DG', 'act' => 'AK', 'invoice' => 'SC', 'offer' => 'KP')[$type];
+		$table = $prefix . 'np_crm_document_sequence';
+		$this->db->query("INSERT IGNORE INTO $table (type, last_number)
+			SELECT '$type', COALESCE(MAX(CAST(SUBSTRING_INDEX(number, '-', -1) AS UNSIGNED)), 0)
+			FROM `{$prefix}np_crm_document` WHERE type = '$type' AND number REGEXP '^$code-[0-9]{1,9}$'");
+		$last = (int)$this->db->query("SELECT last_number FROM $table WHERE type = '$type' FOR UPDATE")->row['last_number'];
+		$next = $last + 1;
+		$this->db->query("UPDATE $table SET last_number = $next WHERE type = '$type'");
+		return $code . '-' . str_pad((string)$next, 6, '0', STR_PAD_LEFT);
+	}
+
+	public function setDocumentStatus(string $role, int $pipeline, int $dealId, int $id, $status): void {
+		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
+		require_once DIR_SYSTEM . 'library/np/crmstage.php';
+		if (!in_array($role, array('admin', 'leader', 'manager', 'accountant'), true)
+			|| !is_string($status) || !isset(CrmDocument::STATUSES[$status])) {
+			throw new InvalidArgumentException('Проверьте доступ и статус документа.');
+		}
+		$prefix = DB_PREFIX;
+		$scope = $this->dealsScope($role);
+		$table = $prefix . 'np_crm_document';
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("SELECT pipeline_id FROM `{$prefix}np_crm_pipeline` WHERE pipeline_id = $pipeline FOR UPDATE");
+			$deal = $this->db->query("SELECT d.* FROM `{$prefix}np_crm_deal` d
+				WHERE $scope AND d.deal_id = $dealId AND d.pipeline_id = $pipeline FOR UPDATE")->row;
+			$document = $this->db->query("SELECT type, status FROM $table WHERE document_id = $id AND deal_id = $dealId")->row;
+			if (!$deal || !$document || !isset(CrmDocument::typesForRole($role)[$document['type']])) {
+				throw new InvalidArgumentException('Документ недоступен.');
+			}
+			if ($document['status'] !== $status) {
+				if (!in_array($status, CrmDocument::TRANSITIONS[$document['status']] ?? array(), true)) {
+					throw new InvalidArgumentException('Статус подписанного или отменённого документа зафиксирован.');
+				}
+				$this->db->query("UPDATE $table SET status = '$status' WHERE document_id = $id");
+				$this->addActivity($dealId, 'change', array('document_id' => $id, 'status' => $status));
+				$this->audit('document', $id, 'update', array('deal_id' => $dealId, 'status' => $status));
+				$this->closePaidDeal($deal, array_column($this->pipelineStages($pipeline), null, 'stage_id'));
+			}
+			$this->db->query('COMMIT');
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
 	}
 
 	public function payments($role, int $id, int $page): array {

@@ -69,6 +69,9 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
     assert.equal(statSync(join(site, path)).mode & 0o777, 0o755, path);
   }
   assert.equal(statSync(join(storage, 'np-lead-worker.php')).mode & 0o777, 0o600);
+  const access = readFileSync(join(site, '.htaccess'), 'utf8');
+  assert.match(access, /^AuthType Basic$/m);
+  assert.match(access, /Header always set Cache-Control "private, no-store".*np_crm/);
   const scene = readFileSync(join(site, 'potolok-v-razreze/index.html'), 'utf8');
   assert.match(scene, /<link rel="canonical" href="\.\/"/);
   assert.doesNotMatch(scene, /<meta name="robots" content="noindex/);
@@ -96,6 +99,7 @@ if [[ "$*" == *"/.scene-next."* ]]; then exit 19; fi
 exec /bin/cp "$@"
 `, { mode: 0o755 });
   assert.equal(run().status, 19);
+  assert.equal(readFileSync(join(site, '.htaccess'), 'utf8'), access);
   assert.equal(readFileSync(existingScene, 'utf8'), 'previous scene');
   assert.equal(readFileSync(existingTheme, 'utf8'), 'previous theme');
 });
