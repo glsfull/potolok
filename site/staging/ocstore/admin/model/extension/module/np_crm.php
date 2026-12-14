@@ -41,6 +41,23 @@ class ModelExtensionModuleNpCrm extends Model {
 			WHERE $scope AND d.pipeline_id = $id ORDER BY d.deal_id DESC LIMIT 51 OFFSET $offset")->rows;
 	}
 
+	public function exportRows($role, $pipelineId) {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			return array();
+		}
+		$id = (int)$pipelineId;
+		return $this->db->query("SELECT d.deal_id, d.title, s.name AS stage_name, d.amount, d.paid_amount,
+			d.source, d.responsible_id, d.created_at, d.closed_at
+			FROM " . DB_PREFIX . "np_crm_deal d JOIN " . DB_PREFIX . "np_crm_stage s USING(stage_id)
+			WHERE d.pipeline_id = $id ORDER BY d.deal_id DESC")->rows;
+	}
+
+	public function auditExport($role, $pipelineId, $format) {
+		if (in_array($role, array('admin', 'leader'), true)) {
+			$this->audit('pipeline', (int)$pipelineId, 'export', array('format' => $format));
+		}
+	}
+
 	public function getDeal($role, $id) {
 		$scope = $this->dealsScope($role);
 		$id = (int)$id;

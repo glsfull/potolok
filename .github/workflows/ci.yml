@@ -34,7 +34,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
-          extensions: mbstring, mysqli, pdo_mysql, curl, json, dom
+          extensions: mbstring, mysqli, pdo_mysql, curl, json, dom, xmlwriter, zip
           coverage: none
       - run: npm test
       - run: node --test site/staging/tests/blog-content.test.mjs site/staging/tests/contacts.test.mjs site/staging/tests/cookie-consent.test.mjs site/staging/tests/deploy.test.mjs site/staging/tests/redirect-path.test.mjs

@@ -23,6 +23,8 @@ ErrorDocument 404 default
   Header always unset Content-Security-Policy
   # Стенд не индексируется даже при утечке пароля.
   Header always set X-Robots-Tag "noindex, nofollow"
+  # Родительский FilesMatch задаёт no-cache для PHP. Выгрузки CRM также требуют no-store.
+  Header always set Cache-Control "private, no-store" "expr=%{REQUEST_METHOD} == 'POST' && %{QUERY_STRING} =~ m#(^|&)section=export(&|$)#"
 </IfModule>
 
 # ЧПУ ocStore (из штатного .htaccess.txt, RewriteBase — каталог стенда).

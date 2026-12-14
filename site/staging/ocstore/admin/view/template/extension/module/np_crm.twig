@@ -44,7 +44,7 @@
       <dt>Адрес</dt><dd>{{ deal.address|default('—')|e }}</dd>
       {% endif %}
     </dl>
-    {% if role != 'accountant' and (deal.company_id or can_edit_company) %}
+    {% if deal.company_id or can_edit_company %}
     <section class="panel panel-default" aria-labelledby="np-crm-company-heading">
       <h2 class="panel-heading" id="np-crm-company-heading">Компания</h2>
       <div class="panel-body">
@@ -186,6 +186,12 @@
       </select>
       <button class="btn btn-default" type="submit">Показать</button>
     </form>
+    {% if export_url %}
+    <form class="form-group" method="post" action="{{ export_url }}" aria-label="Выгрузить сделки">
+      <button class="btn btn-default" type="submit" name="format" value="csv">Скачать CSV</button>
+      <button class="btn btn-default" type="submit" name="format" value="xlsx">Скачать XLSX</button>
+    </form>
+    {% endif %}
     <div class="table-responsive">
       <table class="table table-striped">
         <thead><tr><th>Сделка</th><th>Этап</th><th>Сумма, ₽</th><th>Создана</th></tr></thead>

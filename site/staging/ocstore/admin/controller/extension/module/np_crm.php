@@ -32,6 +32,10 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$this->load->language(self::ROUTE);
 		$today = new DateTimeImmutable('today', new DateTimeZone('Europe/Moscow'));
 		$mode = $this->request->get['section'] ?? '';
+		if ($mode === 'export') {
+			$this->exportDeals($crm, $role);
+			return;
+		}
 		if ($role === 'field' && !in_array($mode, array('calendar', 'visit'), true)) {
 			$mode = 'calendar';
 		}
@@ -127,6 +131,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$pipeline = $this->id($this->request->get['pipeline_id'] ?? null) ?: (int)($data['pipelines'][0]['pipeline_id'] ?? 0);
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
 			$data['pipeline'] = $pipeline;
+			if ($pipeline && in_array($role, array('admin', 'leader'), true)) {
+				$data['export_url'] = $this->url('section=export&pipeline_id=' . $pipeline);
+			}
 			$data['deals'] = $crm->listDeals($role, $pipeline, $page);
 			if (count($data['deals']) > 50) {
 				array_pop($data['deals']);
@@ -141,6 +148,35 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			unset($deal);
 		}
 		$this->render($data);
+	}
+
+	private function exportDeals($crm, $role) {
+		if (!in_array($role, array('admin', 'leader'), true)) {
+			$this->fail('403 Forbidden', 'Выгрузка доступна руководителю продаж и администратору.');
+			return;
+		}
+		if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST') {
+			$this->response->addHeader('Allow: POST');
+			$this->fail('405 Method Not Allowed', 'Запустите выгрузку из списка сделок.');
+			return;
+		}
+		$format = $this->request->post['format'] ?? '';
+		$pipeline = $this->id($this->request->get['pipeline_id'] ?? null);
+		if (!in_array($format, array('csv', 'xlsx'), true) || !$pipeline
+				|| !in_array($pipeline, array_map('intval', array_column($crm->pipelines(), 'pipeline_id')), true)) {
+			$this->fail('400 Bad Request', 'Выберите воронку и формат выгрузки.');
+			return;
+		}
+		require_once DIR_SYSTEM . 'library/np/dealexport.php';
+		$rows = $crm->exportRows($role, $pipeline);
+		$output = $format === 'csv' ? Np\DealExport::csv($rows) : Np\DealExport::xlsx($rows);
+		$crm->auditExport($role, $pipeline, $format);
+		$type = $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+		$this->response->addHeader('Content-Type: ' . $type);
+		$this->response->addHeader('Content-Disposition: attachment; filename="deals-' . $pipeline . '.' . $format . '"');
+		$this->response->addHeader('X-Content-Type-Options: nosniff');
+		$this->response->addHeader('Cache-Control: private, no-store');
+		$this->response->setOutput($output);
 	}
 
 	private function editDeal(array &$data, $role, $id, DateTimeImmutable $today) {

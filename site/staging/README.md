@@ -147,3 +147,5 @@ Workflow нужны три секрета репозитория (Settings → S
 | `robots.txt`, `.css`, `.js`, `.png`, `.svg`, `.woff2` | 200 | 200 |
 
 Статику nginx Beget отдаёт сам, минуя Apache и его `.htaccess`. Поэтому стили, скрипты и картинки стенда доступны по прямой ссылке без пароля. Шаблоны `.twig`, логи, `.ini` и `.txt` (кроме `robots.txt`) Apache не отдаёт, а `system/storage` вынесен из веб-корня.
+
+Запросы выгрузки сделок CRM возвращают `Cache-Control: private, no-store`. Если стенд установлен до появления выгрузки и наследует `Cache-Control: no-cache` от заглушки, перенесите правило `Header always set Cache-Control` из `server/files/np-htaccess.tpl` в существующий блок `mod_headers` стенда. Для XLSX в PHP нужны расширения XMLWriter и ZipArchive.

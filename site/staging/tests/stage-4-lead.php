@@ -173,6 +173,7 @@ try {
 	verify($db->query("SELECT lead_id FROM oc_np_lead")->num_rows === 8, 'Rejected metro form does not create a lead');
 
 	require DIR_SYSTEM . '../admin/model/extension/module/np_crm.php';
+	require DIR_SYSTEM . 'library/np/dealexport.php';
 	$db->query("CREATE TABLE oc_user (user_id INT PRIMARY KEY, user_group_id INT, status INT, firstname VARCHAR(32), lastname VARCHAR(32))");
 	$db->query("INSERT INTO oc_user VALUES (2, 20, 1, 'Test', 'Manager'), (3, 20, 1, 'Other', 'Manager'),
 		(4, 30, 1, 'Test', 'Field'), (5, 30, 1, 'Other', 'Field')");
@@ -191,6 +192,32 @@ try {
 	$dealId = (int)$deal['deal_id'];
 	$otherDeal = (int)$created['deal_id'];
 	$pipeline = (int)$db->query("SELECT pipeline_id FROM oc_np_crm_deal WHERE deal_id = $dealId")->row['pipeline_id'];
+	$exportRows = $crm->exportRows($crm->role(), $pipeline);
+	verify(count($exportRows) > 1 && in_array($dealId, array_map('intval', array_column($exportRows, 'deal_id')), true),
+		'Leader can export all deals in a selected pipeline');
+	verify(!in_array($companyDeal, array_map('intval', array_column($exportRows, 'deal_id')), true), 'Export is scoped to the selected pipeline');
+	$crm->auditExport($crm->role(), $pipeline, 'csv');
+	verify($db->query("SELECT entity_id FROM oc_np_audit_log WHERE action = 'export' AND entity_type = 'pipeline' AND user_id = 1")->num_rows === 1,
+		'Export logs actor and scope');
+	$exportRows[0]['title'] = '=4+4, "проверка"';
+	$csv = Np\DealExport::csv($exportRows);
+	verify(strpos($csv, '"\'=4+4, ""проверка"""') !== false && substr_count($csv, "\r\n") === count($exportRows) + 1,
+		'CSV escapes quotes and formula-like text');
+	$archive = tempnam(sys_get_temp_dir(), 'np-test-export-');
+	try {
+		file_put_contents($archive, Np\DealExport::xlsx($exportRows));
+		$zip = new ZipArchive();
+		verify($zip->open($archive) === true, 'XLSX opens as an archive');
+		$sheet = $zip->getFromName('xl/worksheets/deals.xml');
+		$document = new DOMDocument();
+		verify($document->loadXML($sheet), 'XLSX contains a valid worksheet');
+		verify($document->getElementsByTagName('row')->length === count($exportRows) + 1
+			&& $document->getElementsByTagName('f')->length === 0 && strpos($document->textContent, $exportRows[0]['title']) !== false,
+			'XLSX includes all rows and renders formula-like text literally');
+		$zip->close();
+	} finally {
+		unlink($archive);
+	}
 	$customer = $crm->getDeal($crm->role(), $dealId);
 	verify(preg_match('/\A\+7[0-9]{10}\z/', $customer['phone']) && $customer['consent_pd_version'] && $customer['consent_pd_at'],
 		'Customer has an E.164 phone and recorded consent version and date');
@@ -215,6 +242,9 @@ try {
 	$crm->user->id = 2;
 	$crm->user->group = 20;
 	verify($crm->role() === 'manager' && count($crm->listDeals($crm->role(), $pipeline, 1)) === 1, 'Manager only sees one owned deal');
+	foreach (array('manager', 'field', 'accountant', '') as $denied) {
+		verify(!$crm->exportRows($denied, $pipeline), 'Other roles cannot export CRM deals');
+	}
 	verify(!$crm->getDeal($crm->role(), $otherDeal) && $crm->getDeal($crm->role(), $dealId), 'Deal access filters direct lookup');
 	verify(!$crm->contactHistory($crm->role(), $dealId, 1) && !$crm->contactHistory($crm->role(), $companyDeal, 1),
 		'Manager cannot view unassigned deals through either side of customer history');
