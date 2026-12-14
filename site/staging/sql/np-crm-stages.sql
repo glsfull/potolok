@@ -45,3 +45,15 @@ SET @np_crm_document_request_sql = IF(
 PREPARE np_crm_document_request FROM @np_crm_document_request_sql;
 EXECUTE np_crm_document_request;
 DEALLOCATE PREPARE np_crm_document_request;
+
+SET @np_crm_api_token_sql = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = REPLACE('`oc_np_crm_api_token`', '`', '') AND COLUMN_NAME = 'updated_at'),
+  'SET @np_crm_api_token_sql = NULL',
+  'ALTER TABLE `oc_np_crm_api_token` MODIFY COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at,
+    ROW_FORMAT=DYNAMIC, COMMENT=''Токены REST API CRM (ТЗ 2.6.10)'''
+);
+PREPARE np_crm_api_token FROM @np_crm_api_token_sql;
+EXECUTE np_crm_api_token;
+DEALLOCATE PREPARE np_crm_api_token;
