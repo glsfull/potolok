@@ -70,6 +70,20 @@ if (counter) {
   window.ym = window.ym || function (...args) { (window.ym.a ||= []).push(args); };
   window.ym.l = Date.now();
   window.ym(counter, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, webvisor: true });
+  window.ym(counter, 'getClientID', value => {
+    const clientId = String(value ?? '');
+    if (!/^[0-9]{1,32}$/.test(clientId)) return;
+    for (const leadForm of document.querySelectorAll('form[data-np-lead]')) {
+      let field = leadForm.elements.namedItem('ym_client_id');
+      if (!field) {
+        field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = 'ym_client_id';
+        leadForm.append(field);
+      }
+      field.value = clientId;
+    }
+  });
   scriptUrls.unshift('https://mc.yandex.ru/metrika/tag.js');
   window.addEventListener('message', event => {
     if (event.origin !== location.origin) return;

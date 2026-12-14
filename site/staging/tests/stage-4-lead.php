@@ -430,6 +430,27 @@ try {
 	$db->query("UPDATE oc_np_crm_deal SET paid_amount = 2000.10 WHERE deal_id = $unpaid");
 	$crm->moveStage('leader', $reportPipeline, $unpaid, (int)$reportStages['new'], (int)$reportStages['paid'], 0);
 	verify((int)$crm->getDeal('leader', $unpaid)['is_closed'] === 1, 'Full payment closes the deal');
+	$db->query("UPDATE oc_np_crm_deal SET ym_client_id = '133591247640966458', yclid = '1919', amount = 9999
+		WHERE deal_id = $unpaid");
+	$db->query("UPDATE oc_np_crm_activity SET created_at = FROM_UNIXTIME($midday)
+		WHERE deal_id = $unpaid AND type = 'stage'");
+	$db->query("UPDATE oc_np_crm_deal SET yclid = '2929' WHERE deal_id = {$reportDeals['Report paid']}");
+	$paidStage = (int)$reportStages['paid'];
+	$afternoon = $time->setTime(16, 0)->getTimestamp();
+	$tomorrow = $time->modify('+1 day');
+	$db->query("INSERT INTO oc_np_crm_activity (deal_id, type, payload, created_at) VALUES
+		($unpaid, 'stage', JSON_OBJECT('to', $paidStage, 'amount', '9999.00'), FROM_UNIXTIME($afternoon)),
+		({$reportDeals['Report paid']}, 'stage', JSON_OBJECT('to', $paidStage), FROM_UNIXTIME($earlyCall)),
+		($unpaid, 'stage', JSON_OBJECT('to', $paidStage, 'amount', '999.00'), FROM_UNIXTIME({$tomorrow->getTimestamp()}))");
+	$clientRows = $crm->offlineConversions('leader', $reportPipeline, 'client_id', $time, $time);
+	$clickRows = $crm->offlineConversions('admin', $reportPipeline, 'yclid', $time, $time);
+	verify(Np\CrmConversions::csv('client_id', $clientRows) === "ClientId,Target,DateTime,Price,Currency\r\n133591247640966458,crm_paid,$midday,2000.10,RUB\r\n",
+		'The CSV uses the first stage transition, time zone and amount snapshot without rounding the identifier');
+	verify(Np\CrmConversions::csv('yclid', $clickRows) === "yclid,Target,DateTime,Price,Currency\r\n2929,crm_paid,$earlyCall,,\r\n",
+		'Fallback click export excludes ClientId matches and omits unavailable historical amounts');
+	verify(!$crm->offlineConversions('manager', $reportPipeline, 'client_id', $time, $time)
+		&& !$crm->offlineConversions('leader', $reportPipeline, 'client_id', $tomorrow, $tomorrow),
+		'Conversion exports are scoped to supervisors and subsequent periods omit repeated transitions');
 
 	$db->query("INSERT INTO oc_np_crm_deal (pipeline_id, stage_id, title, amount, address) VALUES
 		($reportPipeline, {$reportStages['new']}, 'Payment fixture one', 100.10, 'Проверочный адрес'),

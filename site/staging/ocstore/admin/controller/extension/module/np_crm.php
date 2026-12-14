@@ -3,6 +3,7 @@
 use Np\CrmStage;
 use Np\CrmPayment;
 use Np\CrmDocument;
+use Np\CrmConversions;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -118,6 +119,8 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				$data['error'] = 'Выберите активную воронку.';
 			} else {
 				$data['report'] = $crm->report($role, $data['pipeline'], $from, $through);
+				$data['conversion_export'] = $this->url('section=export&pipeline_id=' . $data['pipeline']);
+				$data['conversion_day'] = $today->modify('-1 day')->format('Y-m-d');
 			}
 		} elseif ($mode === 'deal') {
 			$id = $this->id($this->request->get['deal_id'] ?? null);
@@ -413,9 +416,13 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		}
 		$format = $this->request->post['format'] ?? '';
 		$pipeline = $this->id($this->request->get['pipeline_id'] ?? null);
-		if (!in_array($format, array('csv', 'xlsx'), true) || !$pipeline
+		if (!in_array($format, array('csv', 'xlsx', 'metrika'), true) || !$pipeline
 				|| !in_array($pipeline, array_map('intval', array_column($crm->pipelines(), 'pipeline_id')), true)) {
 			$this->fail('400 Bad Request', 'Выберите воронку и формат выгрузки.');
+			return;
+		}
+		if ($format === 'metrika') {
+			$this->exportConversions($crm, $role, $pipeline);
 			return;
 		}
 		require_once DIR_SYSTEM . 'library/np/dealexport.php';
@@ -423,8 +430,29 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$output = $format === 'csv' ? Np\DealExport::csv($rows) : Np\DealExport::xlsx($rows);
 		$crm->auditExport($role, $pipeline, $format);
 		$type = $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+		$this->exportResponse($output, $type, 'deals-' . $pipeline . '.' . $format);
+	}
+
+	private function exportConversions($crm, string $role, int $pipeline): void {
+		require_once DIR_SYSTEM . 'library/np/crmconversions.php';
+		$kind = $this->request->post['identifier'] ?? '';
+		$tz = new DateTimeZone('Europe/Moscow');
+		$today = new DateTimeImmutable('today', $tz);
+		$from = $this->date($this->request->post['from'] ?? '', 'Y-m-d', $tz);
+		$through = $this->date($this->request->post['through'] ?? '', 'Y-m-d', $tz);
+		if (!is_string($kind) || !isset(CrmConversions::IDENTIFIERS[$kind]) || !$from || !$through
+			|| $from > $through || $through > $today || $through > $from->modify('+20 days')) {
+			$this->fail('400 Bad Request', 'Выберите тип идентификатора и период конверсий до 21 дня включительно.');
+			return;
+		}
+		$rows = $crm->offlineConversions($role, $pipeline, $kind, $from, $through);
+		$crm->auditExport($role, $pipeline, 'metrika_' . $kind);
+		$this->exportResponse(CrmConversions::csv($kind, $rows), 'text/csv; charset=UTF-8', 'metrika-' . $kind . '.csv');
+	}
+
+	private function exportResponse(string $output, string $type, string $filename): void {
 		$this->response->addHeader('Content-Type: ' . $type);
-		$this->response->addHeader('Content-Disposition: attachment; filename="deals-' . $pipeline . '.' . $format . '"');
+		$this->response->addHeader('Content-Disposition: attachment; filename="' . $filename . '"');
 		$this->response->addHeader('X-Content-Type-Options: nosniff');
 		$this->response->addHeader('Cache-Control: private, no-store');
 		$this->response->setOutput($output);

@@ -86,6 +86,21 @@
       <button class="btn btn-primary" type="submit">Показать</button>
     </form>
     {% if report %}
+    <h2>Офлайн-конверсии Метрики</h2>
+    <form class="form-inline" action="{{ conversion_export }}" method="post" aria-label="Выгрузка конверсий">
+      <input type="hidden" name="format" value="metrika">
+      <div class="form-group">
+        <label for="conversion-identifier">Идентификатор</label>
+        <select class="form-control" name="identifier" id="conversion-identifier">
+          <option value="client_id">ClientID Метрики</option>
+          <option value="yclid">yclid Директа</option>
+        </select>
+      </div>
+      <div class="form-group"><label for="conversion-from">С</label> <input class="form-control" name="from" id="conversion-from" type="date" value="{{ conversion_day|e }}" required></div>
+      <div class="form-group"><label for="conversion-through">По</label> <input class="form-control" name="through" id="conversion-through" type="date" value="{{ conversion_day|e }}" required></div>
+      <button class="btn btn-primary" type="submit">Скачать CSV для Метрики</button>
+    </form>
+    <p>Период включает до 21 дня по московскому времени. В файл yclid входят сделки без ClientID.</p>
     <h2>Сделки, созданные за период</h2>
     <dl class="dl-horizontal">
       <dt>Всего</dt><dd data-crm-total>{{ report.total }}</dd>

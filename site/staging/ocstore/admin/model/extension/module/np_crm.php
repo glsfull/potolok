@@ -3,6 +3,7 @@
 use Np\CrmStage;
 use Np\CrmPayment;
 use Np\CrmDocument;
+use Np\CrmConversions;
 
 class ModelExtensionModuleNpCrm extends Model {
 	public function role() {
@@ -165,7 +166,7 @@ class ModelExtensionModuleNpCrm extends Model {
 				$labels = array_map(static function ($field) { return CrmStage::REQUIREMENTS[$field] ?? $field; }, $missing);
 				throw new InvalidArgumentException('Для перехода заполните: ' . implode(', ', $labels) . '.');
 			}
-			$this->applyStageMove($id, $from, $target, $lostReason);
+			$this->applyStageMove($id, $from, $target, $lostReason, $deal['amount']);
 			$deal['stage_id'] = $to;
 			$deal['is_closed'] = $target['is_lost'] || $target['is_won'];
 			$this->closePaidDeal($deal, $stages);
@@ -188,7 +189,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		return array_filter(array_unique($required), static function ($field) use ($facts) { return empty($facts[$field]); });
 	}
 
-	private function applyStageMove(int $id, int $from, array $target, string $lossReason = 'NULL'): void {
+	private function applyStageMove(int $id, int $from, array $target, string $lossReason = 'NULL', ?string $amount = null): void {
 		$table = DB_PREFIX . 'np_crm_deal';
 		$to = (int)$target['stage_id'];
 		$closed = (int)($target['is_lost'] || $target['is_won']);
@@ -196,7 +197,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query("UPDATE $table SET stage_id = $to, stage_changed_at = CURRENT_TIMESTAMP,
 			is_closed = $closed, closed_at = $closedAt, lost_reason_id = $lossReason WHERE deal_id = $id");
 		$change = array('from' => $from, 'to' => $to);
-		$this->addActivity($id, 'stage', $change);
+		$this->addActivity($id, 'stage', $change + array('amount' => $amount));
 		$this->audit('deal', $id, 'update', $change);
 	}
 
@@ -486,7 +487,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		}
 		if ($this->hasPaidContract($deal)
 			&& !$this->missingForMove($deal, $stages, (int)$paid['stage_id'])) {
-			$this->applyStageMove((int)$deal['deal_id'], (int)$deal['stage_id'], $paid);
+			$this->applyStageMove((int)$deal['deal_id'], (int)$deal['stage_id'], $paid, 'NULL', $deal['amount']);
 		}
 	}
 
@@ -674,6 +675,33 @@ class ModelExtensionModuleNpCrm extends Model {
 		if (in_array($role, array('admin', 'leader'), true)) {
 			$this->audit('pipeline', (int)$pipelineId, 'export', array('format' => $format));
 		}
+	}
+
+	public function offlineConversions($role, int $pipelineId, string $kind, DateTimeImmutable $from, DateTimeImmutable $through): array {
+		require_once DIR_SYSTEM . 'library/np/crmconversions.php';
+		if (!in_array($role, array('admin', 'leader'), true) || !isset(CrmConversions::IDENTIFIERS[$kind])) {
+			return array();
+		}
+		$prefix = DB_PREFIX;
+		$goals = "'" . implode("', '", array_keys(CrmConversions::GOALS)) . "'";
+		$identifier = $kind === 'client_id' ? 'd.ym_client_id' : 'd.yclid';
+		$clientId = "COALESCE(d.ym_client_id, '') REGEXP '^[0-9]{1,32}$'";
+		$hasId = $kind === 'client_id' ? $clientId : "d.yclid REGEXP '^[0-9]{1,64}$' AND NOT ($clientId)";
+		$start = $from->setTime(0, 0)->getTimestamp();
+		$end = $through->setTime(0, 0)->modify('+1 day')->getTimestamp();
+		return $this->db->query("SELECT $identifier AS identifier, s.code,
+			UNIX_TIMESTAMP(a.created_at) AS occurred_at, JSON_UNQUOTE(JSON_EXTRACT(a.payload, '$.amount')) AS price
+			FROM `{$prefix}np_crm_activity` a
+			JOIN `{$prefix}np_crm_deal` d ON d.deal_id = a.deal_id
+			JOIN `{$prefix}np_crm_stage` s ON s.stage_id = JSON_EXTRACT(a.payload, '$.to') AND s.pipeline_id = d.pipeline_id
+			WHERE d.pipeline_id = $pipelineId AND $hasId AND a.type = 'stage' AND s.code IN ($goals)
+				AND a.created_at >= FROM_UNIXTIME($start) AND a.created_at < FROM_UNIXTIME($end)
+				AND NOT EXISTS (SELECT 1 FROM `{$prefix}np_crm_activity` prior_move
+					WHERE prior_move.deal_id = a.deal_id AND prior_move.type = 'stage'
+					AND JSON_EXTRACT(prior_move.payload, '$.to') = s.stage_id
+					AND (prior_move.created_at < a.created_at OR
+						(prior_move.created_at = a.created_at AND prior_move.activity_id < a.activity_id)))
+			ORDER BY a.created_at, a.activity_id")->rows;
 	}
 
 	public function report($role, $pipelineId, DateTimeImmutable $from, DateTimeImmutable $through): array {
