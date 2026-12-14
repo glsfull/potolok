@@ -1,8 +1,10 @@
 <?php
 // Cron стенда. Файл лежит вне веб-корня, параметры подключения берутся из config.php ocStore.
-if (PHP_SAPI !== 'cli' || $argc !== 2 || !is_file($argv[1] . '/config.php')) {
+if (PHP_SAPI !== 'cli' || $argc < 2 || $argc > 3 || !is_file($argv[1] . '/config.php')
+	|| ($argc === 3 && (!ctype_digit($argv[2]) || (int)$argv[2] < 1))) {
 	exit(2);
 }
+$leadId = $argc === 3 ? (int)$argv[2] : null;
 require $argv[1] . '/config.php';
 if (!defined('DB_PREFIX') || !preg_match('/^[a-z][a-z0-9_]*_$/D', DB_PREFIX)
 	|| in_array(DB_PREFIX, array('oc_', 'potolki_'), true)) {
@@ -33,11 +35,15 @@ try {
 		$config->set($setting['key'], $setting['serialized'] ? json_decode($setting['value'], true) : $setting['value']);
 	}
 	if ($config->get('np_lead_queue_status')) {
-		(new \Np\LeadQueue($db, DB_PREFIX, $config))->run();
+		(new \Np\LeadQueue($db, DB_PREFIX, $config))->run($leadId === null ? 12 : 24, $leadId);
 	}
 } catch (Throwable $e) {
 	fwrite(STDERR, "Не удалось обработать очередь заявок staging. Проверьте конфигурацию ocStore и соединение с БД.\n");
 	exit(1);
+}
+
+if ($leadId !== null) {
+	exit(0);
 }
 
 $reminderFailed = false;

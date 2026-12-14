@@ -44,7 +44,7 @@ class LeadQueue {
 		$this->event($leadId, 'delivered', array('channel' => 'crm'));
 	}
 
-	public function run($limit = 12) {
+	public function run($limit = 12, ?int $leadId = null) {
 		$db = $this->db;
 		$lock = $this->quote(self::lockName($this->prefix));
 		if ((int)$db->query("SELECT GET_LOCK($lock, 0) AS acquired")->row['acquired'] !== 1) {
@@ -53,11 +53,12 @@ class LeadQueue {
 		try {
 			$queue = $this->table('lead_queue');
 			$leads = $this->table('lead');
+			$leadFilter = $leadId === null ? '' : "AND q.lead_id = $leadId";
 			$rows = $db->query("SELECT q.queue_id, q.lead_id, q.channel, q.target, q.attempts FROM $queue q JOIN $leads l USING (lead_id)
 				WHERE q.status IN ('pending', 'retry') AND q.next_try_at <= NOW()
 				AND (q.locked_until IS NULL OR q.locked_until <= NOW())
 				AND (q.channel = 'crm' OR (q.channel IN ('email', 'telegram') AND l.deal_id IS NOT NULL))
-				ORDER BY q.next_try_at, q.queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
+				$leadFilter ORDER BY q.next_try_at, q.queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
 			foreach ($rows as $job) {
 				$this->process($job);
 			}

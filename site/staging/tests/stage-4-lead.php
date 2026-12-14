@@ -971,8 +971,10 @@ try {
 		&& $noDistrict['responsible_id'] === null && $noDistrict['region_id'] === null, 'District assignment uses the active station district');
 	$configure(array('mode' => 'manual'));
 	verify($submitRouted(108, 89)['responsible_id'] === null, 'Manual mode leaves assignment to sales supervisors');
+	$otherLead = (int)$form->response->body['id'];
 
 	$db->query("UPDATE oc_np_lead_queue SET next_try_at = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE status IN ('retry','pending')");
+	$db->query("UPDATE oc_np_lead_queue SET next_try_at = NOW() WHERE lead_id = $otherLead AND channel = 'email'");
 	$config->delivery = array('np_lead_email_status' => 1,
 		'np_lead_email_recipients' => array('first@example.test', 'second@example.test'),
 		'np_lead_telegram_chats' => array('-100456' => array('callback'), '-100789' => array(), '-100999' => array('calc')));
@@ -986,10 +988,11 @@ try {
 			throw new RuntimeException('One destination unavailable');
 		}
 	});
-	verify($multicast->run() === 4 && $attempts === array('first@example.test' => 1, 'second@example.test' => 1, -100456 => 1, -100789 => 1),
-		'One job per address and matching chat, regardless of other destination failure');
+	verify($multicast->run(24, $scheduledLead) === 4 && $attempts === array('first@example.test' => 1, 'second@example.test' => 1, -100456 => 1, -100789 => 1)
+		&& $db->query("SELECT 1 FROM oc_np_lead_queue WHERE lead_id = $otherLead AND channel = 'email' AND attempts = 0")->num_rows === 1,
+		'One job per matching destination, regardless of failure, with only the submitted lead selected');
 	$db->query("UPDATE oc_np_lead_queue SET next_try_at = NOW() WHERE lead_id = $scheduledLead AND status = 'retry'");
-	verify($multicast->run() === 1 && $attempts['second@example.test'] === 2 && array_sum($attempts) === 5
+	verify($multicast->run(24, $scheduledLead) === 1 && $attempts['second@example.test'] === 2 && array_sum($attempts) === 5
 		&& $db->query("SELECT 1 FROM oc_np_lead_queue WHERE lead_id = $scheduledLead AND status = 'sent'")->num_rows === 5,
 		'Failed recipient retries independently and all deliveries use the same deal');
 	$config->delivery['np_lead_email_status'] = 0;
@@ -997,7 +1000,7 @@ try {
 	verify($submitRouted(109, 91)['deal_id'] === $scheduledDeal, 'Repeat uses the original deal with the new destination rules');
 	$removedLead = (int)$form->response->body['id'];
 	$config->delivery['np_lead_telegram_chats'] = array('-100456' => array('calc'));
-	verify($multicast->run() === 1 && array_sum($attempts) === 5, 'The removed destination was never called');
+	verify($multicast->run(24, $removedLead) === 1 && array_sum($attempts) === 5, 'The removed destination was never called');
 	$removed = $db->query("SELECT queue_id, status, last_error FROM oc_np_lead_queue WHERE lead_id = $removedLead AND channel = 'telegram'")->row;
 	verify($removed['status'] === 'failed' && $removed['last_error'] === 'Destination removed'
 		&& !$multicast->retryFailed($removedLead, (int)$removed['queue_id'], 1)

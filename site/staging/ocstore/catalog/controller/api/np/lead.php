@@ -84,6 +84,9 @@ class ControllerApiNpLead extends Controller {
 			$this->log->write('np lead: save failed');
 		}
 		if ($queued) {
+			if ($id !== null && !$check['spam']) {
+				$this->kickDelivery((int)$id, $lead['type']);
+			}
 			return $id === null
 				? $this->reply(500, array('ok' => false, 'message' => 'Не получилось сохранить заявку. Позвоните нам, пожалуйста.'), $wantsJson)
 				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
@@ -264,6 +267,41 @@ class ControllerApiNpLead extends Controller {
 			$this->db->query('ROLLBACK');
 			throw $e;
 		}
+	}
+
+	private function kickDelivery(int $id, string $type): void {
+		if (PHP_SAPI === 'cli') {
+			return;
+		}
+		$email = NpLeadNotification::emailEnabled($this->config) && NpLeadNotification::emailRecipients($this->config);
+		$telegram = (int)$this->config->get('np_lead_telegram_status') && NpLeadNotification::telegramRecipients($this->config, $type);
+		if (!$email && !$telegram) {
+			return;
+		}
+		register_shutdown_function(function () use ($id) {
+			ignore_user_abort(true);
+			try {
+				if (function_exists('fastcgi_finish_request') && fastcgi_finish_request()) {
+					(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->run(24, $id);
+					return;
+				}
+				$php = PHP_BINDIR . '/php';
+				$worker = realpath(DIR_STORAGE . 'np-lead-worker.php');
+				$root = realpath(dirname(rtrim(DIR_APPLICATION, '/')));
+				if (!function_exists('proc_open') || !$worker || !$root || !is_readable($worker)
+					|| !is_executable($php) || strpos($worker, $root . '/') === 0) {
+					return;
+				}
+				// Apache mod_php has no FastCGI shutdown hook. Only fixed paths and the saved ID reach the worker.
+				$background = @proc_open(array('/bin/sh', '-c', '"$@" </dev/null >/dev/null 2>&1 &',
+					'np-lead-worker', $php, $worker, $root, (string)$id), array(), $pipes, $root);
+				if (is_resource($background)) {
+					proc_close($background);
+				}
+			} catch (Throwable $e) {
+				$this->log->write('np lead: delivery deferred to scheduler');
+			}
+		});
 	}
 
 	private function notifyEmail(array $lead, $id) {
