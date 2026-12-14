@@ -21,6 +21,8 @@ require DIR_SYSTEM . 'library/np/crmreminder.php';
 try {
 	$db = new DB(DB_DRIVER, DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, DB_PORT);
 	$db->query("SET NAMES utf8mb4");
+	// Match the web application for persisted lead, queue and deal timestamps.
+	$db->query("SET time_zone = '+00:00'");
 	$config = new Config();
 	$config->set('config_url', HTTP_SERVER);
 	foreach ($db->query("SELECT `key`, value FROM `" . DB_PREFIX . "setting` WHERE store_id = 0 AND serialized = 0
@@ -44,8 +46,6 @@ try {
 	$reminderFailed = true;
 }
 try {
-	// SQL дат создания сделок использует UTC, как веб-приложение ocStore на стенде.
-	$db->query("SET time_zone = '+00:00'");
 	\Np\CrmReminder::sendFirstCalls($db, $config);
 } catch (Throwable $e) {
 	fwrite(STDERR, "Не удалось отправить уведомление о первом звонке CRM. Повтор при следующем запуске.\n");

@@ -202,6 +202,68 @@ class ModelExtensionModuleNpCrm extends Model {
 			ORDER BY a.activity_id DESC LIMIT 50")->rows;
 	}
 
+	public function timeline(string $role, int $deal, int $offset = 0): array {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
+			return array();
+		}
+		$scope = $this->dealsScope($role);
+		$prefix = DB_PREFIX;
+		$clock = CrmSchedule::moscowTime('UNIX_TIMESTAMP(events.created_at)');
+		return $this->db->query("SELECT events.*, $clock AS created_moscow, u.firstname, u.lastname FROM (
+			SELECT a.activity_id AS event_id, a.created_at, a.lead_id, a.type, a.call_direction, a.user_id,
+				prior.name AS previous_stage, target.name AS next_stage,
+				CASE WHEN a.type = 'note' THEN JSON_UNQUOTE(JSON_EXTRACT(a.payload, '$.text')) END AS note,
+				CASE WHEN a.type = 'file' THEN JSON_EXTRACT(a.payload, '$.task_id') END AS visit_id
+			FROM `{$prefix}np_crm_activity` a JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+			LEFT JOIN `{$prefix}np_crm_stage` prior ON a.type = 'stage' AND prior.stage_id = JSON_EXTRACT(a.payload, '$.from')
+			LEFT JOIN `{$prefix}np_crm_stage` target ON a.type = 'stage' AND target.stage_id = JSON_EXTRACT(a.payload, '$.to')
+			WHERE d.deal_id = $deal AND $scope AND a.type IN ('lead', 'call', 'stage', 'file', 'note')
+			UNION ALL
+			SELECT q.queue_id, q.sent_at, l.lead_id, 'email', NULL, NULL, NULL, NULL, NULL, NULL
+			FROM `{$prefix}np_lead` l JOIN `{$prefix}np_crm_deal` d USING (deal_id)
+			JOIN `{$prefix}np_lead_queue` q ON q.lead_id = l.lead_id AND q.channel = 'email'
+			WHERE d.deal_id = $deal AND $scope AND q.status = 'sent' AND q.sent_at IS NOT NULL
+		) events LEFT JOIN `{$prefix}user` u ON u.user_id = events.user_id
+		ORDER BY events.created_at DESC, events.type, events.event_id DESC LIMIT 26 OFFSET $offset")->rows;
+	}
+
+	public function addNote(string $role, int $deal, $note, $key): bool {
+		if (!in_array($role, array('admin', 'leader', 'manager'), true) || !is_string($note) || !is_string($key)
+			|| !preg_match('/\A[a-f0-9]{32}\z/', $key) || !preg_match('/\A[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*\z/u', $note)
+			|| trim($note) === '' || mb_strlen($note) > 1000) {
+			return false;
+		}
+		$scope = $this->dealsScope($role);
+		$prefix = DB_PREFIX;
+		$user = (int)$this->user->getId();
+		$request = $user . ':' . $key;
+		$payload = $this->db->escape(json_encode(array('text' => trim($note)), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+		$events = "`{$prefix}np_crm_activity`";
+		$this->db->query('START TRANSACTION');
+		try {
+			$row = $this->db->query("SELECT contact_id FROM `{$prefix}np_crm_deal` d
+				WHERE d.deal_id = $deal AND $scope FOR UPDATE")->row;
+			if (!$row) {
+				$this->db->query('ROLLBACK');
+				return false;
+			}
+			$contact = (int)$row['contact_id'] ?: 'NULL';
+			$this->db->query("INSERT INTO $events (deal_id, contact_id, type, payload, user_id, provider, external_id)
+				VALUES ($deal, $contact, 'note', '$payload', $user, 'crm_note', '$request')
+				ON DUPLICATE KEY UPDATE activity_id = activity_id");
+			if ($this->db->countAffected() > 0) {
+				$this->audit('deal', $deal, 'update', array('note_added' => true));
+			}
+			$exists = $this->db->query("SELECT activity_id FROM $events WHERE deal_id = $deal
+				AND provider = 'crm_note' AND external_id = '$request'")->num_rows > 0;
+			$this->db->query('COMMIT');
+			return $exists;
+		} catch (Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
 	public function saveStage($role, int $pipeline, int $id, array $input): void {
 		if (!in_array($role, array('admin', 'leader'), true)) {
 			throw new InvalidArgumentException('Настройки этапов доступны руководителю продаж.');

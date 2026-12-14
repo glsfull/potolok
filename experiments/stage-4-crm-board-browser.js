@@ -122,9 +122,9 @@ async (page) => {
     await tab.goto(closed.href, { waitUntil: 'domcontentloaded' });
     await content.getByRole('link', {name: '№' + fixture.deal, exact: true}).click();
     step = 'check stage history';
-    const timeline = tab.getByRole('region', {name: 'Лента смены этапов'});
+    const timeline = tab.getByRole('region', {name: 'Лента сделки'});
     await timeline.waitFor();
-    if (await timeline.locator('li').count() !== 3) throw new Error('Unexpected number of moves');
+    if (await timeline.locator('[data-crm-event="stage"]').count() !== 3) throw new Error('Unexpected number of moves');
     await timeline.getByText(/Замер назначен → Провал/).waitFor();
     await capture(timeline, 'history');
 

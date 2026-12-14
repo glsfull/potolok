@@ -689,6 +689,20 @@ try {
 	$delivery->run();
 	verify((int)$db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $followUp")->row['deal_id'] === $manualId,
 		'Manual and website intake share the same 30-day deduplication');
+	$noteKey = bin2hex(random_bytes(16));
+	verify($crm->addNote('leader', $manualId, 'Уточнили <размер>.', $noteKey)
+		&& $crm->addNote('leader', $manualId, 'Уточнили <размер>.', $noteKey), 'Retrying a comment is safe');
+	$events = $crm->timeline('leader', $manualId);
+	$byType = array_count_values(array_column($events, 'type'));
+	ksort($byType);
+	verify($byType === array('call' => 1, 'email' => 1, 'lead' => 1, 'note' => 1),
+		'Timeline includes one call, email, lead and comment');
+	verify(array_column($events, 'note', 'type')['note'] === 'Уточнили <размер>.',
+		'Timeline returns the literal note text for escaping by Twig');
+	$crm->user->id = 3;
+	verify(!$crm->timeline('manager', $manualId) && !$crm->addNote('manager', $manualId, 'Чужая сделка', $noteKey)
+		&& !$crm->timeline('accountant', $manualId), 'Timeline reads and writes respect the deal scope');
+	$crm->user->id = 1;
 	$db->query("UPDATE oc_np_crm_deal SET created_at = NOW() - INTERVAL 31 DAY WHERE deal_id = $manualId");
 	$outsideWindow = $crm->createDeal('leader', $pipeline, 0, array_replace($intake, array('source' => 'manual')));
 	verify($outsideWindow['created'] && (int)$outsideWindow['deal_id'] !== $manualId, 'More than 30 days opens a new deal');

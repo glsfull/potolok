@@ -282,7 +282,9 @@
       </form>
     </details>
     {% endif %}
-    {% if stage_changes %}
+    {% if show_timeline %}
+    {% include 'extension/module/np_crm_timeline.twig' %}
+    {% elseif stage_changes %}
     <section class="panel panel-default" aria-labelledby="np-crm-stage-history">
       <h2 class="panel-heading" id="np-crm-stage-history">Лента смены этапов</h2>
       <ul class="list-group">

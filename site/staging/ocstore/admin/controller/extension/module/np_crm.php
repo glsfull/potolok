@@ -172,7 +172,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['can_record_call'] = !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
 				&& in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
 			$data['can_edit_stage_details'] = !$data['deal']['is_closed'] && $this->canMove($role);
-			$data['stage_changes'] = $crm->stageChanges($role, $id);
+			$data['show_timeline'] = in_array($role, array('admin', 'leader', 'manager'), true);
+			$data['can_add_note'] = $data['show_timeline'] && $this->canMove($role);
+			$data['stage_changes'] = $data['show_timeline'] ? array() : $crm->stageChanges($role, $id);
 			if ($data['can_edit_stage_details']) {
 				require_once DIR_SYSTEM . 'library/np/crmstage.php';
 				$data['crews'] = $crm->activeCrews((int)$data['deal']['crew_id']);
@@ -187,8 +189,12 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			}
 			if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
 					&& $this->editDeal($data, $role, $id, $today)) {
-				$this->response->redirect($data['deal_url']);
+				$anchor = ($this->request->post['action'] ?? '') === 'note' ? '#np-crm-timeline' : '';
+				$this->response->redirect($data['deal_url'] . $anchor);
 				return;
+			}
+			if ($data['show_timeline']) {
+				$this->dealTimeline($data, $role, $id);
 			}
 			$this->dealDocuments($data, $role, $id);
 			require_once DIR_SYSTEM . 'library/np/crmpayment.php';
@@ -361,6 +367,24 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		}
 	}
 
+	private function dealTimeline(array &$data, string $role, int $deal): void {
+		$page = min(max(1, $this->id($this->request->get['timeline_page'] ?? null)), 100000);
+		$data['timeline'] = $this->model_extension_module_np_crm->timeline($role, $deal, ($page - 1) * 25);
+		if (count($data['timeline']) > 25) {
+			array_pop($data['timeline']);
+			$data['timeline_next'] = $data['deal_url'] . '&timeline_page=' . ($page + 1) . '#np-crm-timeline';
+		}
+		if ($page > 1) {
+			$data['timeline_previous'] = $data['deal_url'] . '&timeline_page=' . ($page - 1) . '#np-crm-timeline';
+		}
+		foreach ($data['timeline'] as &$item) {
+			$visit = (int)($item['visit_id'] ?? 0);
+			$item['visit_href'] = $visit > 0 ? $this->url('section=visit&task_id=' . $visit) : '';
+		}
+		unset($item);
+		$data['note_key'] = bin2hex(random_bytes(16));
+	}
+
 	private function dealDocuments(array &$data, string $role, int $id): void {
 		require_once DIR_SYSTEM . 'library/np/crmdocument.php';
 		$crm = $this->model_extension_module_np_crm;
@@ -523,6 +547,18 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$post = $this->request->post;
 		if (!$this->user->hasPermission('modify', self::ROUTE)) {
 			$data['error'] = 'У вашей роли нет прав редактирования.';
+			return false;
+		}
+		if (($post['action'] ?? '') === 'note') {
+			$note = is_string($post['note'] ?? null) ? html_entity_decode($post['note'], ENT_QUOTES, 'UTF-8') : '';
+			$key = $post['note_key'] ?? '';
+			if ($data['can_add_note'] && $crm->addNote($role, $id, $note, $key)) {
+				$this->session->data['np_crm_saved'] = 'Комментарий добавлен.';
+				return true;
+			}
+			$data['note'] = mb_substr($note, 0, 1000);
+			$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+			$data['error'] = 'Комментарий не сохранён. Проверьте права и длину текста до 1 000 символов.';
 			return false;
 		}
 		if (in_array($post['action'] ?? '', array('document_create', 'document_status'), true)) {
