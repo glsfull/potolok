@@ -324,6 +324,19 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_contact` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Контакты CRM, дедупликация по телефону E.164 (ТЗ 2.2.3, 2.6.10, 152-ФЗ 2.2.6)';
 
+CREATE TABLE IF NOT EXISTS `oc_np_crm_erasure_file` (
+  `erasure_file_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `contact_id`      INT UNSIGNED NOT NULL,
+  `kind`            VARCHAR(16) NOT NULL,
+  `filename`        VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`erasure_file_id`),
+  UNIQUE KEY `uq_contact_file` (`contact_id`, `kind`, `filename`),
+  FOREIGN KEY (`contact_id`) REFERENCES `oc_np_crm_contact` (`contact_id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Удаление закрытых вложений обезличенных контактов (ТЗ 2.6.10)';
+
 CREATE TABLE IF NOT EXISTS `oc_np_crm_crew` (
   `crew_id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name`            VARCHAR(64)  NOT NULL,
@@ -492,6 +505,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_deal` (
   `stage_changed_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Вход на текущий этап: контроль SLA этапа',
   `stage_data`       JSON         NULL COMMENT 'Данные для обязательных полей этапов',
   `closed_at`        DATETIME     NULL,
+  `anonymized_at`    DATETIME     NULL,
   `created_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`deal_id`),

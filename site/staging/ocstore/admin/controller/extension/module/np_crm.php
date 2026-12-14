@@ -7,6 +7,7 @@ use Np\CrmConversions;
 use Np\CrmTask;
 use Np\CrmApi;
 use Np\CrmContactImport;
+use Np\CrmPrivacy;
 
 class ControllerExtensionModuleNpCrm extends Controller {
 	const ROUTE = 'extension/module/np_crm';
@@ -54,6 +55,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$this->fail('403 Forbidden', 'Управление токенами API доступно администратору.');
 			return;
 		}
+		$canErase = $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE);
+		if ($mode === 'privacy' && !$canErase) {
+			$this->fail('403 Forbidden', 'Обезличивание доступно администратору.');
+			return;
+		}
 		$canImport = $supervisor && $this->user->hasPermission('modify', self::ROUTE);
 		if ($mode === 'contacts_import' && !$canImport) {
 			$this->fail('403 Forbidden', 'Импорт контактов доступен администратору и руководителю продаж.');
@@ -86,6 +92,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			'tasks_url' => $sales ? $this->url('section=tasks') : '',
 			'api_tokens_url' => $role === 'admin' && $this->user->hasPermission('modify', self::ROUTE) ? $this->url('section=api_tokens') : '',
 			'contacts_import_url' => $canImport ? $this->url('section=contacts_import') : '',
+			'privacy_url' => $canErase ? $this->url('section=privacy') : '',
 			'calendar' => $this->url('section=calendar'),
 			'reports' => $supervisor ? $this->url('section=reports') : '',
 			'call_alerts_url' => $supervisor ? $this->url('section=call_alerts') : '',
@@ -113,6 +120,9 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			return;
 		} elseif ($mode === 'contacts_import') {
 			$this->importContacts($data, $role);
+			return;
+		} elseif ($mode === 'privacy') {
+			$this->contactPrivacy($data);
 			return;
 		} elseif ($mode === 'call_alerts') {
 			$page = min(max(1, $this->id($this->request->get['page'] ?? null)), 100000);
@@ -188,23 +198,31 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				return;
 			}
 			$data['deal_url'] = $this->url('section=deal&deal_id=' . $id);
+			$archived = $data['deal']['anonymized_at'] !== null;
+			if ($archived && ($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+				$this->fail('409 Conflict', 'Обезличенная сделка доступна только для просмотра.');
+				return;
+			}
+			if ($canErase && $data['deal']['contact_id']) {
+				$data['erase_contact_url'] = $data['privacy_url'] . '&contact_id=' . (int)$data['deal']['contact_id'];
+			}
 			$documentId = $this->id($this->request->get['document_id'] ?? null);
 			if ($documentId && ($this->request->server['REQUEST_METHOD'] ?? '') === 'GET') {
 				$this->downloadDocument($crm, $role, $id, $documentId);
 				return;
 			}
-			$data['manager_options'] = in_array($role, array('admin', 'leader'), true) ? $crm->activeStaff('manager') : array();
-			$data['visit_options'] = !$data['deal']['is_closed'] && $role !== 'accountant' ? $crm->activeStaff('field') : array();
+			$data['manager_options'] = !$archived && $supervisor ? $crm->activeStaff('manager') : array();
+			$data['visit_options'] = !$archived && !$data['deal']['is_closed'] && $role !== 'accountant' ? $crm->activeStaff('field') : array();
 			$data['today'] = $today->format('Y-m-d');
 			$data['estimate'] = $this->estimate($data['deal']['calc_payload']);
 			$data['company_segments'] = self::COMPANY_SEGMENTS;
-			$data['can_edit_company'] = $data['deal']['pipeline_code'] === 'b2b'
+			$data['can_edit_company'] = !$archived && $data['deal']['pipeline_code'] === 'b2b'
 				&& in_array($role, array('admin', 'leader'), true) && $this->user->hasPermission('modify', self::ROUTE);
-			$data['can_record_call'] = !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
+			$data['can_record_call'] = !$archived && !$data['deal']['is_closed'] && !$data['deal']['first_call_at']
 				&& in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
-			$data['can_edit_stage_details'] = !$data['deal']['is_closed'] && $this->canMove($role);
+			$data['can_edit_stage_details'] = !$archived && !$data['deal']['is_closed'] && $this->canMove($role);
 			$data['show_timeline'] = $sales;
-			$data['can_add_note'] = $data['show_timeline'] && $this->canMove($role);
+			$data['can_add_note'] = !$archived && $data['show_timeline'] && $this->canMove($role);
 			$data['stage_changes'] = $data['show_timeline'] ? array() : $crm->stageChanges($role, $id);
 			if ($data['can_edit_stage_details']) {
 				require_once DIR_SYSTEM . 'library/np/crmstage.php';
@@ -230,6 +248,11 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				$this->taskList($data, $role, $id);
 			}
 			$this->dealDocuments($data, $role, $id);
+			if ($archived) {
+				$data['can_edit_documents'] = false;
+				$data['can_add_task'] = false;
+				$data['can_edit_tasks'] = false;
+			}
 			require_once DIR_SYSTEM . 'library/np/crmpayment.php';
 			$paymentPage = min(max(1, $this->id($this->request->get['payment_page'] ?? null)), 100000);
 			$data['payments'] = $crm->payments($role, $id, $paymentPage);
@@ -244,7 +267,7 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$data['payment_methods'] = CrmPayment::METHODS;
 			$data['payment_statuses'] = CrmPayment::STATUSES;
 			$data['payment_key'] = bin2hex(random_bytes(16));
-			$data['can_edit_payments'] = in_array($role, array('admin', 'leader', 'accountant'), true)
+			$data['can_edit_payments'] = !$archived && in_array($role, array('admin', 'leader', 'accountant'), true)
 				&& !$data['deal']['is_lost'] && $this->user->hasPermission('modify', self::ROUTE);
 			$data['can_add_payment'] = $data['can_edit_payments']
 				&& (!$data['deal']['is_closed'] || $data['deal']['stage_code'] === 'paid');
@@ -347,6 +370,54 @@ class ControllerExtensionModuleNpCrm extends Controller {
 
 	private function canMove(string $role): bool {
 		return in_array($role, array('admin', 'leader', 'manager'), true) && $this->user->hasPermission('modify', self::ROUTE);
+	}
+
+	private function contactPrivacy(array $data): void {
+		require_once DIR_SYSTEM . 'library/np/crmprivacy.php';
+		$id = $this->id($this->request->get['contact_id'] ?? null);
+		$phone = null;
+		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			$post = $this->request->post;
+			$action = $post['action'] ?? '';
+			try {
+				if ($action === 'erase') {
+					$id = $this->id($post['contact_id'] ?? null);
+					if (!$id || ($post['confirmed'] ?? null) !== '1') {
+						throw new InvalidArgumentException('Выберите контакт и подтвердите обезличивание.');
+					}
+					CrmPrivacy::erase($this->db, $id, (int)$this->user->getId());
+					try {
+						$remaining = CrmPrivacy::purgeFiles($this->db, $id);
+					} catch (Throwable $exception) {
+						$this->log->write('CRM private attachment cleanup failed (' . get_class($exception) . ')');
+						$remaining = true;
+					}
+					$this->session->data['np_crm_saved'] = $remaining
+						? 'Контакт обезличен. Закрытые вложения ожидают удаления обработчиком.' : 'Контакт обезличен.';
+					$this->response->redirect($data['privacy_url']);
+					return;
+				}
+				$phone = is_string($post['phone'] ?? null) ? NpLeadForm::normalizePhone($post['phone']) : null;
+				if ($action !== 'search' || !$phone) {
+					throw new InvalidArgumentException('Введите номер телефона контакта.');
+				}
+				$id = 0;
+			} catch (InvalidArgumentException $exception) {
+				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+				$data['error'] = $exception->getMessage();
+			} catch (Throwable $exception) {
+				$this->log->write('CRM contact erasure failed (' . get_class($exception) . ')');
+				$this->response->addHeader('HTTP/1.1 500 Internal Server Error');
+				$data['error'] = 'Контакт не удалось обезличить. Повторите операцию.';
+			}
+		}
+		if ($id || $phone) {
+			$data['privacy_contact'] = $this->model_extension_module_np_crm->privacyContact($id, $phone);
+			if (!$data['privacy_contact'] && !$data['error']) {
+				$data['error'] = 'Активный контакт не найден.';
+			}
+		}
+		$this->render($data);
 	}
 
 	private function importContacts(array $data, string $role): void {

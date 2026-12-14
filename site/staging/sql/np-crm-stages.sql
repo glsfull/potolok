@@ -57,3 +57,13 @@ SET @np_crm_api_token_sql = IF(
 PREPARE np_crm_api_token FROM @np_crm_api_token_sql;
 EXECUTE np_crm_api_token;
 DEALLOCATE PREPARE np_crm_api_token;
+
+SET @np_crm_deal_anonymized_sql = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = REPLACE('`oc_np_crm_deal`', '`', '') AND COLUMN_NAME = 'anonymized_at'),
+  'SET @np_crm_deal_anonymized_sql = NULL',
+  'ALTER TABLE `oc_np_crm_deal` ADD COLUMN anonymized_at DATETIME NULL AFTER closed_at'
+);
+PREPARE np_crm_deal_anonymized FROM @np_crm_deal_anonymized_sql;
+EXECUTE np_crm_deal_anonymized;
+DEALLOCATE PREPARE np_crm_deal_anonymized;

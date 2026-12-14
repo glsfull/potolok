@@ -793,6 +793,81 @@ try {
 	$outsideWindow = $crm->createDeal('leader', $pipeline, 0, array_replace($intake, array('source' => 'manual')));
 	verify($outsideWindow['created'] && (int)$outsideWindow['deal_id'] !== $manualId, 'More than 30 days opens a new deal');
 
+	require DIR_SYSTEM . 'library/np/crmprivacy.php';
+	$private = $crm->privacyContact(0, '+79000000456');
+	$contactId = (int)$private['contact_id'];
+	$photo = str_repeat('a', 48) . '.jpg';
+	$pdf = str_repeat('b', 48) . '.pdf';
+	if (!defined('DIR_STORAGE')) {
+		define('DIR_STORAGE', sys_get_temp_dir() . '/' . DB_DATABASE . '-privacy/');
+		define('DIR_APPLICATION', DIR_SYSTEM . '../admin/');
+	}
+	mkdir(DIR_STORAGE . 'np-crm-visits/' . $photo, 0700, true);
+	mkdir(DIR_STORAGE . 'np-crm-documents', 0700);
+	file_put_contents(DIR_STORAGE . 'np-crm-documents/' . $pdf, 'Synthetic document');
+	try {
+		$db->query("UPDATE oc_np_crm_deal SET amount=1500.10, paid_amount=600.11, ym_client_id='1234567890123456',
+			stage_data=JSON_OBJECT('contact','Synthetic client'), utm=JSON_OBJECT('utm_term','Synthetic client') WHERE deal_id=$manualId");
+		$db->query("INSERT INTO oc_np_crm_activity (deal_id, type, payload) VALUES
+			($manualId,'file', JSON_OBJECT('photo','$photo','notes','Synthetic note')),
+			($manualId,'stage',JSON_OBJECT('from',1,'to',2,'amount','1500.10','text','Synthetic client'))");
+		$db->query("INSERT INTO oc_np_crm_document (deal_id,type,number,issued_on,file,items) VALUES
+			($manualId,'estimate','TEST-PRIVATE',CURRENT_DATE,'$pdf',JSON_OBJECT('customer','Synthetic client'))");
+		$db->query("INSERT INTO oc_np_crm_payment (deal_id,amount,paid_at,comment) VALUES ($manualId,600.11,NOW(),'Synthetic contact')");
+		$db->query("UPDATE oc_np_lead SET file_path='legacy-upload' WHERE lead_id=$followUp");
+		verify(refusesMove(static function () use ($db, $contactId) {
+			Np\CrmPrivacy::erase($db, $contactId, 1);
+		}, 'прежнего формата') && $crm->privacyContact($contactId, null)['phone'] === '+79000000456',
+			'An unknown legacy attachment leaves the entire contact untouched');
+		$db->query("UPDATE oc_np_lead SET file_path=NULL WHERE lead_id=$followUp");
+		$day = $moscow->setTime(0, 0);
+		$beforePrivacy = $crm->report('leader', $pipeline, $day->modify('-40 days'), $day->modify('+1 day'));
+		Np\CrmPrivacy::erase($db, $contactId, 1);
+		Np\CrmPrivacy::erase($db, $contactId, 1);
+		$afterPrivacy = $crm->report('leader', $pipeline, $day->modify('-40 days'), $day->modify('+1 day'));
+		$archive = $crm->getDeal('leader', $manualId);
+		verify($archive['anonymized_at'] && $archive['contact_id'] === null && $archive['address'] === null
+			&& $archive['paid_amount'] === '600.11' && $archive['amount'] === '1500.10'
+			&& $beforePrivacy === $afterPrivacy && !$crm->privacyContact($contactId, null)
+			&& !$crm->addNote('leader', $manualId, 'Новая заметка', $noteKey),
+			'Anonymization protects deals from further edits and preserves the report');
+		verify(!$db->query("SELECT 1 FROM oc_np_crm_deal WHERE contact_id=$contactId OR (deal_id=$manualId
+			AND (ym_client_id IS NOT NULL OR utm IS NOT NULL OR stage_data IS NOT NULL))")->num_rows
+			&& !$db->query("SELECT 1 FROM oc_np_lead_queue WHERE lead_id=$followUp")->num_rows
+			&& $db->query("SELECT phone, anonymized_at FROM oc_np_lead WHERE lead_id=$followUp")->row['anonymized_at']
+			&& $db->query("SELECT COUNT(*) AS n FROM oc_np_audit_log WHERE entity_type='contact' AND entity_id=$contactId
+				AND action='anonymize'")->row['n'] == 1, 'All related deals and lead deliveries are scrubbed and the audit is idempotent');
+		verify(!$db->query("SELECT 1 FROM oc_np_crm_activity WHERE deal_id=$manualId
+			AND (contact_id IS NOT NULL OR JSON_EXTRACT(payload, '$.text') IS NOT NULL OR JSON_EXTRACT(payload, '$.photo') IS NOT NULL)")->num_rows
+			&& $db->query("SELECT COUNT(*) AS n FROM oc_np_crm_task WHERE deal_id=$manualId AND status='canceled'")->row['n'] == 1
+			&& $db->query("SELECT COUNT(*) AS n FROM oc_np_crm_document WHERE deal_id=$manualId AND file IS NULL AND items IS NULL")->row['n'] == 1,
+			'Notes, photos and PDF contents disappear and the upcoming contact task is canceled');
+		verify(Np\CrmPrivacy::purgeFiles($db, $contactId) === 1 && !file_exists(DIR_STORAGE . 'np-crm-documents/' . $pdf),
+			'The private PDF is purged and a filesystem failure remains queued');
+		rmdir(DIR_STORAGE . 'np-crm-visits/' . $photo);
+		file_put_contents(DIR_STORAGE . 'np-crm-visits/' . $photo, 'Synthetic photo');
+		verify(Np\CrmPrivacy::purgeFiles($db) === 0 && !file_exists(DIR_STORAGE . 'np-crm-visits/' . $photo),
+			'The worker retries removal of a private photo');
+		$crm->user->id = 2;
+		verify(refusesMove(static function () use ($crm, $pipeline, $intake) {
+			$crm->createDeal('manager', $pipeline, 0, $intake);
+		}, 'Форма уже отправлена'), 'Anonymization preserves the incoming call request key');
+		$fresh = $crm->createDeal('manager', $pipeline, 0, array_replace($intake, array('intake_key' => bin2hex(random_bytes(16)))));
+		verify($fresh['created'] && (int)$crm->getDeal('manager', $fresh['deal_id'])['contact_id'] !== $contactId,
+			'A later consent creates a new contact without relinking to anonymized deals');
+	} finally {
+		foreach (array('np-crm-documents/' . $pdf, 'np-crm-visits/' . $photo) as $path) {
+			if (is_file(DIR_STORAGE . $path)) {
+				unlink(DIR_STORAGE . $path);
+			} elseif (is_dir(DIR_STORAGE . $path)) {
+				rmdir(DIR_STORAGE . $path);
+			}
+		}
+		rmdir(DIR_STORAGE . 'np-crm-documents');
+		rmdir(DIR_STORAGE . 'np-crm-visits');
+		rmdir(DIR_STORAGE);
+	}
+
 	echo json_encode(compact('estimates', 'promoEstimates', 'promoCases', 'promoPricing'), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

@@ -30,7 +30,7 @@ class LeadQueue {
 
 	public function run($limit = 12) {
 		$db = $this->db;
-		$lock = $this->quote(hash('sha224', DB_DATABASE . ':' . $this->prefix . ':np_lead_queue'));
+		$lock = $this->quote(self::lockName($this->prefix));
 		if ((int)$db->query("SELECT GET_LOCK($lock, 0) AS acquired")->row['acquired'] !== 1) {
 			return 0;
 		}
@@ -48,6 +48,10 @@ class LeadQueue {
 		} finally {
 			$db->query("DO RELEASE_LOCK($lock)");
 		}
+	}
+
+	public static function lockName(string $prefix): string {
+		return hash('sha224', DB_DATABASE . ':' . $prefix . ':np_lead_queue');
 	}
 
 	private function process(array $job) {

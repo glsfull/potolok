@@ -1,7 +1,7 @@
 {{ header }}{{ column_left }}
 <div id="content">
   <div class="page-header"><div class="container-fluid">
-    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'tasks' %}Задачи CRM{% elseif mode == 'api_tokens' %}Токены API CRM{% elseif mode == 'contacts_import' %}Импорт контактов{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
+    <h1>{% if mode == 'calendar' %}Календарь выездов{% elseif mode == 'deal' %}Сделка №{{ deal.deal_id }}{% elseif mode == 'new' %}Новая сделка{% elseif mode == 'tasks' %}Задачи CRM{% elseif mode == 'api_tokens' %}Токены API CRM{% elseif mode == 'contacts_import' %}Импорт контактов{% elseif mode == 'privacy' %}Обезличивание контакта{% elseif mode == 'visit' %}{% if visit.type == 'measure' %}Замер{% else %}Монтаж{% endif %} №{{ visit.task_id }}{% elseif mode == 'settings' %}Настройки CRM{% elseif mode == 'reports' %}Отчёты CRM{% elseif mode == 'call_alerts' %}Просроченные первые звонки{% elseif mode == 'board' %}Канбан{% elseif mode == 'stages' %}Этапы воронки{% elseif mode == 'crews' %}Бригады монтажа{% elseif mode == 'document_settings' %}Реквизиты документов{% else %}Сделки CRM{% endif %}</h1>
     <p>
       {% if role != 'field' %}<a class="btn btn-default" href="{{ home }}">Сделки</a>{% endif %}
       {% if role != 'field' %}<a class="btn btn-default" href="{{ board_url }}">Канбан</a>{% endif %}
@@ -14,6 +14,7 @@
       {% if role == 'admin' %}<a class="btn btn-default" href="{{ settings }}">Настройки CRM</a>{% endif %}
       {% if api_tokens_url and mode != 'api_tokens' %}<a class="btn btn-default" href="{{ api_tokens_url }}">Токены API</a>{% endif %}
       {% if contacts_import_url and mode != 'contacts_import' %}<a class="btn btn-default" href="{{ contacts_import_url }}">Импорт контактов</a>{% endif %}
+      {% if privacy_url and mode != 'privacy' %}<a class="btn btn-default" href="{{ privacy_url }}">Обезличивание</a>{% endif %}
       {% if document_settings %}<a class="btn btn-default" href="{{ document_settings }}">Реквизиты документов</a>{% endif %}
     </p>
   </div></div>
@@ -83,6 +84,24 @@
       </div>
       <button class="btn btn-primary" type="submit">Импортировать</button>
     </form>
+
+    {% elseif mode == 'privacy' %}
+    <form method="post" action="{{ privacy_url }}">
+      <div class="form-group">
+        <label for="np-crm-privacy-phone">Телефон контакта</label>
+        <input class="form-control" id="np-crm-privacy-phone" type="tel" name="phone" maxlength="40" autocomplete="off" required>
+      </div>
+      <button class="btn btn-default" type="submit" name="action" value="search">Найти контакт</button>
+    </form>
+    {% if privacy_contact %}
+    <form method="post" action="{{ privacy_url }}" class="well" style="margin-top: 15px" aria-describedby="np-crm-privacy-effect">
+      <input type="hidden" name="contact_id" value="{{ privacy_contact.contact_id }}">
+      <p><strong>Контакт №{{ privacy_contact.contact_id }}</strong> {{ privacy_contact.name|e }} {{ privacy_contact.phone|e }}</p>
+      <p id="np-crm-privacy-effect">CRM удалит данные клиента из контакта, заявок и сделок, закроет доступ к вложениям и отменит активные задачи. Суммы и этапы сохранятся для отчётов. Действие необратимо.</p>
+      <div class="checkbox"><label><input type="checkbox" name="confirmed" value="1" required> Подтверждаю запрос субъекта на обезличивание</label></div>
+      <button class="btn btn-danger" type="submit" name="action" value="erase">Обезличить контакт</button>
+    </form>
+    {% endif %}
 
     {% elseif mode == 'document_settings' %}
     <form method="post" action="{{ document_settings }}">
@@ -232,6 +251,7 @@
     {% endif %}
 
     {% elseif mode == 'deal' %}
+    {% if deal.anonymized_at %}<p role="status">Данные клиента обезличены.</p>{% endif %}
     <dl class="dl-horizontal">
       <dt>Воронка</dt><dd>{{ deal.pipeline_name|e }}</dd>
       <dt>Этап</dt><dd>{{ deal.stage_name|e }}</dd>
@@ -253,6 +273,7 @@
       <dt>Первый звонок</dt><dd data-crm-first-call>{% if deal.first_call_moscow %}{{ deal.first_call_moscow|e }} МСК{% else %}—{% endif %}</dd>
       {% endif %}
     </dl>
+    {% if erase_contact_url %}<p><a href="{{ erase_contact_url }}">Обезличивание контакта</a></p>{% endif %}
     {% if can_record_call %}
     <form method="post" action="{{ deal_url }}" style="margin-bottom: 15px">
       <button class="btn btn-default" name="action" value="first_call" type="submit">Записать первый звонок</button>

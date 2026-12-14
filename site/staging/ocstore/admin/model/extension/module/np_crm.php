@@ -196,7 +196,7 @@ class ModelExtensionModuleNpCrm extends Model {
 			WHEN s.code IN ('install_scheduled', 'install') THEN d.install_at < $localNow
 			ELSE 0 END AS overdue
 			FROM `{$prefix}np_crm_deal` d JOIN `{$prefix}np_crm_stage` s USING (stage_id)
-			WHERE $scope AND d.pipeline_id = $pipeline AND d.is_closed = 0
+			WHERE $scope AND d.pipeline_id = $pipeline AND d.is_closed = 0 AND d.anonymized_at IS NULL
 			ORDER BY d.stage_id, d.sort, d.deal_id")->rows;
 		foreach ($rows as $deal) {
 			$stage = (int)$deal['stage_id'];
@@ -263,7 +263,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query('START TRANSACTION');
 		try {
 			$row = $this->db->query("SELECT contact_id FROM `{$prefix}np_crm_deal` d
-				WHERE d.deal_id = $deal AND $scope FOR UPDATE")->row;
+				WHERE d.deal_id = $deal AND d.anonymized_at IS NULL AND $scope FOR UPDATE")->row;
 			if (!$row) {
 				$this->db->query('ROLLBACK');
 				return false;
@@ -334,7 +334,7 @@ class ModelExtensionModuleNpCrm extends Model {
 				throw new InvalidArgumentException('Выберите активную воронку.');
 			}
 			$deal = $this->db->query("SELECT d.* FROM `{$prefix}np_crm_deal` d
-				WHERE $scope AND d.deal_id = $id AND d.pipeline_id = $pipeline AND d.is_closed = 0 FOR UPDATE")->row;
+				WHERE $scope AND d.deal_id = $id AND d.pipeline_id = $pipeline AND d.is_closed = 0 AND d.anonymized_at IS NULL FOR UPDATE")->row;
 			$stages = array_column($this->pipelineStages($pipeline), null, 'stage_id');
 			if (!$deal || (int)$deal['stage_id'] !== $from) {
 				throw new InvalidArgumentException('Сделка недоступна на выбранном этапе. Обновите доску.');
@@ -458,7 +458,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		try {
 			$deal = $this->db->query("SELECT d.amount, d.is_closed, s.is_lost, d.contact_id, d.company_id
 				FROM `{$prefix}np_crm_deal` d JOIN `{$prefix}np_crm_stage` s USING(stage_id)
-				WHERE $scope AND d.deal_id = $id FOR UPDATE")->row;
+				WHERE $scope AND d.deal_id = $id AND d.anonymized_at IS NULL FOR UPDATE")->row;
 			if (!$deal || $deal['is_lost'] || ($deal['is_closed'] && in_array($type, array('contract', 'offer', 'estimate'), true))) {
 				throw new InvalidArgumentException('Документ недоступен для этой сделки.');
 			}
@@ -534,7 +534,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		try {
 			$this->db->query("SELECT pipeline_id FROM `{$prefix}np_crm_pipeline` WHERE pipeline_id = $pipeline FOR UPDATE");
 			$deal = $this->db->query("SELECT d.* FROM `{$prefix}np_crm_deal` d
-				WHERE $scope AND d.deal_id = $dealId AND d.pipeline_id = $pipeline FOR UPDATE")->row;
+				WHERE $scope AND d.deal_id = $dealId AND d.pipeline_id = $pipeline AND d.anonymized_at IS NULL FOR UPDATE")->row;
 			$document = $this->db->query("SELECT type, status FROM $table WHERE document_id = $id AND deal_id = $dealId")->row;
 			if (!$deal || !$document || !isset(CrmDocument::typesForRole($role)[$document['type']])) {
 				throw new InvalidArgumentException('Документ недоступен.');
@@ -585,7 +585,7 @@ class ModelExtensionModuleNpCrm extends Model {
 				throw new InvalidArgumentException('Воронка недоступна.');
 			}
 			$deal = $this->db->query("SELECT * FROM `{$prefix}np_crm_deal`
-				WHERE deal_id = $id AND pipeline_id = $pipeline FOR UPDATE")->row;
+				WHERE deal_id = $id AND pipeline_id = $pipeline AND anonymized_at IS NULL FOR UPDATE")->row;
 			if (!$deal) {
 				throw new InvalidArgumentException('Сделка недоступна.');
 			}
@@ -822,7 +822,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query('START TRANSACTION');
 		try {
 			$deal = $this->db->query("SELECT d.stage_data, d.crew_id FROM `{$prefix}np_crm_deal` d
-				WHERE $scope AND d.deal_id = $id AND d.is_closed = 0 FOR UPDATE")->row;
+				WHERE $scope AND d.deal_id = $id AND d.is_closed = 0 AND d.anonymized_at IS NULL FOR UPDATE")->row;
 			if (!$deal) {
 				throw new InvalidArgumentException('Открытая сделка недоступна.');
 			}
@@ -997,7 +997,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query('START TRANSACTION');
 		try {
 			if (!$this->db->query("SELECT d.deal_id FROM `{$prefix}np_crm_deal` d
-				WHERE $scope AND d.deal_id = $deal AND d.is_closed = 0 FOR UPDATE")->num_rows) {
+				WHERE $scope AND d.deal_id = $deal AND d.is_closed = 0 AND d.anonymized_at IS NULL FOR UPDATE")->num_rows) {
 				$this->db->query('ROLLBACK');
 				return false;
 			}
@@ -1027,7 +1027,8 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query('START TRANSACTION');
 		try {
 			$row = $this->db->query("SELECT t.status FROM $tasks t JOIN `{$prefix}np_crm_deal` d USING (deal_id)
-				WHERE $scope AND d.deal_id = $deal AND t.task_id = $task AND t.type IN ('call', 'payment') FOR UPDATE")->row;
+				WHERE $scope AND d.deal_id = $deal AND d.anonymized_at IS NULL
+				AND t.task_id = $task AND t.type IN ('call', 'payment') FOR UPDATE")->row;
 			if (!$row || !in_array($row['status'], array('open', $status), true)) {
 				$this->db->query('ROLLBACK');
 				return false;
@@ -1049,7 +1050,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		$id = (int)$id;
 		$deal = $this->db->query("SELECT d.deal_id, d.pipeline_id, d.stage_id, d.amount, d.paid_amount, d.address, d.area_m2, d.crew_id,
 				d.stage_data, d.calc_payload, d.responsible_id,
-				d.is_closed, d.first_call_at,
+				d.is_closed, d.anonymized_at, d.first_call_at,
 				TIMESTAMPADD(SECOND, UNIX_TIMESTAMP(d.first_call_at), '1970-01-01 03:00:00') AS first_call_moscow,
 				s.name AS stage_name, s.code AS stage_code, s.is_lost, p.name AS pipeline_name, c.name AS contact_name,
 				p.code AS pipeline_code, c.contact_id, c.phone, c.email, c.messenger, c.messenger_handle,
@@ -1067,6 +1068,22 @@ class ModelExtensionModuleNpCrm extends Model {
 		return $deal;
 	}
 
+	public function privacyContact(int $id, ?string $phone): array {
+		if ($id) {
+			$where = "contact_id = $id";
+		} elseif ($phone !== null) {
+			$where = "phone = '" . $this->db->escape($phone) . "'";
+		} else {
+			return array();
+		}
+		$contact = $this->db->query('SELECT contact_id, name, phone FROM ' . DB_PREFIX . 'np_crm_contact'
+			. " WHERE $where AND anonymized_at IS NULL")->row;
+		if ($contact) {
+			$this->audit('contact', (int)$contact['contact_id'], 'view_pd');
+		}
+		return $contact;
+	}
+
 	public function recordFirstCall($role, $dealId) {
 		if (!in_array($role, array('admin', 'leader', 'manager'), true)) {
 			return false;
@@ -1079,7 +1096,8 @@ class ModelExtensionModuleNpCrm extends Model {
 		$this->db->query('START TRANSACTION');
 		try {
 			$this->db->query("UPDATE $deals d SET first_call_at = CURRENT_TIMESTAMP
-				WHERE $scope AND d.deal_id = $dealId AND d.first_call_at IS NULL AND d.is_closed = 0 AND d.created_at <= CURRENT_TIMESTAMP");
+				WHERE $scope AND d.deal_id = $dealId AND d.first_call_at IS NULL AND d.is_closed = 0
+				AND d.anonymized_at IS NULL AND d.created_at <= CURRENT_TIMESTAMP");
 			if (!$this->db->countAffected()) {
 				$this->db->query('ROLLBACK');
 				return false;
@@ -1125,7 +1143,7 @@ class ModelExtensionModuleNpCrm extends Model {
 			$deal = $this->db->query("SELECT d.contact_id, COALESCE(d.company_id, c.company_id) AS company_id FROM $deals d
 				JOIN " . DB_PREFIX . "np_crm_pipeline p ON p.pipeline_id = d.pipeline_id
 				LEFT JOIN $contacts c ON c.contact_id = d.contact_id
-				WHERE d.deal_id = $dealId AND p.code = 'b2b' FOR UPDATE")->row;
+				WHERE d.deal_id = $dealId AND d.anonymized_at IS NULL AND p.code = 'b2b' FOR UPDATE")->row;
 			if (!$deal) {
 				$this->db->query('ROLLBACK');
 				return false;
@@ -1183,7 +1201,7 @@ class ModelExtensionModuleNpCrm extends Model {
 		}
 		$this->db->query('START TRANSACTION');
 		try {
-			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET responsible_id = $managerId WHERE deal_id = $dealId");
+			$this->db->query("UPDATE " . DB_PREFIX . "np_crm_deal SET responsible_id = $managerId WHERE deal_id = $dealId AND anonymized_at IS NULL");
 			if ($this->db->countAffected() > 0) {
 				$this->audit('deal', $dealId, 'update', array('responsible_id' => $managerId));
 			}
@@ -1280,7 +1298,8 @@ class ModelExtensionModuleNpCrm extends Model {
 		}
 		try {
 			$this->db->query('START TRANSACTION');
-			$deal = $this->db->query("SELECT d.deal_id, d.crew_id FROM " . DB_PREFIX . "np_crm_deal d WHERE $scope AND d.deal_id = $dealId AND d.is_closed = 0 FOR UPDATE")->row;
+			$deal = $this->db->query("SELECT d.deal_id, d.crew_id FROM " . DB_PREFIX . "np_crm_deal d
+				WHERE $scope AND d.deal_id = $dealId AND d.is_closed = 0 AND d.anonymized_at IS NULL FOR UPDATE")->row;
 			$crew = $type === 'install' ? ($crew ?: (int)($deal['crew_id'] ?? 0)) : 0;
 			$activeCrew = !$crew || $this->db->query("SELECT crew_id FROM " . DB_PREFIX . "np_crm_crew
 				WHERE crew_id = $crew AND kind = 'install' AND active = 1 FOR UPDATE")->num_rows;

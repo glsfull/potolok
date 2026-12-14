@@ -29,7 +29,7 @@ final class CrmSchedule {
 			LEFT JOIN `{$prefix}np_crm_stage` s ON s.stage_id = (
 				SELECT stage_id FROM `{$prefix}np_crm_stage` WHERE pipeline_id = p.pipeline_id AND active = 1
 				ORDER BY sort, stage_id LIMIT 1)
-			WHERE p.active = 1 AND d.is_closed = 0 AND d.first_call_at IS NULL $unsent
+			WHERE p.active = 1 AND d.is_closed = 0 AND d.anonymized_at IS NULL AND d.first_call_at IS NULL $unsent
 				AND d.created_at < FROM_UNIXTIME($now) AND ($elapsed) > COALESCE(s.sla_hours * 3600, $defaultSeconds)
 			ORDER BY d.created_at, d.deal_id LIMIT $limit OFFSET $offset")->rows;
 	}

@@ -17,6 +17,7 @@ require DIR_SYSTEM . 'library/mail.php';
 require DIR_SYSTEM . 'library/mail/smtp.php';
 require DIR_SYSTEM . 'library/np/leadqueue.php';
 require DIR_SYSTEM . 'library/np/crmreminder.php';
+require DIR_SYSTEM . 'library/np/crmprivacy.php';
 
 try {
 	$db = new DB(DB_DRIVER, DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, DB_PORT);
@@ -51,4 +52,13 @@ try {
 	fwrite(STDERR, "Не удалось отправить уведомление о первом звонке CRM. Повтор при следующем запуске.\n");
 	$reminderFailed = true;
 }
-exit($reminderFailed ? 1 : 0);
+$fileError = false;
+try {
+	$fileError = \Np\CrmPrivacy::purgeFiles($db) > 0;
+} catch (Throwable $e) {
+	$fileError = true;
+}
+if ($fileError) {
+	fwrite(STDERR, "Часть закрытых вложений ожидает удаления. Повтор при следующем запуске.\n");
+}
+exit($reminderFailed || $fileError ? 1 : 0);
