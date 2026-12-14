@@ -237,6 +237,8 @@ function readCalc() {
       spotLight: Math.round(num('spotLight')),
       chandelier: Math.round(num('chandelier')),
       pipe: Math.round(num('pipe')),
+      lightLineM: num('lightLineM'),
+      secondLevelM: num('secondLevelM'),
     },
   };
   const perimeter = num('perimeter', 0);
@@ -248,8 +250,11 @@ function renderCalc() {
   const total = $('[data-np-calc-total]');
   const metaEl = $('[data-np-calc-meta]');
   const lines = $('[data-np-calc-lines]');
+  const promo = $('[data-np-calc-promo]');
   const input = readCalc();
   lines.replaceChildren();
+  promo.replaceChildren();
+  promo.hidden = true;
   if (input.area < 1 || input.area > 500) {
     lastCalc = null;
     total.textContent = '—';
@@ -258,7 +263,8 @@ function renderCalc() {
   }
   let result;
   try {
-    if (input.corners > 40 || input.perimeter > 400 || input.items.spotLight > 100 || input.items.chandelier > 20 || input.items.pipe > 40) {
+    if (input.corners > 40 || input.perimeter > 400 || input.items.spotLight > 100 || input.items.chandelier > 20 ||
+        input.items.pipe > 40 || input.items.lightLineM > 500 || input.items.secondLevelM > 500) {
       throw new RangeError();
     }
     result = calculate(input, calcPricing);
@@ -274,6 +280,22 @@ function renderCalc() {
   metaEl.textContent = result.minOrderApplied
     ? `${input.area} м², ${per}. Смета меньше минимального заказа — ${rub(calcPricing.minOrder)}.`
     : `${input.area} м², ${per}. Точную смету посчитает замерщик.`;
+  if (result.promotions?.length) {
+    promo.hidden = false;
+    const saving = Math.max(0, result.subtotal - result.total);
+    const label = document.createElement('span');
+    label.textContent = saving ? `Скидка ${rub(saving)} по акциям` : 'Действующие акции для расчёта';
+    const list = document.createElement('ul');
+    for (const record of result.promotions) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `akcii/${encodeURIComponent(record.slug)}/`;
+      link.textContent = record.title;
+      item.append(link);
+      list.append(item);
+    }
+    promo.append(label, list);
+  }
   for (const line of result.lines) {
     const li = document.createElement('li');
     const name = document.createElement('span');
@@ -303,6 +325,8 @@ function fillCalcFields(form) {
     calc_lights: input.items.spotLight,
     calc_chandeliers: input.items.chandelier,
     calc_pipes: input.items.pipe,
+    calc_light_line_m: input.items.lightLineM,
+    calc_second_level_m: input.items.secondLevelM,
     calc_estimate: result.total,
   };
   for (const [k, v] of Object.entries(values)) setHidden(form, k, String(v));
@@ -319,7 +343,7 @@ if (calcForm) {
   }
   const item = params.get('item');
   if (['spotLight', 'chandelier', 'pipe'].includes(item)) calcForm.elements.namedItem(item).value = '1';
-  for (const name of ['area', 'perimeter', 'corners', 'spotLight', 'chandelier', 'pipe']) {
+  for (const name of ['area', 'perimeter', 'corners', 'spotLight', 'chandelier', 'pipe', 'lightLineM', 'secondLevelM']) {
     const field = calcForm.elements.namedItem(name);
     const value = params.get(name);
     if (value !== null && /^\d+(?:\.\d+)?$/.test(value) && Number(value) >= Number(field.min) && Number(value) <= Number(field.max)) {
@@ -338,6 +362,9 @@ if (calcForm) {
   calcForm.addEventListener('input', updateCalc);
   calcForm.addEventListener('change', updateCalc);
   calcForm.addEventListener('submit', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && calcPricing.promotions?.length) renderCalc();
+  });
   renderCalc();
   fetch('index.php?route=api/np/calculator', { headers: { Accept: 'application/json' } })
     .then((response) => response.ok ? response.json() : null)

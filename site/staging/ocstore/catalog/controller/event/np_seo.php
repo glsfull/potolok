@@ -115,6 +115,9 @@ class ControllerEventNpSeo extends Controller {
 		if ($route === 'information/information' && $last && isset(self::SERVICE_PRICES[$id])) {
 			$nodes[] = $this->service($id, $data['heading_title'], $last['item']);
 		}
+		foreach ($data['np_landing_promos'] ?? array() as $promo) {
+			$nodes[] = $promo['offer'];
+		}
 		if ($route === 'blog/article' && $last) {
 			$this->load->model('blog/article');
 			$article = $this->model_blog_article->getArticle((int)($data['article_id'] ?? 0));

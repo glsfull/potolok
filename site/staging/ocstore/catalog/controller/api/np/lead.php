@@ -194,6 +194,9 @@ class ControllerApiNpLead extends Controller {
 				$extra[] = $field . ' = ' . $s($lead[$field]) . ',';
 			}
 		}
+		if (!empty($lead['quote']['estimate']['promotions'])) {
+			$extra[] = 'promo_id = ' . (int)$lead['quote']['estimate']['promotions'][0]['id'] . ',';
+		}
 		$agent = isset($server['HTTP_USER_AGENT']) ? substr(NpLeadForm::clean($server['HTTP_USER_AGENT']), 0, 512) : null;
 		$db->query("INSERT INTO `" . DB_PREFIX . "np_lead` SET
 			uuid = " . $s(NpLeadForm::uuid()) . ",

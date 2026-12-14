@@ -1,5 +1,7 @@
 <?php
 
+use Np\Promo;
+
 class ControllerExtensionFeedNpSitemap extends Controller {
 	private const FILES = array('sitemap.xml', 'sitemap-pages.xml', 'sitemap-services.xml', 'sitemap-blog.xml');
 	private const HTML_PATH = 'karta-sayta/';
@@ -45,6 +47,7 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 				'Страницы' => iterator_to_array($this->pages(false)),
 				'Потолки и услуги' => iterator_to_array($this->pages(true)),
 				'Портфолио' => iterator_to_array($this->portfolio()),
+				'Акции' => iterator_to_array($this->promotions()),
 				'Блог' => iterator_to_array($this->blog()),
 			)
 		)));
@@ -74,6 +77,9 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 				$this->location($xml, 'url', self::HTML_PATH);
 				foreach ($this->portfolio() as $project) {
 					$this->location($xml, 'url', $project['path'], $project['changed'] ?? null);
+				}
+				foreach ($this->promotions() as $promotion) {
+					$this->location($xml, 'url', $promotion['path'], $promotion['changed'] ?? null);
 				}
 			}
 		}
@@ -150,6 +156,17 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 				$catalog = true;
 			}
 			yield array('path' => 'portfolio/' . $row['slug'] . '/', 'title' => $row['title'], 'changed' => $row['updated_at']);
+		}
+	}
+
+	private function promotions() {
+		require_once DIR_SYSTEM . 'library/np/promo.php';
+		$active = Promo::active($this->db, DB_PREFIX);
+		if ($active) {
+			yield array('path' => Promo::PATH, 'title' => 'Все акции');
+		}
+		foreach ($active as $promo) {
+			yield array('path' => Promo::PATH . $promo['slug'] . '/', 'title' => $promo['title'], 'changed' => $promo['updated_at']);
 		}
 	}
 

@@ -80,6 +80,36 @@ try {
 		return Np\Calculator::calculate($input, $pricing);
 	}, $cases);
 
+	$db->query("INSERT INTO oc_np_promo (slug, title, discount_percent, date_start, date_end, applies_to, status) VALUES
+		('matte-promo','Matte',30,'2099-12-01','2099-12-20','{\"landings\":[11]}',1),
+		('light-promo','Lights',25,'2099-12-20','2099-12-21','{\"landings\":[27,18]}',1),
+		('future-promo','Future',21,'2099-12-21','2099-12-24',NULL,1),
+		('expired-promo','Expired',21,'2099-12-01','2099-12-19',NULL,1),
+		('draft-promo','Draft',21,'2099-12-01','2099-12-20',NULL,0),
+		('bad-target-promo','Invalid',21,'2099-12-01','2099-12-20','{\"landings\":\"everyone\"}',1),
+		('legacy-promo','Legacy',10,'2099-12-01','2099-12-20','{\"ceiling_types\":[91]}',1)");
+	$active = Np\Promo::active($db, DB_PREFIX, new DateTimeImmutable('2099-12-20T20:59:59Z'));
+	verify(array_keys($active) === array('matte-promo', 'light-promo', 'legacy-promo'), 'Moscow end date and invalid scope');
+	verify($active['matte-promo']['validThrough'] === '2099-12-20T23:59:59+03:00', 'Offer expiry is inclusive in Moscow');
+	$tomorrow = Np\Promo::active($db, DB_PREFIX, new DateTimeImmutable('2099-12-20T21:00:00Z'));
+	verify(array_keys($tomorrow) === array('light-promo', 'future-promo'), 'Automatic expiry at midnight in Moscow');
+	verify(array_keys(Np\Promo::forLanding($active, 11)) === array('matte-promo'), 'Badge matches selected landing');
+	$rules = Np\Promo::forPricing($active, array(91 => array('canvas.satin')));
+	$promoPricing = $pricing + array('promotions' => $rules);
+	$promoCases = array(
+		array('area' => 100, 'canvas' => 'matte', 'items' => array('spotLight' => 2)),
+		array('area' => 100, 'canvas' => 'matte', 'items' => array('spotLight' => 0)),
+		array('area' => 100, 'canvas' => 'satin', 'items' => array('lightLineM' => 2.5)),
+		array('area' => 1, 'canvas' => 'glossy', 'items' => array('lightLineM' => 1)),
+		array('area' => 100, 'canvas' => 'glossy')
+	);
+	$promoEstimates = array_map(static function ($input) use ($promoPricing) {
+		return Np\Calculator::calculate($input, $promoPricing);
+	}, $promoCases);
+	verify($promoEstimates[0]['discount'] === (int)round($promoEstimates[0]['subtotal'] / 2), 'Stacking is capped at 50%');
+	verify(count($promoEstimates[1]['promotions']) === 1 && count($promoEstimates[2]['promotions']) === 2, 'Only selected work qualifies');
+	verify($promoEstimates[3]['total'] == 15000 && !isset($promoEstimates[4]['promotions']), 'Minimum and unrelated estimates');
+
 	$db->query("UPDATE oc_np_calc_price SET price = 999 WHERE code = 'canvas.matte' AND tier_min_area = 100");
 	$db->connection->multi_query(file_get_contents(__DIR__ . '/../sql/np-calc-prices.sql'));
 	while ($db->connection->more_results()) {
@@ -102,7 +132,8 @@ try {
 	$form->request = (object)array(
 		'post' => array('form_id' => 'calc', 'phone' => '+7 900 000 00 51', 'name' => 'Тест', 'consent' => '1',
 			'calc_type' => 'matte', 'calc_area' => '100', 'calc_profile' => 'standard', 'calc_wall' => 'tile',
-			'calc_estimate' => '1', 'calc_perimeter' => '394', 'calc_perimeter_estimated' => '1', 'ts' => (string)(time() - 10)),
+			'calc_estimate' => '1', 'calc_perimeter' => '394', 'calc_perimeter_estimated' => '1', 'promo_id' => '999',
+			'ts' => (string)(time() - 10)),
 		'server' => array('REQUEST_METHOD' => 'POST', 'HTTP_ACCEPT' => 'application/json',
 			'HTTP_HOST' => 'staging.example.test', 'HTTP_ORIGIN' => 'https://staging.example.test', 'REMOTE_ADDR' => '192.0.2.5'),
 	);
@@ -111,12 +142,17 @@ try {
 		public function addHeader($header) {}
 		public function setOutput($body) { $this->body = json_decode($body, true, 16, JSON_THROW_ON_ERROR); }
 	};
+	$today = Np\Promo::today();
+	$db->query("UPDATE oc_np_promo SET date_start = '$today', date_end = '$today' WHERE slug = 'matte-promo'");
+	$promoId = $db->query("SELECT promo_id FROM oc_np_promo WHERE slug = 'matte-promo'")->row['promo_id'];
 	$form->index();
 	verify($form->response->body['ok'], 'Submit calculator lead');
 	$id = (int)$form->response->body['id'];
 	$lead = $db->query("SELECT * FROM oc_np_lead WHERE lead_id = $id")->row;
 	$estimate = json_decode($lead['calc_payload'], true)['estimate'];
-	verify($estimate['total'] > 99900 && $estimate['perimeter'] === 40 && $estimate['perimeterEstimated'], 'Server quote uses the edited price and computed perimeter');
+	verify($estimate['subtotal'] > 99900 && $estimate['perimeter'] === 40 && $estimate['perimeterEstimated'], 'Server quote uses the edited price and computed perimeter');
+	verify($estimate['discount'] === (int)round($estimate['subtotal'] * 0.3) && $lead['promo_id'] === $promoId,
+		'Quote and lead use the confirmed campaign even with a client-supplied promo ID');
 	verify((int)$lead['calc_total'] === $estimate['total'] && !$lead['deal_id'], 'Quote persisted before the worker runs');
 	verify($db->query("SELECT * FROM oc_np_lead_queue WHERE lead_id = $id AND status = 'pending'")->num_rows === 3, 'Three jobs saved with the lead');
 
@@ -129,9 +165,10 @@ try {
 		return $channel === 'telegram' ? '51' : null;
 	});
 	verify($delivery->run() === 3, 'First pass handles all due channels');
-	$deal = $db->query("SELECT d.deal_id, d.amount, p.code pipeline, s.code stage FROM oc_np_crm_deal d JOIN oc_np_crm_pipeline p USING (pipeline_id)
+	$deal = $db->query("SELECT d.deal_id, d.amount, d.promo_id, p.code pipeline, s.code stage FROM oc_np_crm_deal d JOIN oc_np_crm_pipeline p USING (pipeline_id)
 		JOIN oc_np_crm_stage s USING (stage_id) WHERE d.lead_id = $id")->row;
 	verify($deal['pipeline'] === 'b2c' && $deal['stage'] === 'new' && (int)$deal['amount'] === $estimate['total'], 'B2C starts with the saved quote');
+	verify($deal['promo_id'] === $promoId, 'B2C deal preserves the applied campaign');
 	verify($db->query("SELECT * FROM oc_np_lead_queue WHERE lead_id = $id AND status = 'retry' AND channel = 'telegram' AND next_try_at > NOW()")->num_rows === 1, 'Failed channel enters backoff');
 	verify($delivery->run() === 0, 'Retry is delayed');
 	$db->query("UPDATE oc_np_lead_queue SET next_try_at = NOW() WHERE lead_id = $id AND channel = 'telegram'");
@@ -607,7 +644,7 @@ try {
 		}
 	}
 
-	echo json_encode($estimates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+	echo json_encode(compact('estimates', 'promoEstimates', 'promoCases', 'promoPricing'), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);
 }
