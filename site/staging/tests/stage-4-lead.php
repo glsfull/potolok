@@ -246,7 +246,10 @@ try {
 	$crm = new ModelExtensionModuleNpCrm();
 	$crm->db = $db;
 	$crm->config = new class {
-		public function get($key) { return array('leader' => 10, 'manager' => 20, 'field' => 30, 'accountant' => 40); }
+		public $hours;
+		public function get($key) {
+			return $key === 'np_lead_hours_week' ? $this->hours : array('leader' => 10, 'manager' => 20, 'field' => 30, 'accountant' => 40);
+		}
 	};
 	$crm->user = new class {
 		public $id = 1;
@@ -570,6 +573,14 @@ try {
 	$weekend = $crm->report('leader', $reportPipeline, $friday, $time);
 	verify((int)$weekend['calls']['recorded'] === 2 && (float)$weekend['calls']['average_minutes'] === 15.0
 		&& (int)$weekend['calls']['on_time'] === 1, 'First call SLA excludes Friday evening and the weekend');
+	$hours = array_fill(0, 7, array('', ''));
+	$hours[1] = array('11:00', '14:00');
+	$hours[4] = array('09:00', '17:56');
+	$crm->config->hours = $hours;
+	$adjusted = $crm->report('leader', $reportPipeline, $friday, $time);
+	verify((int)$adjusted['calls']['recorded'] === 2 && (float)$adjusted['calls']['average_minutes'] === 10.5
+		&& (int)$adjusted['calls']['on_time'] === 1, 'First call reports use the same custom hours as the website');
+	$crm->config->hours = null;
 	verify(count($report['visits']) === 1 && (int)$report['visits'][0]['minutes'] === 90 && (int)$report['visits'][0]['visits'] === 2,
 		'The crew report excludes canceled visits');
 	foreach (array('manager', 'field', 'accountant', '') as $denied) {
@@ -623,6 +634,11 @@ try {
 	verify(!Np\CrmSchedule::overdueFirstCalls($db, $slaBoundary, 10) && count($overdue) === 1
 		&& (int)$overdue[0]['deal_id'] === $slaDeal && (float)$overdue[0]['sla_minutes'] === 15.0,
 		'First call falls overdue after 15 working minutes spanning the weekend, only when open and uncalled');
+	$customBoundary = (new DateTimeImmutable('2025-03-11 11:14:00', $moscow))->getTimestamp();
+	$customOverdue = Np\CrmSchedule::overdueFirstCalls($db, $customBoundary + 1, 10, 0, false, $hours);
+	verify(!Np\CrmSchedule::overdueFirstCalls($db, $customBoundary, 10, 0, false, $hours)
+		&& count($customOverdue) === 1 && (int)$customOverdue[0]['deal_id'] === $slaDeal,
+		'Configured Friday and Tuesday hours determine the first-call deadline across closed days');
 	verify(!$crm->overdueFirstCalls('manager', 10) && Np\CrmReminder::sendFirstCalls($db, $config, null, $overdueAt) === 0,
 		'First-call alerts are supervisor-only, with email disabled unless a recipient is configured');
 	$leaderEmail = new class {

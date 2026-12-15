@@ -29,5 +29,30 @@
         <button type="submit" name="test_channel" value="telegram" class="btn btn-default">{{ button_test_telegram }}</button>
       </form>
     </div></div>
+    <div class="panel panel-default" id="lead-work-hours">
+      <div class="panel-heading"><h3 class="panel-title">Рабочее время</h3></div>
+      <div class="panel-body">
+        <form action="{{ action }}" method="post">
+          <input type="hidden" name="settings_section" value="hours">
+          <p>Укажите часы обработки заявок по Москве. В выходной оставьте оба поля пустыми. Используйте формат 09:00.</p>
+          <div class="table-responsive">
+            <table class="table">
+              <thead><tr><th scope="col">День</th><th scope="col">Начало</th><th scope="col">Конец</th></tr></thead>
+              <tbody>
+              {% for day in weekdays %}
+                {% set index = loop.index0 %}
+                <tr>
+                  <th scope="row">{{ day }}</th>
+                  <td><input class="form-control input-sm" name="hours[{{ index }}][0]" value="{{ work_hours[index][0]|e }}" maxlength="5" aria-label="{{ day }}, начало" placeholder="ЧЧ:ММ"></td>
+                  <td><input class="form-control input-sm" name="hours[{{ index }}][1]" value="{{ work_hours[index][1]|e }}" maxlength="5" aria-label="{{ day }}, конец" placeholder="ЧЧ:ММ"></td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" class="btn btn-primary">Сохранить часы</button>
+        </form>
+      </div>
+    </div>
   </div>
 </div>{{ footer }}

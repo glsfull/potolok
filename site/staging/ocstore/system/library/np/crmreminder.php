@@ -20,7 +20,7 @@ final class CrmReminder {
 		$deals = DB_PREFIX . 'np_crm_deal';
 		$count = 0;
 		try {
-			foreach (CrmSchedule::overdueFirstCalls($db, $now ?? time(), 6, 0, true) as $row) {
+			foreach (CrmSchedule::overdueFirstCalls($db, $now ?? time(), 6, 0, true, CrmSchedule::hours($config)) as $row) {
 				$id = (int)$row['deal_id'];
 				if (!$db->query("SELECT 1 FROM $deals WHERE deal_id = $id AND is_closed = 0 AND first_call_at IS NULL")->num_rows) {
 					continue;

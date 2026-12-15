@@ -217,7 +217,8 @@ class ModelExtensionModuleNpCrm extends Model {
 		$prefix = DB_PREFIX;
 		$localNow = CrmSchedule::moscowTime('UNIX_TIMESTAMP()');
 		$localStage = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.stage_changed_at)');
-		$elapsed = CrmSchedule::workingSeconds($localNow) . ' - ' . CrmSchedule::workingSeconds($localStage);
+		$hours = CrmSchedule::hours($this->config);
+		$elapsed = CrmSchedule::workingSeconds($localNow, $hours) . ' - ' . CrmSchedule::workingSeconds($localStage, $hours);
 		$rows = $this->db->query("SELECT d.deal_id, d.stage_id, d.amount, CASE
 			WHEN s.sla_hours IS NOT NULL THEN $elapsed > s.sla_hours * 3600
 			WHEN s.code = 'measure_scheduled' THEN d.measure_at < $localNow
@@ -954,7 +955,8 @@ class ModelExtensionModuleNpCrm extends Model {
 		$sla = $this->db->query("SELECT sla_hours FROM `{$prefix}np_crm_stage` WHERE pipeline_id = $id AND active = 1
 			ORDER BY sort, stage_id LIMIT 1")->row;
 		$slaSeconds = isset($sla['sla_hours']) ? (int)round((float)$sla['sla_hours'] * 3600) : CrmSchedule::DEFAULT_FIRST_CALL_SECONDS;
-		$callSeconds = CrmSchedule::workingSeconds('call_local') . ' - ' . CrmSchedule::workingSeconds('lead_local');
+		$hours = CrmSchedule::hours($this->config);
+		$callSeconds = CrmSchedule::workingSeconds('call_local', $hours) . ' - ' . CrmSchedule::workingSeconds('lead_local', $hours);
 		$leadTime = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.created_at)');
 		$callTime = CrmSchedule::moscowTime('UNIX_TIMESTAMP(d.first_call_at)');
 		$calls = $this->db->query("SELECT COUNT(*) AS total,
@@ -980,7 +982,7 @@ class ModelExtensionModuleNpCrm extends Model {
 
 	public function overdueFirstCalls($role, int $limit, int $offset = 0): array {
 		return in_array($role, array('admin', 'leader'), true)
-			? CrmSchedule::overdueFirstCalls($this->db, time(), $limit, $offset) : array();
+			? CrmSchedule::overdueFirstCalls($this->db, time(), $limit, $offset, false, CrmSchedule::hours($this->config)) : array();
 	}
 
 	public function tasks(string $role, int $deal, int $limit, int $offset = 0, bool $overdue = false): array {

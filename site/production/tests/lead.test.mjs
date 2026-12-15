@@ -17,6 +17,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const OVERLAY = join(ROOT, 'site/staging/ocstore');
 const LIB = join(OVERLAY, 'system/library/np/leadform.php');
 const NOTIFICATION = join(OVERLAY, 'system/library/np/leadnotification.php');
+const SCHEDULE = join(OVERLAY, 'system/library/np/crmschedule.php');
 const CONTROLLER = join(OVERLAY, 'catalog/controller/api/np/lead.php');
 const ADMIN = join(OVERLAY, 'admin/controller/extension/module/np_telegram.php');
 const hasPhp = spawnSync('php', ['-v'], { stdio: 'ignore' }).status === 0;
@@ -42,10 +43,27 @@ echo json_encode(NpLeadForm::validate(json_decode(${JSON.stringify(JSON.stringif
 const GOOD = { form_id: 'zamer', phone: '+7 (916) 123-45-67', name: 'Анна', comment: 'Кухня 12 м²', consent: '1', ts: '990' };
 
 test('php -l: файлы оверлея без синтаксических ошибок', { skip }, () => {
-  for (const f of [LIB, NOTIFICATION, CONTROLLER, ADMIN]) {
+  for (const f of [LIB, NOTIFICATION, SCHEDULE, CONTROLLER, ADMIN]) {
     const r = spawnSync('php', ['-l', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }
+});
+
+test('рабочее время: автоответ учитывает границы дня, выходные и переход на новую неделю', { skip }, () => {
+  const messages = php(`require ${JSON.stringify(SCHEDULE)};
+$hours = array_fill(0, 7, array('', ''));
+$hours[1] = array('11:30', '14:00');
+$times = array('2026-03-03T08:29:59Z', '2026-03-03T08:30:00Z', '2026-03-03T10:59:59Z', '2026-03-03T11:00:00Z', '2026-03-08T11:00:00Z');
+echo json_encode(array_map(static function ($time) use ($hours) {
+  return Np\\CrmSchedule::callbackMessage(strtotime($time), Np\\CrmSchedule::validateHours($hours));
+}, $times), JSON_UNESCAPED_UNICODE);`);
+  assert.deepEqual(messages, [
+    'Перезвоним 03.03 с 11:30 мск.',
+    'Перезвоним в рабочее время.',
+    'Перезвоним в рабочее время.',
+    'Перезвоним 10.03 с 11:30 мск.',
+    'Перезвоним 10.03 с 11:30 мск.',
+  ]);
 });
 
 test('NpLeadForm::validate: телефон обязателен, имя и комментарий по желанию, согласие обязательно', { skip }, () => {
@@ -183,7 +201,9 @@ const statusLine = (r) => r.headers.find((h) => /^HTTP\/1\.1 \d{3}/.test(h)) || 
 test('api/np/lead: заявка сохраняется и отправляется на заданный e-mail с доменного адреса', { skip }, () => {
   const r = controller({ ...SERVER, SERVER_PROTOCOL: 'HTTP/1.1' }, POST);
   assert.equal(statusLine(r), 'HTTP/1.1 200 OK');
-  assert.deepEqual(body(r), { ok: true, id: 42, message: 'Спасибо! Заявка принята — перезвоним в рабочее время.' });
+  assert.equal(body(r).ok, true);
+  assert.equal(body(r).id, 42);
+  assert.match(body(r).message, /^Спасибо! Заявка принята\. Перезвоним (?:в рабочее время|\d{2}\.\d{2} с \d{2}:\d{2} мск)\.$/);
   assert.ok(r.headers.includes('Cache-Control: no-store'));
   const insert = r.queries.find((q) => q.startsWith('INSERT INTO `potolki_np_lead` SET'));
   assert.ok(insert, 'INSERT в potolki_np_lead');

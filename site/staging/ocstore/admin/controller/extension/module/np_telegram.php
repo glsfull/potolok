@@ -1,5 +1,6 @@
 <?php
 // Настройки каналов доставки заявок. Секрет Telegram никогда не выводится в HTML.
+use Np\CrmSchedule;
 use Np\NpLeadNotification;
 
 class ControllerExtensionModuleNpTelegram extends Controller {
@@ -14,6 +15,7 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 	public function index() {
 		require_once DIR_SYSTEM . 'library/np/leadnotification.php';
 		require_once DIR_SYSTEM . 'library/np/leadform.php';
+		require_once DIR_SYSTEM . 'library/np/crmschedule.php';
 		$this->load->language(self::ROUTE);
 		$this->document->setTitle($this->language->get('heading_title'));
 		$userToken = $this->session->data['user_token'];
@@ -23,6 +25,8 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 			$channel = $this->posted('test_channel');
 			if (!$this->user->hasPermission('modify', self::ROUTE)) {
 				$error = 'error_permission';
+			} elseif ($this->posted('settings_section') === 'hours') {
+				$error = $this->saveHours();
 			} elseif ($channel === '') {
 				$error = $this->saveSettings();
 			} elseif ($channel === 'email' || $channel === 'telegram') {
@@ -58,6 +62,8 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		}
 		$data['np_lead_telegram_chat_id'] = implode("\n", $chatLines);
 		$data['lead_types'] = implode(', ', array_unique(NpLeadForm::FORMS));
+		$data['work_hours'] = CrmSchedule::hours($this->config);
+		$data['weekdays'] = array('Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье');
 		$data['user_token'] = $userToken;
 		$data['action'] = $action;
 		$data['cancel'] = $this->url->link('extension/module/np_crm', 'user_token=' . $userToken . '&section=leads', true);
@@ -70,6 +76,17 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 	private function posted($key) {
 		$value = $this->request->post[$key] ?? '';
 		return is_string($value) ? trim(html_entity_decode($value, ENT_QUOTES, 'UTF-8')) : '';
+	}
+
+	private function saveHours(): string {
+		try {
+			$hours = CrmSchedule::validateHours($this->request->post['hours'] ?? null);
+		} catch (InvalidArgumentException $e) {
+			return $e->getMessage();
+		}
+		$this->load->model('setting/setting');
+		$this->model_setting_setting->editSetting('np_lead_hours', array('np_lead_hours_week' => $hours));
+		return '';
 	}
 
 	private function saveSettings() {

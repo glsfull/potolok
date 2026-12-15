@@ -5,6 +5,7 @@
 // Ответ JSON при «Accept: application/json»; без JS — 303 на «Спасибо» (api/np/lead/thanks).
 // IP не хранится: только HMAC-SHA256 с солью из настроек (np_lead_salt), как в ТЗ 2.2.6.
 use Np\NpLeadNotification;
+use Np\CrmSchedule;
 
 class ControllerApiNpLead extends Controller {
 	const PER_10_MIN = 3;
@@ -40,7 +41,7 @@ class ControllerApiNpLead extends Controller {
 
 		if (in_array('honeypot', $check['spam'], true)) {
 			// Бот: «успех» без сохранения и письма.
-			return $this->reply(200, array('ok' => true, 'message' => 'Спасибо! Перезвоним в рабочее время.'), $wantsJson);
+			return $this->reply(200, array('ok' => true, 'message' => $this->acknowledgement()), $wantsJson);
 		}
 		if (!$check['ok']) {
 			return $this->reply(422, array('ok' => false, 'errors' => $check['errors'], 'message' => 'Проверьте поля формы.'), $wantsJson);
@@ -89,7 +90,7 @@ class ControllerApiNpLead extends Controller {
 			}
 			return $id === null
 				? $this->reply(500, array('ok' => false, 'message' => 'Не получилось сохранить заявку. Позвоните нам, пожалуйста.'), $wantsJson)
-				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
+				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => $this->acknowledgement()), $wantsJson);
 		}
 
 		$emailSent = false;
@@ -104,15 +105,25 @@ class ControllerApiNpLead extends Controller {
 			return $this->reply(500, array('ok' => false, 'message' => 'Не получилось отправить заявку. Позвоните нам, пожалуйста.'), $wantsJson);
 		}
 
-		return $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
+		return $this->reply(200, array('ok' => true, 'id' => $id, 'message' => $this->acknowledgement()), $wantsJson);
 	}
 
 	// GET api/np/lead/thanks — страница «Спасибо» для формы без JS (после 303).
 	public function thanks() {
 		$this->document->setTitle('Заявка принята — Натяжные потолки');
-		$this->document->setDescription('Заявка принята. Перезвоним в рабочее время и договоримся о замере.');
+		$this->document->setDescription('Заявка принята. Перезвоним в рабочее время.');
+		$this->response->addHeader('Cache-Control: no-store');
 		$this->response->addHeader('X-Robots-Tag: noindex');
-		return $this->page(200, array('ok' => true, 'message' => 'Заявка принята — перезвоним в рабочее время и договоримся о бесплатном замере.'));
+		return $this->page(200, array('ok' => true, 'message' => $this->callbackMessage()));
+	}
+
+	private function acknowledgement(): string {
+		return 'Спасибо! Заявка принята. ' . $this->callbackMessage();
+	}
+
+	private function callbackMessage(): string {
+		require_once DIR_SYSTEM . 'library/np/crmschedule.php';
+		return CrmSchedule::callbackMessage(time(), CrmSchedule::hours($this->config));
 	}
 
 	private function reply($status, array $body, $wantsJson) {
