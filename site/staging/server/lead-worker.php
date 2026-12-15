@@ -59,6 +59,13 @@ try {
 	fwrite(STDERR, "Не удалось отправить уведомление о первом звонке CRM. Повтор при следующем запуске.\n");
 	$reminderFailed = true;
 }
+$retentionFailed = false;
+try {
+	\Np\CrmPrivacy::expireLeads($db);
+} catch (Throwable $e) {
+	fwrite(STDERR, "Не удалось обезличить заявки с истёкшим сроком хранения. Повтор при следующем запуске.\n");
+	$retentionFailed = true;
+}
 $fileError = false;
 try {
 	$fileError = \Np\CrmPrivacy::purgeFiles($db) > 0;
@@ -68,4 +75,4 @@ try {
 if ($fileError) {
 	fwrite(STDERR, "Часть закрытых вложений ожидает удаления. Повтор при следующем запуске.\n");
 }
-exit($reminderFailed || $fileError ? 1 : 0);
+exit($reminderFailed || $retentionFailed || $fileError ? 1 : 0);

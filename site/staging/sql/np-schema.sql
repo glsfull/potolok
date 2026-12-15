@@ -477,6 +477,15 @@ CREATE TABLE IF NOT EXISTS `oc_np_lead_queue` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Очередь доставки заявок в каналы, cron раз в минуту (ТЗ 2.2.3, 2.6.2)';
 
+CREATE TABLE IF NOT EXISTS `oc_np_lead_retention` (
+  `policy_id` TINYINT UNSIGNED NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`policy_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Включение трёхлетнего срока хранения заявок (ТЗ 2.2.6, Q15)';
+
 -- -----------------------------------------------------------------------------
 -- 5. CRM: сделка и всё, что к ней привязано
 -- -----------------------------------------------------------------------------

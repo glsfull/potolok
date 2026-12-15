@@ -403,6 +403,16 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			$post = $this->request->post;
 			$action = $post['action'] ?? '';
 			try {
+				if ($action === 'retention') {
+					$status = $post['retention_status'] ?? '';
+					if (!in_array($status, array('0', '1'), true) || ($status === '1' && ($post['retention_confirmed'] ?? null) !== '1')) {
+						throw new InvalidArgumentException('Укажите режим хранения и подтвердите запуск обезличивания.');
+					}
+					CrmPrivacy::setRetention($this->db, $status === '1', (int)$this->user->getId());
+					$this->session->data['np_crm_saved'] = 'Настройка срока хранения сохранена.';
+					$this->response->redirect($data['privacy_url']);
+					return;
+				}
 				if ($action === 'erase') {
 					$id = $this->id($post['contact_id'] ?? null);
 					if (!$id || ($post['confirmed'] ?? null) !== '1') {
@@ -429,11 +439,13 @@ class ControllerExtensionModuleNpCrm extends Controller {
 				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
 				$data['error'] = $exception->getMessage();
 			} catch (Throwable $exception) {
-				$this->log->write('CRM contact erasure failed (' . get_class($exception) . ')');
+				$this->log->write('CRM privacy update failed (' . get_class($exception) . ')');
 				$this->response->addHeader('HTTP/1.1 500 Internal Server Error');
-				$data['error'] = 'Контакт не удалось обезличить. Повторите операцию.';
+				$data['error'] = 'Операцию с персональными данными не удалось выполнить. Повторите попытку.';
 			}
 		}
+		$data['retention_enabled'] = LeadQueue::retentionEnabled($this->db, DB_PREFIX);
+		$data['retention_counts'] = CrmPrivacy::retentionCounts($this->db);
 		if ($id || $phone) {
 			$data['privacy_contact'] = $this->model_extension_module_np_crm->privacyContact($id, $phone);
 			if (!$data['privacy_contact'] && !$data['error']) {

@@ -936,6 +936,53 @@ try {
 		rmdir(DIR_STORAGE);
 	}
 
+	$db->query("START TRANSACTION");
+	$db->query("INSERT INTO oc_np_lead (uuid, type, form_id, name, phone, address, calc_total, consent_pd, consent_pd_at, created_at)
+		VALUES (UUID(), 'callback', 'callback', 'Archive F4', '+79000000457', 'Old address', 1200.10, 1,
+			UTC_TIMESTAMP() - INTERVAL 3 YEAR, UTC_TIMESTAMP() - INTERVAL 3 YEAR)");
+	$expired = (int)$db->getLastId();
+	$delivery->enqueue($expired, 'callback');
+	$db->query("INSERT INTO oc_np_lead (uuid, type, form_id, name, phone, consent_pd, consent_pd_at)
+		VALUES (UUID(), 'callback', 'callback', 'Current F4', '+79000000457', 1, UTC_TIMESTAMP())");
+	$current = (int)$db->getLastId();
+	$delivery->enqueue($current, 'callback');
+	$db->query("INSERT INTO oc_np_lead (uuid, type, file_path, created_at)
+		VALUES (UUID(), 'b2b', 'legacy-file', UTC_TIMESTAMP() - INTERVAL 4 YEAR)");
+	$legacy = (int)$db->getLastId();
+	$db->query("COMMIT");
+	$deal = (int)$db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $expired")->row['deal_id'];
+	$counts = Np\CrmPrivacy::retentionCounts($db);
+	verify((int)$counts['expired'] === 2 && (int)$counts['with_files'] === 1 && Np\CrmPrivacy::expireLeads($db) === 0,
+		'The inactive retention policy reports expired records and does not erase them');
+	Np\CrmPrivacy::setRetention($db, true, 1);
+	Np\CrmPrivacy::setRetention($db, true, 1);
+	$db->query("UPDATE oc_np_lead_queue SET status = 'failed' WHERE lead_id = $expired AND channel = 'email'");
+	$expiredJob = (int)$db->query("SELECT queue_id FROM oc_np_lead_queue WHERE lead_id = $expired AND channel = 'email'")->row['queue_id'];
+	verify($expiredJob && !$delivery->retryFailed($expired, $expiredJob, 1) && $delivery->run(12, $expired) === 0,
+		'Expired leads are not delivered or requeued while they wait for anonymization');
+	verify(Np\CrmPrivacy::expireLeads($db) === 1 && Np\CrmPrivacy::expireLeads($db) === 0,
+		'The same eligible application is anonymized once');
+	$old = $db->query("SELECT * FROM oc_np_lead WHERE lead_id = $expired")->row;
+	$preserved = $db->query("SELECT d.lead_id, d.title, d.address, c.phone, c.consent_lead_id, l.deal_id
+		FROM oc_np_lead l JOIN oc_np_crm_deal d ON d.deal_id = l.deal_id
+		JOIN oc_np_crm_contact c ON c.contact_id = l.contact_id WHERE l.lead_id = $current")->row;
+	verify($old['anonymized_at'] && $old['phone'] === null && $old['contact_id'] === null && $old['deal_id'] === null
+		&& $old['address'] === null && $old['consent_pd_at'] === null && $old['calc_total'] === '1200.10'
+		&& $preserved['lead_id'] === null && $preserved['title'] === 'Сделка №' . $deal
+		&& $preserved['address'] === 'Old address' && $preserved['phone'] === '+79000000457'
+		&& (int)$preserved['consent_lead_id'] === $current && (int)$preserved['deal_id'] === $deal,
+		'Retention detaches the expired request and preserves the current consent, deal and financial totals');
+	verify(!$db->query("SELECT queue_id FROM oc_np_lead_queue WHERE lead_id = $expired")->num_rows
+		&& !$db->query("SELECT activity_id FROM oc_np_crm_activity WHERE lead_id = $expired")->num_rows
+		&& !$db->query("SELECT event_id FROM oc_np_lead_event WHERE lead_id = $expired AND payload IS NOT NULL")->num_rows
+		&& $db->query("SELECT event_id FROM oc_np_lead_event WHERE lead_id = $expired AND type = 'anonymized'")->num_rows === 1
+		&& $db->query("SELECT audit_id FROM oc_np_audit_log WHERE action = 'anonymize' AND entity_type = 'lead'
+			AND entity_id = $expired AND actor = 'cron'")->num_rows === 1
+		&& $db->query("SELECT audit_id FROM oc_np_audit_log WHERE action = 'update' AND entity_type = 'retention_policy'")->num_rows === 1
+		&& $db->query("SELECT file_path FROM oc_np_lead WHERE lead_id = $legacy AND anonymized_at IS NULL")->row['file_path'] === 'legacy-file',
+		'Retention clears delivery data, audits each change once and flags the legacy file for review');
+	Np\CrmPrivacy::setRetention($db, false, 1);
+
 	$config->groups = array('manager' => 20);
 	$db->query("INSERT INTO oc_np_crm_stage (pipeline_id,code,name) VALUES ($servicePipeline,'routing_test','Очередь F4')");
 	$routingStage = $db->getLastId();

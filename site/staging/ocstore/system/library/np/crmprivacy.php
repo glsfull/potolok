@@ -8,6 +8,75 @@ use Throwable;
 require_once __DIR__ . '/leadqueue.php';
 
 final class CrmPrivacy {
+	public static function setRetention($db, bool $enabled, int $actor): void {
+		$lock = LeadQueue::lockName(DB_PREFIX);
+		if ((int)$db->query("SELECT GET_LOCK('$lock', 0) AS acquired")->row['acquired'] !== 1) {
+			throw new InvalidArgumentException('Очередь заявок занята. Повторите операцию после её завершения.');
+		}
+		$p = DB_PREFIX . 'np_';
+		try {
+			if (LeadQueue::retentionEnabled($db, DB_PREFIX) === $enabled) {
+				return;
+			}
+			$status = (int)$enabled;
+			$db->query('START TRANSACTION');
+			$db->query("INSERT INTO {$p}lead_retention (policy_id, enabled) VALUES (1, $status)
+				ON DUPLICATE KEY UPDATE enabled = VALUES(enabled)");
+			$db->query("INSERT INTO {$p}audit_log (user_id, actor, module, entity_type, entity_id, action, changes)
+				VALUES ($actor, 'admin', 'np_crm', 'retention_policy', 1, 'update', JSON_OBJECT('enabled', $status))");
+			$db->query('COMMIT');
+		} catch (Throwable $e) {
+			$db->query('ROLLBACK');
+			throw $e;
+		} finally {
+			$db->query("DO RELEASE_LOCK('$lock')");
+		}
+	}
+
+	public static function retentionCounts($db): array {
+		$table = DB_PREFIX . 'np_lead';
+		return $db->query("SELECT COUNT(*) AS expired, COUNT(NULLIF(file_path, '')) AS with_files
+			FROM $table WHERE anonymized_at IS NULL AND created_at <= " . LeadQueue::RETENTION_CUTOFF)->row;
+	}
+
+	public static function expireLeads($db): int {
+		$lock = LeadQueue::lockName(DB_PREFIX);
+		if ((int)$db->query("SELECT GET_LOCK('$lock', 0) AS acquired")->row['acquired'] !== 1) {
+			return 0;
+		}
+		$p = DB_PREFIX . 'np_';
+		try {
+			if (!LeadQueue::retentionEnabled($db, DB_PREFIX)) {
+				return 0;
+			}
+			$db->query('START TRANSACTION');
+			$leads = $db->query("SELECT lead_id FROM {$p}lead WHERE anonymized_at IS NULL
+				AND created_at <= " . LeadQueue::RETENTION_CUTOFF . " AND (file_path IS NULL OR file_path = '')
+				ORDER BY created_at, lead_id LIMIT 100 FOR UPDATE")->rows;
+			if ($leads) {
+				$ids = self::ids($leads, 'lead_id');
+				$db->query("UPDATE {$p}crm_contact SET consent_lead_id = NULL WHERE consent_lead_id IN ($ids)");
+				$db->query("UPDATE {$p}crm_deal SET title = IF(title = CONCAT('Заявка №', lead_id),
+					CONCAT('Сделка №', deal_id), title), lead_id = NULL WHERE lead_id IN ($ids)");
+				$db->query("UPDATE {$p}crm_activity SET lead_id = NULL WHERE lead_id IN ($ids)");
+				$db->query("UPDATE {$p}lead SET deal_id = NULL WHERE lead_id IN ($ids)");
+				self::scrubLeads($db, $p, $ids);
+				$db->query("INSERT INTO {$p}lead_event (lead_id, type)
+					SELECT lead_id, 'anonymized' FROM {$p}lead WHERE lead_id IN ($ids)");
+				$db->query("INSERT INTO {$p}audit_log (actor, module, entity_type, entity_id, action, changes)
+					SELECT 'cron', 'np_crm', 'lead', lead_id, 'anonymize', JSON_OBJECT('reason', 'retention')
+					FROM {$p}lead WHERE lead_id IN ($ids)");
+			}
+			$db->query('COMMIT');
+			return count($leads);
+		} catch (Throwable $e) {
+			$db->query('ROLLBACK');
+			throw $e;
+		} finally {
+			$db->query("DO RELEASE_LOCK('$lock')");
+		}
+	}
+
 	public static function erase($db, int $contactId, int $actor): void {
 		$lock = LeadQueue::lockName(DB_PREFIX);
 		if ((int)$db->query("SELECT GET_LOCK('$lock', 0) AS acquired")->row['acquired'] !== 1) {
@@ -72,17 +141,8 @@ final class CrmPrivacy {
 			payload = IF(type = 'stage' AND payload IS NOT NULL,
 				JSON_OBJECT('from', JSON_EXTRACT(payload, '$.from'), 'to', JSON_EXTRACT(payload, '$.to'),
 				'amount', JSON_EXTRACT(payload, '$.amount')), NULL) WHERE $activity");
-		$db->query("UPDATE {$p}lead_event SET payload = NULL WHERE lead_id IN ($leadIds)");
-		$db->query("DELETE FROM {$p}lead_queue WHERE lead_id IN ($leadIds)");
-		$db->query("UPDATE {$p}review SET lead_id = NULL WHERE lead_id IN ($leadIds)");
+		self::scrubLeads($db, $p, $leadIds);
 		$db->query("UPDATE {$p}project SET deal_id = NULL WHERE deal_id IN ($dealIds)");
-		$db->query("UPDATE {$p}lead SET name = NULL, phone = NULL, email = NULL, comment = NULL, contact_method = NULL,
-			address = NULL, preferred_time = NULL, company_name = NULL, inn = NULL, deadline = NULL,
-			file_path = NULL, file_name = NULL, file_mime = NULL, file_size = NULL, calc_payload = NULL,
-			metro_station_id = NULL, page_url = NULL, referrer = NULL, utm_source = NULL, utm_medium = NULL,
-			utm_campaign = NULL, utm_content = NULL, utm_term = NULL, yclid = NULL, ym_client_id = NULL,
-			consent_pd = 0, consent_pd_version = NULL, consent_pd_at = NULL, ip_hash = NULL, user_agent = NULL,
-			contact_id = NULL, anonymized_at = UTC_TIMESTAMP() WHERE lead_id IN ($leadIds)");
 		$db->query("UPDATE {$p}crm_deal SET contact_id = NULL, company_id = NULL, title = CONCAT('Сделка №', deal_id),
 			calc_payload = NULL, address = NULL, metro_station_id = NULL, region_id = NULL, utm = NULL, yclid = NULL,
 			ym_client_id = NULL, lost_reason = NULL, stage_data = NULL, anonymized_at = UTC_TIMESTAMP(),
@@ -95,6 +155,19 @@ final class CrmPrivacy {
 		$db->query("INSERT INTO {$p}audit_log (user_id, actor, module, entity_type, entity_id, action, changes)
 			VALUES ($actor, 'admin', 'np_crm', 'contact', $contactId, 'anonymize',
 			JSON_OBJECT('deals', " . count($deals) . ", 'leads', " . count($leads) . '))');
+	}
+
+	private static function scrubLeads($db, string $p, string $leadIds): void {
+		$db->query("UPDATE {$p}lead_event SET payload = NULL WHERE lead_id IN ($leadIds)");
+		$db->query("DELETE FROM {$p}lead_queue WHERE lead_id IN ($leadIds)");
+		$db->query("UPDATE {$p}review SET lead_id = NULL WHERE lead_id IN ($leadIds)");
+		$db->query("UPDATE {$p}lead SET name = NULL, phone = NULL, email = NULL, comment = NULL, contact_method = NULL,
+			address = NULL, preferred_time = NULL, company_name = NULL, inn = NULL, deadline = NULL,
+			file_path = NULL, file_name = NULL, file_mime = NULL, file_size = NULL, calc_payload = NULL,
+			metro_station_id = NULL, page_url = NULL, referrer = NULL, utm_source = NULL, utm_medium = NULL,
+			utm_campaign = NULL, utm_content = NULL, utm_term = NULL, yclid = NULL, ym_client_id = NULL,
+			consent_pd = 0, consent_pd_version = NULL, consent_pd_at = NULL, ip_hash = NULL, user_agent = NULL,
+			contact_id = NULL, anonymized_at = UTC_TIMESTAMP() WHERE lead_id IN ($leadIds)");
 	}
 
 	private static function ids(array $rows, string $column): string {

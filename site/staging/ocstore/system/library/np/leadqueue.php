@@ -10,6 +10,8 @@ require_once __DIR__ . '/crmintake.php';
 require_once __DIR__ . '/leadrouting.php';
 
 class LeadQueue {
+	public const RETENTION_CUTOFF = 'UTC_TIMESTAMP() - INTERVAL 3 YEAR';
+
 	private $db;
 	private $prefix;
 	private $config;
@@ -84,11 +86,12 @@ class LeadQueue {
 			$queue = $this->table('lead_queue');
 			$leads = $this->table('lead');
 			$leadFilter = $leadId === null ? '' : "AND q.lead_id = $leadId";
+			$retention = $this->retentionFilter();
 			$rows = $db->query("SELECT q.queue_id, q.lead_id, q.channel, q.target, q.attempts FROM $queue q JOIN $leads l USING (lead_id)
 				WHERE q.status IN ('pending', 'retry') AND q.next_try_at <= NOW()
 				AND (q.locked_until IS NULL OR q.locked_until <= NOW())
 				AND (q.channel = 'crm' OR (q.channel IN ('email', 'telegram') AND l.deal_id IS NOT NULL))
-				$leadFilter ORDER BY q.next_try_at, q.queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
+				$retention $leadFilter ORDER BY q.next_try_at, q.queue_id LIMIT " . max(1, min(50, (int)$limit)))->rows;
 			foreach ($rows as $job) {
 				$this->process($job);
 			}
@@ -102,6 +105,16 @@ class LeadQueue {
 		return hash('sha224', DB_DATABASE . ':' . $prefix . ':np_lead_queue');
 	}
 
+	public static function retentionEnabled($db, string $prefix): bool {
+		$table = $prefix . 'np_lead_retention';
+		$row = $db->query("SELECT enabled FROM $table WHERE policy_id = 1")->row;
+		return (int)($row['enabled'] ?? 0) === 1;
+	}
+
+	private function retentionFilter(): string {
+		return self::retentionEnabled($this->db, $this->prefix) ? 'AND l.created_at > ' . self::RETENTION_CUTOFF : '';
+	}
+
 	public function retryFailed(int $leadId, int $queueId, int $actor): bool {
 		$db = $this->db;
 		$lock = $this->quote(self::lockName($this->prefix));
@@ -110,13 +123,14 @@ class LeadQueue {
 		}
 		$queue = $this->table('lead_queue');
 		$leads = $this->table('lead');
+		$retention = $this->retentionFilter();
 		try {
 			$db->query('START TRANSACTION');
 			$job = $db->query("SELECT q.channel, q.target, l.type FROM $queue q JOIN $leads l USING(lead_id)
 				WHERE q.queue_id = $queueId AND l.lead_id = $leadId AND q.status = 'failed'
 				AND q.channel IN ('email', 'telegram') AND l.is_spam = 0 AND l.phone IS NOT NULL
 				AND (q.last_error IS NULL OR q.last_error <> 'Destination removed')
-				AND l.anonymized_at IS NULL FOR UPDATE")->row;
+				AND l.anonymized_at IS NULL $retention FOR UPDATE")->row;
 			if (!$job || !$this->targetAllowed($job['channel'], $job['target'], $job['type'])) {
 				$db->query('ROLLBACK');
 				return false;

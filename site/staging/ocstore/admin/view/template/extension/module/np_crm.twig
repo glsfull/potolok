@@ -93,6 +93,23 @@
     </form>
 
     {% elseif mode == 'privacy' %}
+    <form method="post" action="{{ privacy_url }}" class="well" aria-describedby="np-crm-retention-details">
+      <h2>Срок хранения заявок</h2>
+      <div id="np-crm-retention-details">
+        <p>Планировщик обезличивает заявки через три года после поступления. Суммы заявок и отдельные карточки сделок сохраняются. Данные заявок и их связь с карточками удаляются без возможности восстановления.</p>
+        <p>Заявки с истёкшим сроком хранения — {{ retention_counts.expired }}.</p>
+        {% if retention_counts.with_files %}<p>Заявки с вложениями прежнего формата требуют проверки хранилища. Таких заявок {{ retention_counts.with_files }}.</p>{% endif %}
+      </div>
+      <div class="form-group">
+        <label for="np-crm-retention-status">Автоматическое обезличивание</label>
+        <select class="form-control" id="np-crm-retention-status" name="retention_status">
+          <option value="0"{{ not retention_enabled ? ' selected' }}>Выключено</option>
+          <option value="1"{{ retention_enabled ? ' selected' }}>Включено</option>
+        </select>
+      </div>
+      <div class="checkbox"><label><input type="checkbox" name="retention_confirmed" value="1"> Подтверждаю включение обезличивания по сроку хранения</label></div>
+      <button class="btn btn-primary" type="submit" name="action" value="retention">Сохранить</button>
+    </form>
     <form method="post" action="{{ privacy_url }}">
       <div class="form-group">
         <label for="np-crm-privacy-phone">Телефон контакта</label>
