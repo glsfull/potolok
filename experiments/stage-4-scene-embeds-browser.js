@@ -1,5 +1,6 @@
-// Set the MCP tab to about:blank#0, #3, #6 or #9, then start the broker and run that batch.
+// Set the MCP tab to about:blank#0, #3, #6 or #9, use ?mobile before the hash for 360 px, then start the broker and run that batch.
 async (page) => {
+  const mobile = new URL(page.url()).searchParams.has('mobile');
   const offset = Number(new URL(page.url()).hash.slice(1));
   if (![0, 3, 6, 9].includes(offset)) throw new Error('Choose a scene batch by setting the tab hash');
   const credentials = await page.context().request.post('http://127.0.0.1:25291/basic-auth');
@@ -9,7 +10,7 @@ async (page) => {
   const paths = ['', 'vidy/', 'matovye/', 'satinovye/', 'glyancevye/', 'tkanevye/', 'paryashchie/',
     'tenevye/', 'dvuhurovnevye/', 'so-svetovymi-liniyami/', 'besshchelevye/', 'ceny/'];
   const context = await page.context().browser().newContext({
-    httpCredentials: { ...await credentials.json(), origin }, viewport: { width: 1440, height: 900 },
+    httpCredentials: { ...await credentials.json(), origin }, viewport: { width: mobile ? 360 : 1440, height: 900 },
   });
   try {
     await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
@@ -29,7 +30,7 @@ async (page) => {
       const desktopEffects = await frame.locator('html').evaluate(() =>
         performance.getEntriesByType('resource')
           .some(({ name }) => new URL(name).pathname.endsWith('/postprocessing/UnrealBloomPass.js')));
-      if (!desktopEffects) throw new Error(`${path}: desktop postprocessing did not load`);
+      if (desktopEffects === mobile) throw new Error(`${path}: incorrect postprocessing for viewport`);
       const sequence = await frame.locator('#ceiling3d').evaluate(async () => {
         const response = await fetch('./scene/scene-config.json');
         if (!response.ok) throw new Error('Scene configuration is unavailable');
@@ -44,7 +45,7 @@ async (page) => {
         }, { index, count: sequence.length });
         await frame.locator(`html[data-step="${step}"] article.step[data-step="${step}"].is-active`).waitFor();
       }
-      results.push({ path, steps: sequence });
+      results.push({ width: tab.viewportSize().width, path, steps: sequence });
     }
     return results;
   } finally {
