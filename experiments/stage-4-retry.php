@@ -23,7 +23,10 @@ namespace {
 	require DIR_APPLICATION . 'controller/api/np/lead.php';
 
 	function check($ok, $step) {
-		if (!$ok) throw new RuntimeException($step);
+		if (!$ok) {
+			file_put_contents('php://stderr', "Failed check: $step\n");
+			exit(1);
+		}
 	}
 	$db = new DB(DB_DRIVER, DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, DB_PORT);
 	$db->query("SET NAMES utf8mb4");
@@ -67,6 +70,8 @@ namespace {
 	$lead = $db->query("SELECT deal_id, calc_total, calc_payload FROM stg_np_lead WHERE lead_id = $id")->row;
 	$total = (int)$lead['calc_total'];
 	check($total > 1 && $total === json_decode($lead['calc_payload'], true)['estimate']['total'], 'Quote');
+	check($db->query("SELECT target FROM stg_np_lead_queue WHERE lead_id = $id AND channel = 'telegram'")->row['target']
+		=== $config->get('np_lead_telegram_chat_id'), 'Telegram target');
 	$queue = new Np\LeadQueue($db, DB_PREFIX, $config);
 	check($queue->run(3, $id) === 2, 'Initial delivery');
 	$retry = "FROM stg_np_lead_queue WHERE lead_id = $id AND channel = 'telegram' AND status = 'retry'";

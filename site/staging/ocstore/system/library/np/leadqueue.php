@@ -30,11 +30,18 @@ class LeadQueue {
 		$queue = $this->table('lead_queue');
 		$jobs = array("($leadId, 'crm', '', 'sent', 1, " . $this->quote($dealId) . ", NOW())");
 		$config = $this->config;
+		// Store the chat ID even with the legacy single-chat setting. Callbacks
+		// must match the original destination and message, including after retries.
+		$chats = NpLeadNotification::telegramRecipients($config, $type);
+		if (!is_array($config->get('np_lead_telegram_chats'))) {
+			$chats = $chats ?: array('');
+		} elseif (!(int)$config->get('np_lead_telegram_status')) {
+			$chats = array();
+		}
 		$targets = array(
 			'email' => !is_array($config->get('np_lead_email_recipients')) ? array('')
 				: (NpLeadNotification::emailEnabled($config) ? NpLeadNotification::emailRecipients($config) : array()),
-			'telegram' => !is_array($config->get('np_lead_telegram_chats')) ? array('')
-				: ((int)$config->get('np_lead_telegram_status') ? NpLeadNotification::telegramRecipients($config, $type) : array())
+			'telegram' => $chats
 		);
 		foreach ($targets as $channel => $destinations) {
 			foreach ($destinations as $target) {

@@ -1071,8 +1071,11 @@ try {
 	verify((int)$byDistrict['responsible_id'] === 2 && (int)$byDistrict['region_id'] === $district
 		&& $noDistrict['responsible_id'] === null && $noDistrict['region_id'] === null, 'District assignment uses the active station district');
 	$configure(array('mode' => 'manual'));
+	$config->delivery['np_lead_telegram_chat_id'] = '-100456';
 	verify($submitRouted(108, 89)['responsible_id'] === null, 'Manual mode leaves assignment to sales supervisors');
 	$otherLead = (int)$form->response->body['id'];
+	verify($db->query("SELECT target FROM oc_np_lead_queue WHERE lead_id = $otherLead AND channel = 'telegram'")->row['target']
+		=== '-100456', 'Legacy single chat binds the queue entry to the original Telegram destination');
 
 	$db->query("UPDATE oc_np_lead_queue SET next_try_at = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE status IN ('retry','pending')");
 	$db->query("UPDATE oc_np_lead_queue SET next_try_at = NOW() WHERE lead_id = $otherLead AND channel = 'email'");
