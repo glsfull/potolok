@@ -85,6 +85,8 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
   assert.match(sql, /np_sitemap_html.*catalog\/controller\/information\/sitemap\/before/);
   assert.match(sql, /np_redirect_missing.*catalog\/controller\/error\/not_found\/before/);
   assert.match(sql, /np_metro_route.*catalog\/controller\/error\/not_found\/before/);
+  assert.equal((sql.match(/INSERT INTO `qa_np_keyword_cluster`/g) ?? []).length, 57);
+  assert.equal((sql.match(/^\(@cluster_id, CONVERT/gm) ?? []).length, 1756);
   const stations = sql.split('INSERT INTO `qa_np_metro_station`')[1].split('ON DUPLICATE KEY UPDATE')[0];
   assert.equal((stations.match(/^\(CONVERT\(/gm) ?? []).length, 450);
   assert.deepEqual(readFileSync(join(root, 'worker-args'), 'utf8').trim().split('\n'), [join(storage, 'np-lead-worker.php'), site]);

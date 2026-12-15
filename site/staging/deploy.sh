@@ -64,6 +64,7 @@ if [ "$WITH_SQL" = 1 ]; then
     sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/$f" > "$STAGE/sql/$f"
   done
   node "$HERE/sql/build-metro.mjs" | sed "s/\`oc_/\`$DB_PREFIX/g" > "$STAGE/sql/np-metro-stations.sql"
+  node "$HERE/sql/build-keywords.mjs" | sed "s/\`oc_/\`$DB_PREFIX/g" > "$STAGE/sql/np-keywords.sql"
   for f in potolki-frame.sql potolki-pages.sql; do
     sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/$f" > "$STAGE/sql/$f"
   done
@@ -164,6 +165,7 @@ if [ "$WITH_SQL" = 1 ]; then
   "${mysql[@]}" < "$NEW/sql/np-sitemap.sql"
   "${mysql[@]}" < "$NEW/sql/np-redirect.sql"
   "${mysql[@]}" < "$NEW/sql/np-metro-stations.sql"
+  "${mysql[@]}" < "$NEW/sql/np-keywords.sql"
   "${mysql[@]}" < "$NEW/sql/np-metro.sql"
   "${mysql[@]}" < "$NEW/sql/np-reviews.sql"
   "${mysql[@]}" < "$NEW/sql/np-portfolio.sql"

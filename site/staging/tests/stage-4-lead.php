@@ -74,6 +74,23 @@ try {
 		}
 	}
 	$db->query('SELECT created_at, updated_at FROM oc_np_telegram_inbound LIMIT 0');
+	$keywords = shell_exec('node ' . escapeshellarg(__DIR__ . '/../sql/build-keywords.mjs'));
+	verify($keywords && substr(trim($keywords), -7) === 'COMMIT;', 'Complete semantic core import');
+	for ($pass = 0; $pass < 2; $pass++) {
+		$db->connection->multi_query($keywords);
+		while ($db->connection->more_results()) {
+			$db->connection->next_result();
+		}
+		verify($db->query('SELECT cluster_id FROM oc_np_keyword_cluster JOIN oc_np_keyword USING (cluster_id)
+			GROUP BY cluster_id, demand_exact HAVING SUM(is_main) = 1 AND SUM(frequency_exact) = demand_exact
+			AND COUNT(DISTINCT oc_np_keyword.target_url) = 1')->num_rows === 57, 'Keyword clusters and demand');
+		verify((int)$db->query('SELECT COUNT(*) AS n FROM oc_np_keyword')->row['n'] === 1756, 'Keyword count');
+		if (!$pass) {
+			$db->query("UPDATE oc_np_keyword_cluster SET h1 = 'Edited' WHERE target_url = '/'");
+		}
+	}
+	verify($db->query("SELECT h1 FROM oc_np_keyword_cluster WHERE target_url = '/'")->row['h1'] === 'Edited',
+		'Repeat import preserves editor changes');
 	require DIR_SYSTEM . 'library/np/calculator.php';
 	require DIR_SYSTEM . 'library/np/leadqueue.php';
 	require DIR_SYSTEM . 'library/np/crmreminder.php';
