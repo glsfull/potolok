@@ -1,0 +1,43 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>SEO-лендинги</h1></div></div>
+  <div class="container-fluid">
+    {% if choice %}
+    <a href="{{ list }}">Все лендинги</a>
+    <h2>{{ choice.target_url|e }}</h2>
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error|e }}</p>
+    {% elseif saved %}<p role="status" class="alert alert-success">Страница сохранена.</p>{% endif %}
+    <form method="post" action="{{ action }}">
+      <fieldset{% if not can_edit %} disabled{% endif %}>
+        <legend>Первый экран и поиск</legend>
+        {% for key, label in {title:'Название в меню', meta_title:'Заголовок для поиска', meta_description:'Описание для поиска', h1:'Заголовок страницы', intro:'Вступление'} %}
+          <div class="form-group"><label for="np-{{ key }}">{{ label }}</label>
+            <textarea required class="form-control" id="np-{{ key }}" name="{{ key }}" rows="{{ key == 'intro' ? 4 : 2 }}" maxlength="{{ key == 'intro' ? 4000 : (key == 'meta_description' ? 500 : 255) }}">{{ fields[key]|e }}</textarea>
+          </div>
+        {% endfor %}
+        <legend>Блоки страницы</legend>
+        <p>Укажите порядок от 1 до 8. Без номера блок скрыт. Каждый абзац или пару значений вводите с новой строки.</p>
+        {% for key, label in blocks %}
+        <div class="row form-group">
+          <div class="col-sm-2"><label for="order-{{ key }}">Порядок</label><input id="order-{{ key }}" class="form-control" type="number" min="1" max="8" name="order[{{ key }}]" value="{{ fields.order[key]|e }}"></div>
+          <div class="col-sm-10">
+            {% if key in ['reviews','calculator','form'] %}<strong>{{ label|e }}</strong>
+            {% else %}<label for="np-{{ key }}">{{ label|e }}</label><textarea class="form-control" id="np-{{ key }}" rows="3" maxlength="16000" name="{{ key }}">{{ fields[key]|e }}</textarea>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+        <p><label><input type="checkbox" name="robots" value="index,follow"{% if fields.robots == 'index,follow' %} checked{% endif %}> Разрешить индексацию и включить в карты сайта</label></p>
+        <p><label><input type="checkbox" name="status" value="1"{% if fields.status %} checked{% endif %}> Опубликовать</label></p>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </fieldset>
+    </form>
+    {% else %}
+    <table class="table table-striped"><thead><tr><th>Кластер</th><th>Адрес</th><th>Состояние</th></tr></thead><tbody>
+      {% for item in choices %}
+        <tr><td><a href="{{ action }}&amp;cluster_id={{ item.cluster_id }}">{{ item.name|e }}</a></td><td>{{ item.target_url|e }}</td><td>{{ item.status ? 'Опубликована' : (item.landing_id ? 'Черновик' : 'Создать') }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div>
+</div>
+{{ footer }}

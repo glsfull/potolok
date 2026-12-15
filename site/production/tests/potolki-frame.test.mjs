@@ -21,7 +21,8 @@ import { DEFAULT_PRICING } from '../../../examples/calculator/calculator.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const THEME = join(ROOT, 'site/staging/theme/potolki');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
-const twig = (name) => read(`site/staging/theme/potolki/template/${name.includes('/') ? name : `common/${name}`}.twig`);
+const twig = (name) => read(`site/staging/theme/potolki/template/${name.includes('/') ? name : `common/${name}`}.twig`)
+  .replace("{% include 'potolki/template/np/calculator.twig' %}", () => twig('np/calculator'));
 const allTwig = () => readdirSync(join(THEME, 'template'), { recursive: true }).filter((x) => x.endsWith('.twig'));
 const noComments = (s) => s.replace(/{#[\s\S]*?#}/g, '');
 

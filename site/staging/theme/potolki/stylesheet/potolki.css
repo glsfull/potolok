@@ -753,3 +753,10 @@ ul.np-works-grid, .np-article ul.np-works-grid {
 .np-project-lightbox::backdrop { background: rgb(17 20 24 / 85%); }
 .np-project-lightbox img { display: block; max-width: 100%; max-height: 65vh; margin-inline: auto; object-fit: contain; }
 .np-project-lightbox > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+
+.np-landing { overflow-wrap: anywhere; }
+.np-landing__block { margin-bottom: 32px; }
+.np-landing__block summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+.np-landing__photos { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.np-landing__photos img { width: 100%; height: auto; border-radius: 12px; }
+.np-landing__photos figcaption { margin-top: 8px; }

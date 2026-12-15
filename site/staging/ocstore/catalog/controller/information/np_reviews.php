@@ -14,10 +14,21 @@ class ControllerInformationNpReviews extends Controller {
 	}
 
 	public function featured(&$route, &$data) {
+		if ($route === 'information/np_landing') {
+			if (!in_array('reviews', array_column($data['blocks'], 'type'), true)) {
+				return;
+			}
+			$this->featuredRows(0, $data);
+			return;
+		}
 		$id = $route === 'common/home' ? 0 : (int)($this->request->get['information_id'] ?? 0);
 		if ($route !== 'common/home' && !(($id >= 11 && $id <= 19) || ($id >= 21 && $id <= 26))) {
 			return;
 		}
+		$this->featuredRows($id, $data);
+	}
+
+	private function featuredRows(int $id, array &$data) {
 		require_once DIR_SYSTEM . 'library/np/review.php';
 		$prefix = DB_PREFIX;
 		$conditions = Review::PUBLIC_ROWS;

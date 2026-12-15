@@ -90,6 +90,16 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 
 	private function pages($services) {
 		if (!$services) {
+			require_once DIR_SYSTEM . 'library/np/landing.php';
+			$rows = $this->db->query("SELECT slug, title, updated_at FROM `" . DB_PREFIX . "np_landing`
+				WHERE status = 1 AND robots = 'index,follow' ORDER BY sort, slug")->rows;
+			foreach ($rows as $row) {
+				if (\Np\Landing::type($row['slug'])) {
+					yield array('path' => ltrim($row['slug'], '/'), 'title' => $row['title'], 'changed' => $row['updated_at']);
+				}
+			}
+		}
+		if (!$services) {
 			yield array('path' => '', 'title' => 'Главная');
 			$contact = $this->query("SELECT keyword FROM `" . DB_PREFIX . "seo_url` WHERE `query` = 'information/contact'
 				AND store_id = %d AND language_id = %d ORDER BY seo_url_id LIMIT 1");

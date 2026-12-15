@@ -110,6 +110,18 @@ class ControllerEventNpSeo extends Controller {
 			}
 			$nodes[] = $this->breadcrumbList($breadcrumbs);
 		}
+		if ($route === 'information/np_landing') {
+			foreach ($data['blocks'] as $block) {
+				if ($block['type'] === 'faq') {
+					$questions = array();
+					foreach ($block['rows'] as $pair) {
+						$questions[] = array('@type' => 'Question', 'name' => $pair[0],
+							'acceptedAnswer' => array('@type' => 'Answer', 'text' => $pair[1]));
+					}
+					$nodes[] = array('@type' => 'FAQPage', 'mainEntity' => $questions);
+				}
+			}
+		}
 		$last = end($breadcrumbs);
 		$id = (int)($this->request->get['information_id'] ?? 0);
 		if ($route === 'information/information' && $last && isset(self::SERVICE_PRICES[$id])) {
