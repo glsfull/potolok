@@ -65,8 +65,10 @@ async (page) => {
     const canvas = frame.locator('#viewport canvas');
     const specs = await canvas.evaluate(node => ({
       contexts: window.webglContexts, width: node.width, displayedWidth: node.clientWidth,
+      postProcessingModules: performance.getEntriesByType('resource')
+        .filter(({ name }) => new URL(name).pathname.includes('/postprocessing/')).length,
     }));
-    if (specs.contexts !== 1 || specs.width !== specs.displayedWidth) {
+    if (specs.contexts !== 1 || specs.width !== specs.displayedWidth || specs.postProcessingModules !== 0) {
       throw new Error(`Unexpected mobile scene resources ${JSON.stringify(specs)}`);
     }
     await tab.waitForFunction(() => document.querySelector('[data-np-scene] iframe').contentWindow.sceneInView === true);

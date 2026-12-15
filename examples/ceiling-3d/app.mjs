@@ -450,12 +450,11 @@ async function start3d() {
     }
   };
 
-  let mod;
   try {
-    mod = await import('./room3d.mjs');
+    const { createRoom3d } = await import('./room3d.mjs');
     const mobile = innerWidth <= 760;
     const compact = storefront && mobile;
-    room = mod.createRoom3d(viewport, cfg, {
+    room = await createRoom3d(viewport, cfg, {
       context: webgl,
       compact,
       onFrame,
@@ -520,7 +519,7 @@ async function start3d() {
 async function makePoster(step) {
   document.documentElement.classList.add('is-poster');
   const { createRoom3d } = await import('./room3d.mjs');
-  const r = createRoom3d($('viewport'), cfg, { size: [1280, 800] });
+  const r = await createRoom3d($('viewport'), cfg, { size: [1280, 800] });
   r.setTexture(params.get('texture') || 'matte');
   r.setTarget(stepCamera(step), true);
   window.__poster = r.snapshot('image/webp', 0.82);

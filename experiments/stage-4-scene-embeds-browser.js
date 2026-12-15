@@ -26,6 +26,10 @@ async (page) => {
       });
       const frame = scene.locator('iframe').contentFrame();
       await frame.locator('html[data-mode="3d"][data-ready="true"]').waitFor({ timeout: 60000 });
+      const desktopEffects = await frame.locator('html').evaluate(() =>
+        performance.getEntriesByType('resource')
+          .some(({ name }) => new URL(name).pathname.endsWith('/postprocessing/UnrealBloomPass.js')));
+      if (!desktopEffects) throw new Error(`${path}: desktop postprocessing did not load`);
       const sequence = await frame.locator('#ceiling3d').evaluate(async () => {
         const response = await fetch('./scene/scene-config.json');
         if (!response.ok) throw new Error('Scene configuration is unavailable');

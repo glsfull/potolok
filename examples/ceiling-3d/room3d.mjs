@@ -12,10 +12,6 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { cameraPose, sectionFrame, hostPoint, fitFov, POSTER_ASPECT } from './scene.mjs';
 
 // ---------- Процедурные текстуры (детерминированные: постеры и скриншоты не «прыгают») ----------
@@ -760,11 +756,27 @@ const FINISH = {
   glossy: { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, sheen: 0 },
 };
 
+async function createPostProcessing(renderer, scene, camera) {
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/OutputPass.js'),
+  ]);
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 2.0);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  return { composer, bloom };
+}
+
 /**
  * Создаёт 3D-сцену в контейнере. Возвращает управление: setTarget(камера из cameraAt), setLayout(сдвиг кадра),
  * setTexture, resize, snapshot (постер). onFrame получает фактические параметры кадра — по ним app.mjs ставит точки.
  */
-export function createRoom3d(container, cfg, {
+export async function createRoom3d(container, cfg, {
   onFrame = () => {}, onMoving = () => {}, maxPixelRatio = 1.75, size = null, compact = false, context,
 } = {}) {
   const renderer = new THREE.WebGLRenderer({
@@ -791,12 +803,8 @@ export function createRoom3d(container, cfg, {
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(50, 1.6, 0.01, 60);
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: compact ? 0 : 4 });
-  const composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 2.0);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // На мобильной витрине отрисовываем комнату сразу в canvas, без полноэкранных проходов.
+  const effects = compact ? null : await createPostProcessing(renderer, scene, camera);
 
   let W = 1;
   let H = 1;
@@ -822,9 +830,11 @@ export function createRoom3d(container, cfg, {
     pixelRatio = ratio;
     renderer.setPixelRatio(ratio);
     renderer.setSize(W, H, !size);
-    composer.setPixelRatio(ratio);
-    composer.setSize(W, H);
-    bloom.resolution.set(W, H);
+    if (effects) {
+      effects.composer.setPixelRatio(ratio);
+      effects.composer.setSize(W, H);
+      effects.bloom.resolution.set(W, H);
+    }
     reflector.getRenderTarget().setSize(Math.min(1024, W), Math.min(1024, H));
     request();
   }
@@ -890,7 +900,8 @@ export function createRoom3d(container, cfg, {
     reflector.visible = glossy;
     reflector.material.uniforms.alpha.value = filmMat.opacity;
     filmMesh.visible = !glossy;
-    composer.render();
+    if (effects) effects.composer.render();
+    else renderer.render(scene, camera);
     view = { pose, fov, aspect, width: W, height: H, shiftX: layout.shiftX, shiftY: layout.shiftY, explode: cur.explode };
     onFrame(view);
   }

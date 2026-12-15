@@ -2,6 +2,7 @@ async (page) => {
   const capture = {
     '#before': 'lighting-before', '#after': 'lighting-after',
     '#geometry-before': 'geometry-before', '#geometry-after': 'geometry-after',
+    '#direct-render-after': 'direct-render-after',
   }[new URL(page.url()).hash];
   const grant = await page.request.post('http://127.0.0.1:25291/basic-auth');
   if (!grant.ok()) throw new Error('Local test credentials were unavailable');
@@ -31,7 +32,8 @@ async (page) => {
   window.__stage4Triangles = triangles;
   const pmrem = new `)
         .replace('const camera = new THREE.PerspectiveCamera', "performance.mark('scene-after-lighting');\n  const camera = new THREE.PerspectiveCamera")
-        .replace(/^    (.*composer\.render\(\);)$/m, "    performance.mark('scene-before-draw');\n    $1\n    performance.mark('scene-after-draw');");
+        .replace('    filmMesh.visible = !glossy;', "    filmMesh.visible = !glossy;\n    performance.mark('scene-before-draw');")
+        .replace('    view = { pose,', "    performance.mark('scene-after-draw');\n    view = { pose,");
       await route.fulfill({ status: original.status(), contentType: 'text/javascript', body: instrumented });
     });
     await tab.goto(base, { waitUntil: 'domcontentloaded' });
@@ -58,7 +60,9 @@ async (page) => {
         triangles: window.__stage4Triangles,
       };
       if (Object.values(metrics).some(value => !Number.isFinite(value))) throw new Error('Missing frame timings');
-      return metrics;
+      const postProcessingModules = performance.getEntriesByType('resource')
+        .filter(({ name }) => new URL(name).pathname.includes('/postprocessing/')).length;
+      return { ...metrics, postProcessingModules };
     });
   } catch {
     throw new Error(`Scene profile failed at ${step}`);
