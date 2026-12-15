@@ -35,6 +35,37 @@ async (page) => {
       await screenshot(tab.locator('#content .page-header'), 'before');
       return { routing: false };
     }
+    if (fixture.testInquiry) {
+      step = 'test inquiry';
+      await routing.click();
+      const test = tab.locator('#lead-routing-test');
+      const type = test.getByLabel('Тип тестовой заявки');
+      await type.selectOption('service');
+      const submit = async () => {
+        const [response] = await Promise.all([
+          tab.waitForResponse(item => item.request().method() === 'POST' && item.url().includes('lead_routing')),
+          test.getByRole('button', { name: 'Проверить заявку', exact: true }).click(),
+        ]);
+        return response.status();
+      };
+      const station = test.getByLabel('Станция метро для замера');
+      await station.selectOption({ index: 1 });
+      if (await submit() !== 422) throw new Error('Station accepted for the service inquiry');
+      await test.getByRole('alert').filter({ hasText: 'Станцию можно выбрать для заявки на замер' }).waitFor();
+      await type.selectOption('service');
+      await station.selectOption('0');
+      if (await submit() !== 200) throw new Error('Service routing test failed');
+      const result = test.locator('[data-lead-routing-result]');
+      await result.getByText('Сервис и гарантия · Обращение', { exact: true }).waitFor();
+      await result.getByText('Ответственный — не назначен.', { exact: true }).waitFor();
+      await result.getByText('CRM 1', { exact: true }).waitFor();
+      await screenshot(test, 'test-after');
+      await type.selectOption('zamer');
+      await station.selectOption({ index: 1 });
+      if (await submit() !== 200) throw new Error('Station routing test failed');
+      await result.getByText('B2C · Новая', { exact: true }).waitFor();
+      return { testInquiry: true, service: 200, metro: 200, invalid: 422, mobileWidth: 390 };
+    }
 
     step = 'set opening stage and rotation';
     await routing.click();

@@ -957,6 +957,19 @@ try {
 		$configure(array('mode' => 'round_robin', 'managers' => array(4)));
 	}, 'действующих менеджеров'), 'Routing rejects staff outside the sales group');
 	$configure(array('stages' => array('callback' => $routingStage), 'mode' => 'round_robin', 'managers' => array(3, 2)));
+	$routingSnapshot = static function () use ($db) {
+		return $db->query('SELECT (SELECT COUNT(*) FROM oc_np_lead) AS leads,
+			(SELECT COUNT(*) FROM oc_np_lead_event) AS events, (SELECT COUNT(*) FROM oc_np_lead_queue) AS jobs,
+			(SELECT COUNT(*) FROM oc_np_crm_deal) AS deals, (SELECT COUNT(*) FROM oc_np_crm_contact) AS contacts,
+			(SELECT COUNT(*) FROM oc_np_crm_activity) AS activity, (SELECT COUNT(*) FROM oc_np_audit_log) AS audit,
+			(SELECT last_user_id FROM oc_np_crm_lead_routing WHERE routing_id = 1) AS last_assigned_user')->row;
+	};
+	$beforeTest = $routingSnapshot();
+	$routingTest = new Np\LeadQueue($db, DB_PREFIX, $config);
+	$simulation = $routingTest->testInquiry('callback');
+	verify($simulation['stage_name'] === 'Очередь F4' && (int)$simulation['responsible_id'] === 2
+		&& array_map('intval', array_column($simulation['jobs'], 'total', 'channel')) === array('crm' => 1, 'email' => 1, 'telegram' => 1)
+		&& $beforeTest === $routingSnapshot(), 'Test inquiry exercises saved routing and delivery jobs and rolls back all writes');
 	$submitRouted = static function (int $number, int $ip, bool $metro = false) use ($db, $form) {
 		$form->request->post = array('form_id' => $metro ? 'metro_zamer' : 'callback', 'phone' => sprintf('+79000001%03d', $number),
 			'metro_station_id' => $metro ? '29' : '', 'consent' => '1');
@@ -981,6 +994,9 @@ try {
 	$fallback = $submitRouted(105, 86);
 	verify((int)$fallback['pipeline_id'] === $pipeline, 'Unavailable rule falls back to the original intake pipeline');
 	$configure(array('mode' => 'district', 'districts' => array($district => 2)));
+	$beforeTest = $routingSnapshot();
+	verify((int)$routingTest->testInquiry('zamer', 29)['responsible_id'] === 2 && $beforeTest === $routingSnapshot(),
+		'Test inquiry applies the selected station’s district without consuming an assignment');
 	$byDistrict = $submitRouted(106, 87, true);
 	$noDistrict = $submitRouted(107, 88);
 	verify((int)$byDistrict['responsible_id'] === 2 && (int)$byDistrict['region_id'] === $district

@@ -55,3 +55,41 @@
   </fieldset>
   <button class="btn btn-primary" type="submit">Сохранить распределение</button>
 </form>
+<hr>
+<form action="{{ lead_routing_url }}#lead-routing-test" method="post" id="lead-routing-test">
+  <input type="hidden" name="operation" value="test">
+  <fieldset>
+    <legend>Тестовая заявка</legend>
+    <p>Проверка использует сохранённые правила. Изменения в CRM откатываются после проверки.</p>
+    <div class="row">
+      <div class="form-group col-sm-6">
+        <label for="routing-test-type">Тип тестовой заявки</label>
+        <select class="form-control" id="routing-test-type" name="test_type">
+          {% for type,label in lead_types %}
+            <option value="{{ type }}"{{ test_type == type ? ' selected' }}>{{ label|e }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group col-sm-6">
+        <label for="routing-test-station">Станция метро для замера</label>
+        <select class="form-control" id="routing-test-station" name="test_station">
+          <option value="0">Без станции</option>
+          {% for id,station in test_stations %}
+            <option value="{{ id }}"{{ test_station == id ? ' selected' }}>{{ station|e }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </fieldset>
+  <button class="btn btn-default" type="submit">Проверить заявку</button>
+  {% if routing_test_error %}<p class="alert alert-danger" role="alert">{{ routing_test_error|e }}</p>{% endif %}
+  {% if routing_test %}
+  <div class="well" role="status" data-lead-routing-result>
+    <p><strong>{{ routing_test.pipeline_name|e }} · {{ routing_test.stage_name|e }}</strong></p>
+    <p>Ответственный — {{ routing_managers[routing_test.responsible_id].name|default('не назначен')|e }}.</p>
+    <ul class="list-inline">
+      {% for job in routing_test.jobs %}<li>{{ lead_channels[job.channel]|e }} <strong>{{ job.total }}</strong></li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</form>

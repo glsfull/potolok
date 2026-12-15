@@ -8,6 +8,7 @@ use Np\CrmTask;
 use Np\CrmApi;
 use Np\CrmContactImport;
 use Np\CrmPrivacy;
+use Np\LeadQueue;
 use Np\LeadRegistry;
 use Np\LeadRouting;
 
@@ -701,7 +702,14 @@ class ControllerExtensionModuleNpCrm extends Controller {
 		$data['routing_managers'] = LeadRouting::managers($this->db, (array)$this->config->get('module_np_crm_groups'));
 		$data['routing_districts'] = LeadRouting::districts($this->db, DB_PREFIX);
 		$data['routing'] = LeadRouting::load($this->db, DB_PREFIX);
+		$data['lead_channels'] = LeadRegistry::CHANNELS;
+		$data['test_stations'] = array_column($this->db->query("SELECT station_id, CONCAT(name, ' · ', line_name) AS label
+			FROM `" . DB_PREFIX . "np_metro_station` WHERE active = 1 ORDER BY name, station_id")->rows, 'label', 'station_id');
 		if (($this->request->server['REQUEST_METHOD'] ?? '') === 'POST') {
+			if (($this->request->post['operation'] ?? '') === 'test') {
+				$this->testLeadRouting($data);
+				return;
+			}
 			try {
 				$rules = LeadRouting::validate($this->request->post, $data['lead_types'], $data['routing_stages'],
 					$data['routing_managers'], $data['routing_districts']);
@@ -712,6 +720,30 @@ class ControllerExtensionModuleNpCrm extends Controller {
 			} catch (InvalidArgumentException $e) {
 				$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
 				$data['error'] = $e->getMessage();
+			}
+		}
+		$this->render($data);
+	}
+
+	private function testLeadRouting(array $data): void {
+		$type = $this->request->post['test_type'] ?? '';
+		$rawStation = $this->request->post['test_station'] ?? '0';
+		$station = $this->id($rawStation);
+		if (!is_string($type) || !isset($data['lead_types'][$type])
+			|| ($rawStation !== '0' && ($type !== 'zamer' || !isset($data['test_stations'][$station])))) {
+			$this->response->addHeader('HTTP/1.1 422 Unprocessable Entity');
+			$data['routing_test_error'] = 'Выберите тип заявки. Станцию можно выбрать для заявки на замер.';
+		} else {
+			require_once DIR_SYSTEM . 'library/np/leadqueue.php';
+			$data['test_type'] = $type;
+			$data['test_station'] = $station;
+			try {
+				$queue = new LeadQueue($this->db, DB_PREFIX, $this->config);
+				$data['routing_test'] = $queue->testInquiry($type, $station);
+			} catch (Throwable $e) {
+				$this->log->write('np crm: test inquiry failed');
+				$this->response->addHeader('HTTP/1.1 500 Internal Server Error');
+				$data['routing_test_error'] = 'Проверка заявки завершилась ошибкой. Проверьте начальный этап и правила распределения.';
 			}
 		}
 		$this->render($data);

@@ -44,6 +44,36 @@ class LeadQueue {
 		$this->event($leadId, 'delivered', array('channel' => 'crm'));
 	}
 
+	public function testInquiry(string $type, int $station = 0): array {
+		$db = $this->db;
+		$leads = $this->table('lead');
+		$deals = $this->table('crm_deal');
+		$pipelines = $this->table('crm_pipeline');
+		$stages = $this->table('crm_stage');
+		$queue = $this->table('lead_queue');
+		$uuid = $this->quote(\NpLeadForm::uuid());
+		$phone = $this->quote('test-' . bin2hex(random_bytes(5)));
+		$leadType = $this->quote($type);
+		$stationId = $station ?: 'NULL';
+		$db->query('START TRANSACTION');
+		try {
+			$db->query("INSERT INTO $leads SET uuid = $uuid, type = $leadType, form_id = 'admin_test',
+				phone = $phone, metro_station_id = $stationId, consent_pd = 1,
+				consent_pd_version = 'synthetic', consent_pd_at = NOW()");
+			$id = (int)$db->getLastId();
+			$this->enqueue($id, $type);
+			$result = $db->query("SELECT p.name AS pipeline_name, s.name AS stage_name, d.responsible_id
+				FROM $leads l JOIN $deals d USING (deal_id)
+				JOIN $pipelines p USING (pipeline_id) JOIN $stages s USING (stage_id)
+				WHERE l.lead_id = $id")->row;
+			$result['jobs'] = $db->query("SELECT channel, COUNT(*) AS total FROM $queue WHERE lead_id = $id
+				GROUP BY channel ORDER BY channel")->rows;
+			return $result;
+		} finally {
+			$db->query('ROLLBACK');
+		}
+	}
+
 	public function run($limit = 12, ?int $leadId = null) {
 		$db = $this->db;
 		$lock = $this->quote(self::lockName($this->prefix));
