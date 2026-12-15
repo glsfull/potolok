@@ -27,10 +27,13 @@ async (page) => {
       });
       const frame = scene.locator('iframe').contentFrame();
       await frame.locator('html[data-mode="3d"][data-ready="true"]').waitFor({ timeout: 60000 });
-      const desktopEffects = await frame.locator('html').evaluate(() =>
-        performance.getEntriesByType('resource')
-          .some(({ name }) => new URL(name).pathname.endsWith('/postprocessing/UnrealBloomPass.js')));
-      if (desktopEffects === mobile) throw new Error(`${path}: incorrect postprocessing for viewport`);
+      // A desktop service page can still have a narrow frame beside its sidebar.
+      const { frameWidth, bloom } = await frame.locator('html').evaluate(() => ({
+        frameWidth: innerWidth,
+        bloom: performance.getEntriesByType('resource')
+          .some(({ name }) => new URL(name).pathname.endsWith('/postprocessing/UnrealBloomPass.js')),
+      }));
+      if (bloom !== (frameWidth > 760)) throw new Error(`${path}: incorrect postprocessing at ${frameWidth}px`);
       const sequence = await frame.locator('#ceiling3d').evaluate(async () => {
         const response = await fetch('./scene/scene-config.json');
         if (!response.ok) throw new Error('Scene configuration is unavailable');
@@ -45,7 +48,7 @@ async (page) => {
         }, { index, count: sequence.length });
         await frame.locator(`html[data-step="${step}"] article.step[data-step="${step}"].is-active`).waitFor();
       }
-      results.push({ width: tab.viewportSize().width, path, steps: sequence });
+      results.push({ width: tab.viewportSize().width, frameWidth, bloom, path, steps: sequence });
     }
     return results;
   } finally {
