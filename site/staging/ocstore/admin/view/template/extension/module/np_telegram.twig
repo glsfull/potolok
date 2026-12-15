@@ -29,6 +29,31 @@
         <button type="submit" name="test_channel" value="telegram" class="btn btn-default">{{ button_test_telegram }}</button>
       </form>
     </div></div>
+    {% if manage_telegram_bot %}
+    <div class="panel panel-default" id="lead-telegram-bot">
+      <div class="panel-heading"><h3 class="panel-title">Команды Telegram и сотрудники CRM</h3></div>
+      <div class="panel-body">
+        <form action="{{ action }}" method="post">
+          <input type="hidden" name="settings_section" value="telegram_inbound">
+          <p>Команды <strong>{{ telegram_bot_active ? 'включены' : 'выключены' }}</strong>. Для регистрации нужен отдельный бот и доступный ему обработчик HTTPS.</p>
+          <p>Отправьте боту <code>/start</code> в чате, чтобы узнать Chat ID. В личном диалоге бот также покажет ваш Telegram ID для привязки к CRM.</p>
+          <p>Кнопка «Взял в работу» появится в новых сообщениях для числовых Chat ID после привязки сотрудника.</p>
+          {% for member in telegram_staff %}
+            <div class="form-group">
+              <label for="telegram-staff-{{ member.user_id }}">{{ member.name|e }}</label>
+              <input id="telegram-staff-{{ member.user_id }}" name="telegram_staff[{{ member.user_id }}]" class="form-control"
+                inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" value="{{ telegram_bindings[member.user_id]|e }}">
+            </div>
+          {% endfor %}
+          <button type="submit" name="telegram_operation" value="save" class="btn btn-primary">Сохранить привязки и ссылку CRM</button>
+          <button type="submit" name="telegram_operation" value="register" class="btn btn-default">Зарегистрировать обработчик</button>
+          {% if telegram_bot_active %}
+            <button type="submit" name="telegram_operation" value="disable" class="btn btn-default">Отключить команды</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    {% endif %}
     <div class="panel panel-default" id="lead-work-hours">
       <div class="panel-heading"><h3 class="panel-title">Рабочее время</h3></div>
       <div class="panel-body">

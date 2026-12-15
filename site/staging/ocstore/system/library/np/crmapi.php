@@ -4,14 +4,14 @@ namespace Np;
 require_once __DIR__ . '/crmaccess.php';
 
 final class CrmApi {
-	public static function staff($db, array $groups): array {
+	public static function staff($db, array $groups, bool $requireModify = false): array {
 		$prefix = DB_PREFIX;
 		$rows = $db->query("SELECT u.user_id, u.firstname, u.lastname, u.user_group_id, g.permission
 			FROM `{$prefix}user` u JOIN `{$prefix}user_group` g USING (user_group_id)
 			WHERE u.status = 1 ORDER BY u.lastname, u.firstname, u.user_id")->rows;
 		$staff = array();
 		foreach ($rows as $user) {
-			$role = self::role($user, $groups);
+			$role = self::role($user, $groups, $requireModify);
 			if ($role !== '') {
 				$staff[(int)$user['user_id']] = array('user_id' => (int)$user['user_id'],
 					'name' => trim($user['firstname'] . ' ' . $user['lastname']), 'role' => $role);
@@ -20,9 +20,10 @@ final class CrmApi {
 		return $staff;
 	}
 
-	private static function role(array $user, array $groups): string {
+	private static function role(array $user, array $groups, bool $requireModify = false): string {
 		$rules = json_decode($user['permission'] ?: '{}', true);
-		if (!in_array(CrmAccess::ROUTE, (array)($rules['access'] ?? array()), true)) {
+		if (!in_array(CrmAccess::ROUTE, (array)($rules['access'] ?? array()), true)
+			|| ($requireModify && !in_array(CrmAccess::ROUTE, (array)($rules['modify'] ?? array()), true))) {
 			return '';
 		}
 		return CrmAccess::role(in_array('user/user_permission', (array)($rules['modify'] ?? array()), true),

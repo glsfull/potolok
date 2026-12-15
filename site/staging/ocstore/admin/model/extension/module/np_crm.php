@@ -410,15 +410,9 @@ class ModelExtensionModuleNpCrm extends Model {
 	}
 
 	private function applyStageMove(int $id, int $from, array $target, string $lossReason = 'NULL', ?string $amount = null): void {
-		$table = DB_PREFIX . 'np_crm_deal';
-		$to = (int)$target['stage_id'];
-		$closed = (int)($target['is_lost'] || $target['is_won']);
-		$closedAt = $closed ? 'CURRENT_TIMESTAMP' : 'NULL';
-		$this->db->query("UPDATE $table SET stage_id = $to, stage_changed_at = CURRENT_TIMESTAMP,
-			is_closed = $closed, closed_at = $closedAt, lost_reason_id = $lossReason WHERE deal_id = $id");
-		$change = array('from' => $from, 'to' => $to);
-		$this->addActivity($id, 'stage', $change + array('amount' => $amount));
-		$this->audit('deal', $id, 'update', $change);
+		require_once DIR_SYSTEM . 'library/np/crmstage.php';
+		CrmStage::apply($this->db, $id, $from, $target, (int)$this->user->getId(), 'admin',
+			$lossReason === 'NULL' ? null : (int)$lossReason, $amount);
 	}
 
 	private function addActivity(int $id, string $type, array $data): void {

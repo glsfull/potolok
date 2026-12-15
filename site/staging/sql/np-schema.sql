@@ -486,6 +486,16 @@ CREATE TABLE IF NOT EXISTS `oc_np_lead_retention` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Включение трёхлетнего срока хранения заявок (ТЗ 2.2.6, Q15)';
 
+CREATE TABLE IF NOT EXISTS `oc_np_telegram_inbound` (
+  `config_id` TINYINT UNSIGNED NOT NULL,
+  `secret_hash` CHAR(64) NULL,
+  `bot_hash` CHAR(64) NULL,
+  `admin_url` VARCHAR(255) NOT NULL,
+  `staff` JSON NOT NULL,
+  PRIMARY KEY (`config_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Настройки входящих команд бота и привязки сотрудников (ТЗ 2.6.2)';
+
 -- -----------------------------------------------------------------------------
 -- 5. CRM: сделка и всё, что к ней привязано
 -- -----------------------------------------------------------------------------

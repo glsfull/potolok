@@ -1086,6 +1086,77 @@ try {
 		&& !$db->query("SELECT 1 FROM oc_np_lead_queue WHERE lead_id = $removedLead AND channel = 'email'")->num_rows,
 		'Changed filter blocks queued delivery and manual retry, and disabled email creates no new jobs');
 
+	require_once DIR_SYSTEM . 'library/np/leadtelegram.php';
+	$managerPermissions = $db->escape(json_encode(array('access' => array(Np\CrmAccess::ROUTE), 'modify' => array(Np\CrmAccess::ROUTE))));
+	$db->query("UPDATE oc_user_group SET permission = '$managerPermissions' WHERE user_group_id = 20");
+	$config->delivery['np_lead_telegram_bot_token'] = '100:test-telegram-fixture';
+	$telegramSecret = 'stage-telegram-fixture';
+	$bindings = Np\LeadTelegram::staff($db, $config);
+	verify(array_keys($bindings) === array(2), 'Telegram requires active sales staff with CRM modify rights');
+	try {
+		Np\LeadTelegram::bindings(array(2 => '51000200', 3 => '51000300'), $bindings);
+		throw new RuntimeException('Inactive account was bound to Telegram');
+	} catch (InvalidArgumentException $exception) {
+		verify($exception->getMessage() === 'error_telegram_staff', 'Telegram rejects an inactive staff mapping');
+	}
+	Np\LeadTelegram::save($db, DB_PREFIX, array(
+		'secret_hash' => hash('sha256', $telegramSecret),
+		'bot_hash' => hash('sha256', $config->delivery['np_lead_telegram_bot_token']),
+		'admin_url' => 'https://staging.example.test/admin/',
+		'staff' => Np\LeadTelegram::bindings(array(2 => '51000200'), $bindings),
+	), 1);
+	$telegram = Np\LeadTelegram::load($db, DB_PREFIX);
+	verify(Np\LeadTelegram::authenticate($telegram, $config, $telegramSecret)
+		&& !Np\LeadTelegram::authenticate($telegram, $config, $telegramSecret . '-bad'),
+		'Only the webhook secret for the configured bot is accepted');
+	$announcements = array();
+	$receive = static function (array $update) use ($db, $config, $telegram, &$announcements) {
+		return Np\LeadTelegram::receive($db, $config, $telegram, $update,
+			static function ($chat, $text) use (&$announcements) { $announcements[] = array($chat, $text); });
+	};
+	$start = $receive(array('message' => array('text' => '/start@ceiling_bot', 'chat' => array('id' => 51000200, 'type' => 'private'),
+		'from' => array('id' => 51000200, 'is_bot' => false))));
+	verify($start['method'] === 'sendMessage' && isset($start['chat_id'])
+		&& strpos($start['text'], 'Ваш Telegram ID: 51000200') !== false, 'Private /start explains IDs for binding');
+	$config->delivery['np_lead_telegram_chats'] = array('-100456' => array('callback'));
+	$submitRouted(110, 92);
+	$claimLead = (int)$form->response->body['id'];
+	$original = $db->query("SELECT deal_id FROM oc_np_lead WHERE lead_id = $claimLead")->row['deal_id'];
+	$db->query("UPDATE oc_np_lead_queue SET status = 'sent', external_id = '501' WHERE lead_id = $claimLead AND target = '-100456'");
+	$keyboard = Np\LeadTelegram::button($telegram, $config, $claimLead, '-100456');
+	$payload = $keyboard['inline_keyboard'][0][0]['callback_data'];
+	$callback = static function (int $user, int $chat = -100456, int $message = 501) use ($payload) {
+		return array('callback_query' => array('id' => 'fixture123', 'data' => $payload, 'from' => array('id' => $user, 'is_bot' => false),
+			'message' => array('chat' => array('id' => $chat), 'message_id' => $message)));
+	};
+	verify(strpos($receive($callback(51000300))['text'], 'не привязан') !== false
+		&& $receive($callback(51000200, -100457))['show_alert']
+		&& $receive($callback(51000200, -100456, 502))['show_alert'] && !$announcements,
+		'Only the original delivered chat and message may be claimed by an eligible staff member');
+	$db->query("UPDATE oc_np_crm_deal SET responsible_id = 3 WHERE deal_id = $original");
+	verify(strpos($receive($callback(51000200))['text'], 'другой ответственный') !== false && !$announcements,
+		'A Telegram claim cannot overwrite the existing owner');
+	$db->query("UPDATE oc_np_crm_deal SET responsible_id = NULL WHERE deal_id = $original");
+	verify($receive($callback(51000200))['text'] === 'Заявка взята в работу.'
+		&& $receive($callback(51000200))['text'] === 'Вы уже взяли заявку.' && count($announcements) === 1,
+		'The same Telegram action claims the original deal and announces it once');
+	verify($db->query("SELECT 1 FROM oc_np_lead l JOIN oc_np_crm_deal d USING (deal_id) JOIN oc_np_crm_stage s USING (stage_id)
+		WHERE l.lead_id = $claimLead AND d.deal_id = $original AND l.status = 'in_work' AND s.code = 'in_work'
+		AND d.responsible_id = 2")->num_rows === 1
+		&& $db->query("SELECT 1 FROM oc_np_crm_activity WHERE deal_id = $original AND type = 'stage' AND user_id = 2")->num_rows === 1
+		&& $db->query("SELECT 1 FROM oc_np_audit_log WHERE entity_id = $original AND actor = 'telegram'")->num_rows === 1,
+		'CRM responsibility, stage, lead register and audit are consistent');
+	$link = Np\LeadTelegram::dealLink($telegram, (int)$original);
+	$masked = Np\NpLeadNotification::telegramLeadText($config, 'Private example name', $claimLead, '+79000001110', $original, $link);
+	$config->delivery['np_lead_telegram_pd_confirmed'] = 1;
+	$full = Np\NpLeadNotification::telegramLeadText($config, 'Private example name', $claimLead, '+79000001110', $original, $link);
+	verify(strpos($masked, 'Private example name') === false && strpos($masked, '***-**-10') !== false
+		&& strpos($full, 'Private example name') !== false && strpos($full, $link) !== false && strpos($masked, $link) !== false,
+		'Privacy confirmation gates identity information while both modes include the protected CRM link');
+	$config->delivery['np_lead_telegram_bot_token'] = '200:another-fixture';
+	verify(!Np\LeadTelegram::authenticate($telegram, $config, $telegramSecret)
+		&& !Np\LeadTelegram::button($telegram, $config, $claimLead, '-100456'), 'Token replacement invalidates the previous webhook');
+
 	echo json_encode(compact('estimates', 'promoEstimates', 'promoCases', 'promoPricing'), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } finally {
 	$db->query('DROP DATABASE ' . DB_DATABASE);

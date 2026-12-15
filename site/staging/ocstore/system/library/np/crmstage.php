@@ -31,6 +31,25 @@ final class CrmStage {
 		'warranty' => array('type' => 'select', 'length' => 8, 'options' => array('warranty' => 'По гарантии', 'paid' => 'Платно'))
 	);
 
+	public static function apply($db, int $deal, int $from, array $target, int $user, string $actor,
+		?int $reason = null, ?string $amount = null, array $extra = array()): void {
+		$prefix = DB_PREFIX;
+		$to = (int)$target['stage_id'];
+		$closed = (int)($target['is_lost'] || $target['is_won']);
+		$closedAt = $closed ? 'CURRENT_TIMESTAMP' : 'NULL';
+		$lostReason = $reason ?? 'NULL';
+		$db->query("UPDATE `{$prefix}np_crm_deal` SET stage_id = $to, stage_changed_at = CURRENT_TIMESTAMP,
+			is_closed = $closed, closed_at = $closedAt, lost_reason_id = $lostReason WHERE deal_id = $deal");
+		$change = array('from' => $from, 'to' => $to) + $extra;
+		$payload = $db->escape(json_encode($change + array('amount' => $amount), JSON_THROW_ON_ERROR));
+		$db->query("INSERT INTO `{$prefix}np_crm_activity` (deal_id, contact_id, type, payload, user_id)
+			SELECT deal_id, contact_id, 'stage', '$payload', $user FROM `{$prefix}np_crm_deal` WHERE deal_id = $deal");
+		$audit = $db->escape(json_encode($change, JSON_THROW_ON_ERROR));
+		$actor = $db->escape($actor);
+		$db->query("INSERT INTO `{$prefix}np_audit_log` SET user_id = $user, actor = '$actor', module = 'np_crm',
+			entity_type = 'deal', entity_id = $deal, action = 'update', changes = '$audit'");
+	}
+
 	public static function settings(array $input): array {
 		$name = self::field($input, 'name');
 		$color = self::field($input, 'color');

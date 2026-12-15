@@ -106,16 +106,21 @@ class NpLeadNotification {
 		return mb_encode_mimeheader($text, 'UTF-8', 'B', "\r\n");
 	}
 
-	public static function telegramLead($config, $text, $id, $phone, $dealId = null, ?string $chatId = null) {
-		if ((int)$config->get('np_lead_telegram_pd_confirmed') === 1) {
-			return self::telegram($config, mb_substr($text, 0, 3900, 'UTF-8'), $chatId);
+	public static function telegramLead($config, $text, $id, $phone, $dealId = null, ?string $chatId = null,
+		array $markup = array(), string $link = '') {
+		return self::telegram($config, self::telegramLeadText($config, $text, $id, $phone, $dealId, $link), $chatId, $markup);
+	}
+
+	public static function telegramLeadText($config, string $text, $id, string $phone, $dealId, string $link): string {
+		if ((int)$config->get('np_lead_telegram_pd_confirmed') !== 1) {
+			$text = 'Новая заявка №' . ($id === null ? '—' : (int)$id)
+				. "\nТелефон: +7 (***) ***-**-" . substr($phone, -2);
+			if ($dealId) {
+				$text .= "\nСделка CRM: " . (int)$dealId;
+			}
 		}
-		$text = 'Новая заявка №' . ($id === null ? '—' : (int)$id)
-			. "\nТелефон: +7 (***) ***-**-" . substr($phone, -2);
-		if ($dealId) {
-			$text .= "\nСделка CRM: " . (int)$dealId;
-		}
-		return self::telegram($config, $text, $chatId);
+		$footer = $link !== '' ? "\nОткрыть в CRM: " . $link : '';
+		return mb_substr($text, 0, 3900 - mb_strlen($footer, 'UTF-8'), 'UTF-8') . $footer;
 	}
 
 	public static function telegramConfigValid($token, $chatId) {
@@ -167,20 +172,49 @@ class NpLeadNotification {
 		return array_map('strval', array_keys($chats));
 	}
 
-	public static function telegram($config, $text, ?string $chatId = null) {
-		$token = trim((string)$config->get('np_lead_telegram_bot_token'));
+	public static function telegram($config, $text, ?string $chatId = null, array $markup = array()) {
 		$chatId = $chatId ?? (self::telegramRecipients($config)[0] ?? '');
-		if (!self::telegramConfigValid($token, $chatId) || !function_exists('curl_init')) {
+		if (!self::validChatId($chatId)) {
+			throw new RuntimeException('Telegram chat is invalid');
+		}
+		$payload = array('chat_id' => $chatId, 'text' => $text, 'link_preview_options' => array('is_disabled' => true));
+		if ($markup) {
+			$payload['reply_markup'] = $markup;
+		}
+		$result = self::telegramRequest($config, 'sendMessage', $payload);
+		if (!isset($result['message_id'])) {
+			throw new RuntimeException('Telegram did not return a message ID');
+		}
+		return (string)$result['message_id'];
+	}
+
+	public static function setTelegramWebhook($config, string $url, string $secret): void {
+		if (self::telegramRequest($config, 'setWebhook', array('url' => $url, 'secret_token' => $secret,
+			'allowed_updates' => array('message', 'callback_query'))) !== true) {
+			throw new RuntimeException('Telegram did not confirm the webhook');
+		}
+	}
+
+	public static function deleteTelegramWebhook($config): void {
+		if (self::telegramRequest($config, 'deleteWebhook', array('drop_pending_updates' => false)) !== true) {
+			throw new RuntimeException('Telegram did not remove the webhook');
+		}
+	}
+
+	private static function telegramRequest($config, string $method, array $payload) {
+		$token = trim((string)$config->get('np_lead_telegram_bot_token'));
+		if (!self::telegramConfigValid($token, '1') || !function_exists('curl_init')) {
 			throw new RuntimeException('Telegram configuration is invalid or cURL is unavailable');
 		}
-		$ch = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
+		$ch = curl_init('https://api.telegram.org/bot' . $token . '/' . $method);
 		if ($ch === false) {
 			throw new RuntimeException('Could not initialize Telegram transport');
 		}
 		try {
 			curl_setopt_array($ch, array(
 				CURLOPT_POST => true,
-				CURLOPT_POSTFIELDS => http_build_query(array('chat_id' => $chatId, 'text' => $text)),
+				CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
+				CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
 				CURLOPT_RETURNTRANSFER => true,
 				CURLOPT_CONNECTTIMEOUT => 3,
 				CURLOPT_TIMEOUT => 5,
@@ -194,8 +228,8 @@ class NpLeadNotification {
 		}
 		$data = is_string($response) ? json_decode($response, true) : null;
 		if ($status < 200 || $status >= 300 || !is_array($data) || ($data['ok'] ?? false) !== true) {
-			throw new RuntimeException('Telegram sendMessage failed (HTTP ' . $status . ')');
+			throw new RuntimeException('Telegram ' . $method . ' failed (HTTP ' . $status . ')');
 		}
-		return isset($data['result']['message_id']) ? (string)$data['result']['message_id'] : null;
+		return $data['result'] ?? null;
 	}
 }

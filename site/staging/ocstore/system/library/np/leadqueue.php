@@ -301,8 +301,13 @@ class LeadQueue {
 		$site = preg_replace('~^https?://|/$~', '', (string)$this->config->get('config_url')) ?: 'Натяжные потолки';
 		$id = $row['lead_id'];
 		$letter = \NpLeadForm::mail($lead, $id, $site);
+		$station = (int)($row['metro_station_id'] ?? 0);
+		if ($station) {
+			$row['metro'] = $this->db->query("SELECT name FROM " . $this->table('metro_station')
+				. " WHERE station_id = $station")->row['name'] ?? '';
+		}
 		$details = array('address' => 'Адрес', 'preferred_time' => 'Удобное время', 'company_name' => 'Компания',
-			'email' => 'E-mail', 'area_m2' => 'Площадь, м²', 'metro_station_id' => 'ID станции метро',
+			'email' => 'E-mail', 'area_m2' => 'Площадь, м²', 'metro' => 'Станция метро',
 			'utm_source' => 'Источник', 'utm_medium' => 'Канал', 'utm_campaign' => 'Кампания', 'yclid' => 'yclid', 'deal_id' => 'Сделка CRM');
 		foreach ($details as $key => $label) {
 			if (!empty($row[$key])) {
@@ -315,7 +320,22 @@ class LeadQueue {
 			return null;
 		}
 		$chat = $target !== '' ? $target : (NpLeadNotification::telegramRecipients($this->config, $row['type'])[0] ?? null);
-		return NpLeadNotification::telegramLead($this->config, $letter['text'], $id, $row['phone'], $row['deal_id'], $chat);
+		require_once __DIR__ . '/leadtelegram.php';
+		$settings = LeadTelegram::load($this->db, $this->prefix);
+		$deal = (int)$row['deal_id'];
+		$info = $this->db->query("SELECT p.name AS pipeline, s.name AS stage, u.firstname, u.lastname
+			FROM " . $this->table('crm_deal') . " d JOIN " . $this->table('crm_pipeline') . " p USING (pipeline_id)
+			JOIN " . $this->table('crm_stage') . " s USING (stage_id)
+			LEFT JOIN `{$this->prefix}user` u ON u.user_id = d.responsible_id WHERE d.deal_id = $deal")->row;
+		if ($info) {
+			$owner = trim($info['firstname'] . ' ' . $info['lastname']) ?: 'ответственный не назначен';
+			$letter['text'] .= "\nВоронка: " . $info['pipeline'] . ' · «' . $info['stage'] . '» · ' . $owner;
+		}
+		if (empty($row['utm_source'])) {
+			$letter['text'] .= "\nИсточник: сайт";
+		}
+		return NpLeadNotification::telegramLead($this->config, $letter['text'], $id, $row['phone'], $deal, $chat,
+			LeadTelegram::button($settings, $this->config, (int)$id, $target), LeadTelegram::dealLink($settings, $deal));
 	}
 
 	private function record($leadId, $channel, $event, $changes, $jobId) {

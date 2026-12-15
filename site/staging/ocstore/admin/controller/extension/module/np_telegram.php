@@ -1,6 +1,7 @@
 <?php
 // Настройки каналов доставки заявок. Секрет Telegram никогда не выводится в HTML.
 use Np\CrmSchedule;
+use Np\LeadTelegram;
 use Np\NpLeadNotification;
 
 class ControllerExtensionModuleNpTelegram extends Controller {
@@ -16,17 +17,23 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		require_once DIR_SYSTEM . 'library/np/leadnotification.php';
 		require_once DIR_SYSTEM . 'library/np/leadform.php';
 		require_once DIR_SYSTEM . 'library/np/crmschedule.php';
+		require_once DIR_SYSTEM . 'library/np/leadtelegram.php';
 		$this->load->language(self::ROUTE);
 		$this->document->setTitle($this->language->get('heading_title'));
 		$userToken = $this->session->data['user_token'];
 		$action = $this->url->link(self::ROUTE, 'user_token=' . $userToken, true);
 		$error = '';
+		$canManageBot = $this->user->hasPermission('modify', self::ROUTE)
+			&& $this->user->hasPermission('modify', 'user/user_permission');
 		if ($this->request->server['REQUEST_METHOD'] === 'POST') {
 			$channel = $this->posted('test_channel');
+			$section = $this->posted('settings_section');
 			if (!$this->user->hasPermission('modify', self::ROUTE)) {
 				$error = 'error_permission';
-			} elseif ($this->posted('settings_section') === 'hours') {
+			} elseif ($section === 'hours') {
 				$error = $this->saveHours();
+			} elseif ($section === 'telegram_inbound') {
+				$error = $canManageBot ? $this->saveTelegramBot() : 'error_permission';
 			} elseif ($channel === '') {
 				$error = $this->saveSettings();
 			} elseif ($channel === 'email' || $channel === 'telegram') {
@@ -61,6 +68,13 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 			$chatLines[] = $chat . ($types ? ' | ' . implode(', ', $types) : '');
 		}
 		$data['np_lead_telegram_chat_id'] = implode("\n", $chatLines);
+		$data['manage_telegram_bot'] = $canManageBot;
+		if ($canManageBot) {
+			$settings = LeadTelegram::load($this->db, DB_PREFIX);
+			$data['telegram_bot_active'] = LeadTelegram::enabled($settings, $this->config);
+			$data['telegram_staff'] = LeadTelegram::staff($this->db, $this->config);
+			$data['telegram_bindings'] = $settings['staff'];
+		}
 		$data['lead_types'] = implode(', ', array_unique(NpLeadForm::FORMS));
 		$data['work_hours'] = CrmSchedule::hours($this->config);
 		$data['weekdays'] = array('Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье');
@@ -86,6 +100,53 @@ class ControllerExtensionModuleNpTelegram extends Controller {
 		}
 		$this->load->model('setting/setting');
 		$this->model_setting_setting->editSetting('np_lead_hours', array('np_lead_hours_week' => $hours));
+		return '';
+	}
+
+	private function saveTelegramBot(): string {
+		$operation = $this->posted('telegram_operation');
+		if (!in_array($operation, array('save', 'register', 'disable'), true)) {
+			return 'error_telegram_webhook';
+		}
+		$settings = LeadTelegram::load($this->db, DB_PREFIX);
+		try {
+			$settings['staff'] = LeadTelegram::bindings($this->request->post['telegram_staff'] ?? array(),
+				LeadTelegram::staff($this->db, $this->config));
+		} catch (InvalidArgumentException $e) {
+			return $e->getMessage();
+		}
+		$admin = rtrim(HTTPS_SERVER ?: HTTP_SERVER, '/') . '/';
+		$store = rtrim(HTTPS_CATALOG ?: HTTP_CATALOG, '/') . '/';
+		if (strpos($admin, 'https://') !== 0 || strlen($admin) > 255 || strpos($store, 'https://') !== 0) {
+			return 'error_telegram_url';
+		}
+		$settings['admin_url'] = $admin;
+		if ($operation === 'register') {
+			$token = (string)$this->config->get('np_lead_telegram_bot_token');
+			if (!NpLeadNotification::telegramConfigValid($token, '1')) {
+				return 'error_telegram_token_required';
+			}
+			$secret = bin2hex(random_bytes(32));
+			try {
+				NpLeadNotification::setTelegramWebhook($this->config, $store . 'index.php?route=api/np/telegram', $secret);
+			} catch (Throwable $e) {
+				return 'error_telegram_webhook';
+			}
+			$settings['secret_hash'] = hash('sha256', $secret);
+			$settings['bot_hash'] = hash('sha256', $token);
+		}
+		if ($operation === 'disable') {
+			if (LeadTelegram::enabled($settings, $this->config)) {
+				try {
+					NpLeadNotification::deleteTelegramWebhook($this->config);
+				} catch (Throwable $e) {
+					return 'error_telegram_webhook_remove';
+				}
+			}
+			$settings['secret_hash'] = null;
+			$settings['bot_hash'] = null;
+		}
+		LeadTelegram::save($this->db, DB_PREFIX, $settings, (int)$this->user->getId());
 		return '';
 	}
 

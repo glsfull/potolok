@@ -212,6 +212,16 @@ if [ -f "$WEB_DIR/.htaccess" ] && ! grep -Fxq '# Защита ответов CRM
 </IfModule>
 APACHE
 fi
+if [ -f "$WEB_DIR/.htaccess" ] && ! grep -Fxq '# Защита ответов Telegram от кеширования' "$WEB_DIR/.htaccess"; then
+  cp -p "$WEB_DIR/.htaccess" ".staging-prev/htaccess-before-telegram"
+  cat >> "$WEB_DIR/.htaccess" <<'APACHE'
+
+# Защита ответов Telegram от кеширования
+<IfModule mod_headers.c>
+  Header always set Cache-Control "private, no-store" "expr=%{QUERY_STRING} =~ m#(^|&)route=api(?:/|%2[fF])np(?:/|%2[fF])telegram(?:&|$)#"
+</IfModule>
+APACHE
+fi
 if [ "$ENABLE_LEAD_QUEUE" = 1 ]; then
   comment="# potolok-lead-queue $DB_PREFIX"
   php_path="$(realpath "$PHP_BIN")"
