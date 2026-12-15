@@ -13,7 +13,7 @@ const assets = join(destination, 'scene');
 
 mkdirSync(join(destination, 'calculator'), { recursive: true });
 mkdirSync(assets, { recursive: true });
-for (const name of ['app.mjs', 'scene.mjs', 'room3d.mjs', 'style.css']) {
+for (const name of ['app.mjs', 'scene.mjs', 'room3d.mjs', 'room-worker.mjs', 'style.css']) {
   copyFileSync(join(source, name), join(assets, name));
 }
 for (const name of ['photos', 'posters', 'vendor']) {
@@ -48,6 +48,15 @@ const fallback = config.steps.map((step) => {
 
 const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('<body>', '<body data-storefront>')
+  .replace('<head>', `<head>
+  <script>if (new URLSearchParams(location.search).get('embedded') === '1') document.documentElement.classList.add('is-embedded');</script>
+  <style>.is-embedded .hero { display: none; }</style>
+  <style>
+    .is-embedded body { margin: 0; }
+    .is-embedded .c3d__stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: linear-gradient(#2a2f38, #151920 70%); }
+    .is-embedded .c3d__textures:not(.is-visible) { opacity: 0; }
+  </style>`)
+  .replace('<meta name="robots" content="noindex, nofollow">', '<link rel="canonical" href="./">')
   .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
   .replace('Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11):', 'Интерактивная сцена «Потолок в разрезе»:')
   .replace('href="style.css"', 'href="scene/style.css"')
@@ -70,3 +79,13 @@ Header set Cache-Control "no-cache"
 </IfModule>
 `);
 stampDir(destination);
+
+// Module workers do not inherit import maps. Use the same unversioned vendor URLs as the page.
+const room = join(assets, 'room3d.mjs');
+writeFileSync(room, readFileSync(room, 'utf8')
+  .replace("from 'three'", "from './vendor/three/build/three.module.min.js'")
+  .replaceAll("from 'three/addons/", "from './vendor/three/examples/jsm/"));
+for (const name of ['environments/RoomEnvironment', 'geometries/RoundedBoxGeometry', 'objects/Reflector']) {
+  const addon = join(assets, 'vendor/three/examples/jsm', name + '.js');
+  writeFileSync(addon, readFileSync(addon, 'utf8').replace("from 'three'", "from '../../../build/three.module.min.js'"));
+}

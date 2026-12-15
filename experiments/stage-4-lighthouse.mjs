@@ -40,7 +40,8 @@ const browser = await launch({
   args: [
     '--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server',
     `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${base.hostname}`,
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    // Keep browser compositing on the default backend. Only WebGL may need software fallback.
+    '--enable-unsafe-swiftshader',
   ],
 });
 
@@ -59,13 +60,20 @@ try {
           return request.abort();
         });
       }
-      const target = new URL(routes[name], base).href;
+      let target = new URL(routes[name], base);
       if (staging) {
-        const preflight = await fetch(target, { method: 'HEAD', redirect: 'error', headers: { authorization } });
+        const options = { method: 'HEAD', redirect: 'manual', headers: { authorization } };
+        let preflight = await fetch(target, options);
+        if (preflight.status === 301) {
+          target = new URL(preflight.headers.get('location'), target);
+          assert(target.origin === base.origin && target.pathname.startsWith(base.pathname));
+          preflight = await fetch(target, options);
+        }
         assert.equal(preflight.status, 200);
       }
+      const workerScripts = new Set();
       const request = async () => {
-        const response = await page.goto(target, { waitUntil: 'domcontentloaded' });
+        const response = await page.goto(target.href, { waitUntil: 'domcontentloaded' });
         assert.equal(response.status(), 200);
         if (name === 'home-with-scene') {
           // Trigger the normal disclosure during the trace and wait for an actual 3D scene.
@@ -73,10 +81,21 @@ try {
           const iframe = await page.waitForSelector('[data-np-scene] iframe');
           await iframe.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
           const frame = await iframe.contentFrame();
-          await frame.waitForSelector('html[data-mode="3d"][data-ready="true"]');
+          await frame.waitForSelector('html[data-ready="true"]', { timeout: 60000 });
+          assert.equal(await frame.$eval('html', node => node.dataset.mode), '3d', 'Expected the WebGL scene');
+          const renderer = await frame.$eval('#viewport canvas', node => node.dataset.renderer || 'main');
+          console.log('WebGL renderer', renderer);
+          if (renderer === 'worker') {
+            const worker = page.workers().find(item => new URL(item.url()).pathname.endsWith('/room-worker.mjs'));
+            assert(worker, 'Expected a running scene worker');
+            workerScripts.add(worker.url());
+            for (const url of await worker.evaluate(() => performance.getEntriesByType('resource').map(item => item.name))) {
+              if (url.startsWith(new URL('potolok-v-razreze/', base).href) && /\.m?js$/.test(new URL(url).pathname)) workerScripts.add(url);
+            }
+          }
         }
       };
-      const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target, {
+      const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target.href, {
         flags: { onlyCategories: ['performance'], output: 'json', logLevel: 'error' },
       });
       assert.equal(lhr.runtimeError, undefined, name);
@@ -96,8 +115,10 @@ try {
         const scripts = new Set(lhr.audits['network-requests'].details.items
           .filter(item => item.resourceType === 'Script' && item.url.startsWith(new URL('potolok-v-razreze/', base).href))
           .map(item => item.url));
+        for (const url of workerScripts) scripts.add(url);
         let bytes = 0;
         for (const url of scripts) {
+          assert(url.startsWith(new URL('potolok-v-razreze/', base).href));
           const response = await fetch(url, { redirect: 'error', headers: authorization ? { authorization } : {} });
           assert(response.ok, url);
           bytes += gzipSync(Buffer.from(await response.arrayBuffer()), { level: 9 }).length;

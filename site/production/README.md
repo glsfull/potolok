@@ -18,6 +18,12 @@ SSH_CMD="ssh FTP_LOGIN@LOGIN.beget.tech" site/production/stage-4.sh
 
 Боевой переход выполнен 13.12.2026. Сверка базы подтвердила 7 рабочих заявок, 28 страниц и 5 обновлённых ссылок. Проверены целостность сжатой копии базы, права на резервные копии и маршруты темы на 31 странице. Браузерную проверку можно повторить через Playwright MCP, передав путь к сценарию в параметре `filename` команды `browser_run_code_unsafe`. [Сценарий проверки](../../experiments/issue28-production.playwright.js)
 
+### Публикация блога
+
+Маршруты блога можно выкладывать отдельно от остальной темы. Обработчик `catalog/controller/event/np_blog_route.php`, шаблон `template/blog/article.twig`, его фрагмент `template/np/seo.twig` и таблица стилей `stylesheet/np-blog.css` берутся из `site/staging/`. Перед заменой сохраните прежние файлы в закрытом каталоге. В рабочей базе примените `site/staging/sql/np-blog-routes.sql` скриптом `site/production/sql.sh` с резервным копированием. На рабочей витрине локальный флаг `np_blog_route_status=1` в настройках магазина включает ЧПУ только для блога.
+
+Две статьи из [редакционного пакета](../../docs/stage-4/blog/articles.json) опубликованы на рабочей витрине 14.12.2026. Фотографии находятся в `image/catalog/blog/issue-29/`. Нативные записи категорий и статей доступны для редактирования в ocStore. Проверку каталога, обложек, фотографий и ссылок повторяет `experiments/stage-4-production-blog-browser.js` в Playwright MCP. [Рабочий блог](https://natyazhnyye-potolki.ru/blog/)
+
 ## Что установлено (02.12.2026)
 
 - **Движок.** Чистый ocStore 3.0.3.7, тот же дистрибутив, что на staging (`site/staging/README.md`, «Установка с нуля»). Он лежит в каталоге сайта `public_html`.

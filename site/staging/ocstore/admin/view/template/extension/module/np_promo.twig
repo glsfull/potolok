@@ -1,0 +1,70 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid">
+    <h1>{{ heading_title|e }}</h1>
+    {% if edit %}<a href="{{ list }}" class="btn btn-default">К списку акций</a>
+    {% elseif can_edit %}<a href="{{ new }}" class="btn btn-primary">Добавить акцию</a>{% endif %}
+  </div></div>
+  <div class="container-fluid">
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error|e }}</p>{% endif %}
+    {% if notice %}<p role="status" class="alert alert-success">{{ notice|e }}</p>{% endif %}
+    {% if edit %}
+    <form action="{{ action }}" method="post">
+      <input type="hidden" name="version" value="{{ version|e }}">
+      <fieldset{% if not can_edit %} disabled{% endif %}>
+        <legend>{{ id ? 'Карточка акции' : 'Новая акция' }}</legend>
+        <div class="row">
+          {% for field, label in {title: 'Название', slug: 'Адрес латиницей', date_start: 'Дата начала (МСК)', date_end: 'Последний день (МСК)'} %}
+          <div class="form-group col-sm-6">
+            <label for="promo-{{ field }}">{{ label }}</label>
+            <input id="promo-{{ field }}" class="form-control" name="{{ field }}" value="{{ fields[field]|e }}"
+              type="{{ field in ['date_start', 'date_end'] ? 'date' : 'text' }}" maxlength="{{ field == 'slug' ? 128 : 255 }}"
+              {% if field == 'slug' and id %}readonly{% endif %} required>
+          </div>
+          {% endfor %}
+          <div class="form-group col-sm-6">
+            <label for="promo-discount">Скидка на расчёт, %</label>
+            <input class="form-control" id="promo-discount" name="discount_percent" type="number" step="0.01"
+              min="0" max="50" value="{{ fields.discount_percent|default('0')|e }}" required>
+            <p class="help-block">Введите 0 для предложения без автоматической скидки.</p>
+          </div>
+          <div class="form-group col-sm-6">
+            <label for="promo-sort">Порядок показа</label>
+            <input class="form-control" id="promo-sort" name="sort" type="number" min="0" max="9999" value="{{ fields.sort|default('0')|e }}" required>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Типы потолков и услуги</legend>
+          <p>Пустой список применяет акцию ко всем расчётам.{% if has_product_scope %} В карточке также есть связи с товарами ocStore.{% endif %}</p>
+          {% for choice in choices %}
+          <div class="checkbox"><label><input type="checkbox" name="landings[]" value="{{ choice.information_id|e }}"{% if choice.information_id in selected %} checked{% endif %}> {{ choice.title|e }}</label></div>
+          {% endfor %}
+        </fieldset>
+        <div class="form-group">
+          <label for="promo-banner">Путь к баннеру внутри image/</label>
+          <input class="form-control" id="promo-banner" name="banner" maxlength="255" value="{{ fields.banner|e }}" placeholder="catalog/banner.webp">
+        </div>
+        <div class="form-group">
+          <label for="promo-conditions">Согласованные условия</label>
+          <textarea id="promo-conditions" class="form-control" name="conditions" maxlength="5000" rows="5" required>{{ fields.conditions|e }}</textarea>
+        </div>
+        <div class="checkbox"><label><input type="checkbox" name="show_on_home" value="1"{% if fields.show_on_home %} checked{% endif %}> Показать баннер на главной</label></div>
+        <div class="checkbox"><label><input type="checkbox" name="repeatable" value="1"{% if fields.repeatable %} checked{% endif %}> После окончания перенаправить на список акций</label></div>
+        <div class="checkbox"><label><input type="checkbox" name="status" value="1"{% if fields.status %} checked{% endif %}> Опубликовать согласованную акцию по указанным датам</label></div>
+        {% if can_edit %}<button type="submit" class="btn btn-primary">Сохранить</button>{% endif %}
+      </fieldset>
+    </form>
+    {% elseif rows %}
+    <div class="table-responsive"><table class="table table-bordered">
+      <thead><tr><th>Название</th><th>Скидка</th><th>Начало</th><th>Последний день</th><th>Публикация</th></tr></thead>
+      <tbody>{% for row in rows %}
+      <tr><td><a href="{{ row.url }}">{{ row.title|e }}</a></td><td>{{ row.discount_percent|e }}%</td>
+        <td>{{ row.date_start|e }}</td><td>{{ row.date_end|e }}</td><td>{{ row.status ? 'По датам' : 'Черновик' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% if previous %}<a class="btn btn-default" href="{{ previous }}">Назад</a>{% endif %}
+    {% if next %}<a class="btn btn-default" href="{{ next }}">Дальше</a>{% endif %}
+    {% else %}<p>Акций пока нет.</p>{% endif %}
+  </div>
+</div>
+{{ footer }}

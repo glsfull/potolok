@@ -1,0 +1,21 @@
+{{ header }}
+{% include 'potolki/template/np/seo.twig' %}
+<main class="container np-sec np-sitemap-page" id="content">
+  <ul class="breadcrumb">
+    {% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href|e }}">{{ breadcrumb.text|e }}</a></li>{% endfor %}
+  </ul>
+  <h1>Карта сайта</h1>
+  <nav class="np-sitemap" aria-label="Карта сайта">
+    {% for heading, links in sections %}
+    {% if links %}
+    <section>
+      <h2>{{ heading|e }}</h2>
+      <ul class="np-search__results">
+        {% for link in links %}<li><a href="{{ (base ~ link.path)|e }}">{{ link.title|e }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </nav>
+</main>
+{{ footer }}

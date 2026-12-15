@@ -12,10 +12,6 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { cameraPose, sectionFrame, hostPoint, fitFov, POSTER_ASPECT } from './scene.mjs';
 
 // ---------- Процедурные текстуры (детерминированные: постеры и скриншоты не «прыгают») ----------
@@ -31,7 +27,7 @@ function rng(seed) {
 }
 
 function canvasTexture(w, h, draw, { repeat = [1, 1], srgb = true } = {}) {
-  const c = document.createElement('canvas');
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas');
   c.width = w;
   c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -282,12 +278,6 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, { cast = true, receive = true } = {
   m.receiveShadow = receive;
   return m;
 }
-/** Прямоугольное тело по границам (x0..x1, y0..y1, z0..z1); r > 0 — скруглённые рёбра. */
-function slab(mat, x0, x1, y0, y1, z0, z1, r = 0, opts) {
-  const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-  const geo = r > 0 ? new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
-  return mesh(geo, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, opts);
-}
 /** Профиль вдоль стены: сечение [[u, v], …] (u — от стены, v — вниз от плиты), вытянутое на length по направлению along. */
 function profile(points, length, mat, origin, u, along) {
   const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, -b)));
@@ -324,7 +314,16 @@ function contactShadow(tex, x, z, sx, sz, y = 0.004, rot = 0) {
 }
 
 // ---------- Сцена ----------
-function buildRoom(cfg) {
+function buildRoom(cfg, compact) {
+  /** Прямоугольное тело по границам (x0..x1, y0..y1, z0..z1); r > 0 — скруглённые рёбра. */
+  function slab(mat, x0, x1, y0, y1, z0, z1, r = 0, opts) {
+    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+    const radius = Math.min(r, w / 2, h / 2, d / 2);
+    const geo = radius > 0
+      ? new RoundedBoxGeometry(w, h, d, compact ? 1 : 3, radius)
+      : new THREE.BoxGeometry(w, h, d);
+    return mesh(geo, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, opts);
+  }
   const { w, d, h, gap, niche } = cfg.room;
   const X0 = -w / 2;
   const X1 = w / 2;
@@ -348,7 +347,6 @@ function buildRoom(cfg) {
   const film = new THREE.Group(); // полотно и всё, что на нём: опускается на шаге «Полотно»
   const fixed = new THREE.Group(); // закладные, проводка — остаются у плиты
   scene.add(film, fixed);
-  const lights = [];
 
   const tex = {
     parquet: TEX.parquet([w / 1.12, d / 1.12]),
@@ -458,7 +456,7 @@ function buildRoom(cfg) {
       .replace('uniform vec3 color;', 'uniform vec3 color;\nuniform float mixK;\nuniform float alpha;')
       .replace('gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );', 'gl_FragColor = vec4( mix( color, base.rgb, mixK ), alpha );'),
   };
-  const reflector = new Reflector(reflGeo, { color: new THREE.Color('#5a5a58'), textureWidth: 1024, textureHeight: 1024, shader: reflShader, multisample: 4 });
+  const reflector = new Reflector(reflGeo, { color: new THREE.Color('#5a5a58'), textureWidth: 1024, textureHeight: 1024, shader: reflShader, multisample: compact ? 0 : 4 });
   reflector.position.y = yFilm - 0.0025;
   reflector.material.transparent = true;
   reflector.visible = false;
@@ -588,11 +586,12 @@ function buildRoom(cfg) {
   const disc = (r, mat, x, z, y = below - 0.002) => { const m = mesh(new THREE.CircleGeometry(r, 40), mat, x, y, z, { cast: false }); m.rotation.x = Math.PI / 2; return m; };
   const ring = (r, x, z) => { const m = mesh(new THREE.TorusGeometry(r, 0.006, 10, 40), M.white, x, below - 0.003, z, { cast: false }); m.rotation.x = Math.PI / 2; return m; };
   const spotLight = (x, y, z, tx2, ty, tz2, intensity = 9, angle = 0.8) => {
+    // В компактном режиме светильники используют свечение материалов.
+    if (compact) return;
     const L = new THREE.SpotLight('#ffd6a3', intensity, 0, angle, 0.85, 2);
     L.position.set(x, y, z);
     L.target.position.set(tx2, ty, tz2);
     film.add(L, L.target);
-    lights.push(L);
   };
   // Настоящий источник света — у каждого второго светильника (каждый источник дорог для мобильной видеокарты);
   // остальные светятся сами (bloom), а освещённость комнаты добирают общий свет и окружение.
@@ -627,10 +626,12 @@ function buildRoom(cfg) {
   if (ll) {
     film.add(slab(M.lineLed, ll[0] - 0.025, ll[0] + 0.025, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }));
     film.add(slab(M.alu, ll[0] - 0.032, ll[0] - 0.025, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }), slab(M.alu, ll[0] + 0.025, ll[0] + 0.032, below - 0.006, below, ll[2] - 1.2, ll[2] + 1.2, 0, { cast: false }));
-    const L = new THREE.SpotLight('#fff0dc', 7, 0, 1.2, 1, 2);
-    L.position.set(ll[0], below - 0.02, ll[2]);
-    L.target.position.set(ll[0], 0, ll[2]);
-    film.add(L, L.target);
+    if (!compact) {
+      const L = new THREE.SpotLight('#fff0dc', 7, 0, 1.2, 1, 2);
+      L.position.set(ll[0], below - 0.02, ll[2]);
+      L.target.position.set(ll[0], 0, ll[2]);
+      film.add(L, L.target);
+    }
   }
   const [tr] = pts('track');
   if (tr) {
@@ -709,7 +710,9 @@ function buildRoom(cfg) {
     const p = [new THREE.Vector3(...jb)];
     for (const [x, z] of stops) p.push(new THREE.Vector3(x, yW, z));
     const curve = new THREE.CatmullRomCurve3(p, false, 'centripetal', 0.3);
-    fixed.add(mesh(new THREE.TubeGeometry(curve, p.length * 24, 0.009, 8, false), corr, 0, 0, 0, { cast: false }));
+    const segments = p.length * (compact ? 12 : 24);
+    const radial = compact ? 6 : 8;
+    fixed.add(mesh(new THREE.TubeGeometry(curve, segments, 0.009, radial, false), corr, 0, 0, 0, { cast: false }));
   };
   const S = pts('spot');
   const at2 = (p) => (p ? [p[0], p[2]] : null);
@@ -721,11 +724,11 @@ function buildRoom(cfg) {
   if (S.length > 3) run(...stops([0.0, 0.1], at2(chand) && [chand[0] + 0.6, chand[2] - 0.3], at2(S[3]), at2(cr)));
 
   // ---------- Свет ----------
-  scene.add(new THREE.HemisphereLight('#f3ece2', '#5f5144', 0.4));
+  scene.add(new THREE.HemisphereLight('#f3ece2', '#5f5144', compact ? 0.6 : 0.4));
   const key = new THREE.SpotLight('#ffe2bf', 9, 0, 1.3, 1, 1.6); // общий тёплый свет с мягкими тенями
   key.position.set(0.3, h - 0.1, -0.2);
   key.target.position.set(0.3, 0, -0.2);
-  key.castShadow = true;
+  key.castShadow = !compact;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
@@ -735,7 +738,7 @@ function buildRoom(cfg) {
   const dusk = new THREE.DirectionalLight('#9db3dc', 0.9); // сумерки из окна
   dusk.position.set(X1 + 4, 3.2, mid + 0.6);
   dusk.target.position.set(0, 0.6, mid - 0.4);
-  dusk.castShadow = true;
+  dusk.castShadow = !compact;
   dusk.shadow.mapSize.set(2048, 2048);
   Object.assign(dusk.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
   dusk.shadow.bias = -0.0005;
@@ -753,39 +756,61 @@ const FINISH = {
   glossy: { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, sheen: 0 },
 };
 
+async function createPostProcessing(renderer, scene, camera) {
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/OutputPass.js'),
+  ]);
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 2.0);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  return { composer, bloom };
+}
+
 /**
  * Создаёт 3D-сцену в контейнере. Возвращает управление: setTarget(камера из cameraAt), setLayout(сдвиг кадра),
  * setTexture, resize, snapshot (постер). onFrame получает фактические параметры кадра — по ним app.mjs ставит точки.
  */
-export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = () => {}, maxPixelRatio = 1.75, size = null } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+export async function createRoom3d(container, cfg, {
+  onFrame = () => {}, onMoving = () => {}, maxPixelRatio = 1.75, size = null, compact = false, context,
+} = {}) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas: context?.canvas, context, antialias: false, powerPreference: 'high-performance',
+  });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const cut = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100);
   renderer.clippingPlanes = [cut]; // плоскость всегда одна (уводим далеко, когда разреза нет) — без перекомпиляции шейдеров
-  container.append(renderer.domElement);
-  renderer.domElement.setAttribute('aria-hidden', 'true');
+  if (container) {
+    container.append(renderer.domElement);
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+  }
 
-  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg);
+  const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg, compact);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const environment = new RoomEnvironment();
+  const environmentMap = pmrem.fromScene(environment, 0.04, 0.1, 100, { size: compact ? 128 : 256 });
+  scene.environment = environmentMap.texture;
   scene.environmentIntensity = 0.3;
+  environment.dispose();
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(50, 1.6, 0.01, 60);
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-  const composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 2.0);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // На мобильной витрине отрисовываем комнату сразу в canvas, без полноэкранных проходов.
+  const effects = compact ? null : await createPostProcessing(renderer, scene, camera);
 
   let W = 1;
   let H = 1;
+  let pixelRatio;
   let layout = { shiftX: 0, shiftY: 0 };
   let texture = 'matte';
   let goal = null;
@@ -795,16 +820,24 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
   let raf = 0;
   let last = 0;
   let view = null;
+  let active = true;
 
-  function resize() {
-    W = size ? size[0] : container.clientWidth;
-    H = size ? size[1] : container.clientHeight;
-    const pr = size ? 1 : Math.min(window.devicePixelRatio || 1, maxPixelRatio);
-    renderer.setPixelRatio(pr);
+  function resize(dimensions) {
+    if (!container) size = dimensions || size;
+    const [width, height] = size || [container.clientWidth, container.clientHeight];
+    if (!width || !height) return;
+    const ratio = size ? 1 : Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+    if (W === width && H === height && pixelRatio === ratio) return;
+    W = width;
+    H = height;
+    pixelRatio = ratio;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(W, H, !size);
-    composer.setPixelRatio(pr);
-    composer.setSize(W, H);
-    bloom.resolution.set(W, H);
+    if (effects) {
+      effects.composer.setPixelRatio(ratio);
+      effects.composer.setSize(W, H);
+      effects.bloom.resolution.set(W, H);
+    }
     reflector.getRenderTarget().setSize(Math.min(1024, W), Math.min(1024, H));
     request();
   }
@@ -870,12 +903,18 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
     reflector.visible = glossy;
     reflector.material.uniforms.alpha.value = filmMat.opacity;
     filmMesh.visible = !glossy;
-    composer.render();
-    view = { pose, fov, aspect, shiftX: layout.shiftX, shiftY: layout.shiftY, explode: cur.explode };
+    if (effects) effects.composer.render();
+    else renderer.render(scene, camera);
+    view = { pose, fov, aspect, width: W, height: H, shiftX: layout.shiftX, shiftY: layout.shiftY, explode: cur.explode };
     onFrame(view);
   }
 
-  function schedule() { if (!raf) { onMoving(true); raf = requestAnimationFrame(step); } }
+  function schedule() {
+    if (active && !raf) {
+      onMoving(true);
+      raf = requestAnimationFrame(step);
+    }
+  }
   function request() { if (cur) schedule(); }
 
   resize();
@@ -892,12 +931,33 @@ export function createRoom3d(container, cfg, { onFrame = () => {}, onMoving = ()
         render();
       } else schedule();
     },
+    setActive(visible) {
+      if (active === visible) return;
+      active = visible;
+      if (active) {
+        request();
+      } else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+        onMoving(false);
+      }
+    },
     setLayout(l) { layout = { ...layout, ...l }; request(); },
-    setTexture(t) { texture = t; applyTexture(); request(); },
+    setTexture(t) {
+      if (texture === t) return;
+      texture = t;
+      applyTexture();
+      request();
+    },
     resize,
     get view() { return view; },
     /** Постер текущего кадра (WebP), читается сразу после отрисовки — буфер ещё не очищен. */
     snapshot(type = 'image/webp', quality = 0.82) { render(); return renderer.domElement.toDataURL(type, quality); },
-    dispose() { cancelAnimationFrame(raf); renderer.dispose(); },
+    dispose() {
+      cancelAnimationFrame(raf);
+      environmentMap.dispose();
+      renderer.dispose();
+    },
   };
 }

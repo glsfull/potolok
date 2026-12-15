@@ -1,0 +1,90 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid"><h1>{{ heading_title|e }}</h1></div></div>
+  <div class="container-fluid">
+    {% if error %}<p class="alert alert-danger" role="alert">{{ error|e }}</p>{% endif %}
+    {% if notice %}<p class="alert alert-success" role="status">{{ notice|e }}</p>{% endif %}
+    {% if can_edit and not review %}
+    <details class="well well-sm">
+      <summary>Виджет рейтинга Яндекс Карт</summary>
+      <form method="post" action="{{ new_review }}">
+        <input type="hidden" name="form" value="rating_badge">
+        <div class="form-group">
+          <label for="rating-badge">Адрес src из кода бейджа</label>
+          <input class="form-control" id="rating-badge" name="rating_badge" type="url" maxlength="160" value="{{ rating_badge|e }}">
+          <p class="help-block">Яндекс Бизнес → О компании → Промоматериалы. Пустое поле отключает виджет.</p>
+        </div>
+        <button class="btn btn-primary" type="submit">Сохранить виджет</button>
+      </form>
+    </details>
+    {% endif %}
+    <div class="row">
+      <section class="col-md-6" aria-label="Список отзывов">
+        <ul class="nav nav-tabs">
+          {% for tab in tabs %}<li{% if tab.current %} class="active"{% endif %}><a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label|e }}</a></li>{% endfor %}
+        </ul>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover">
+            <thead><tr><th>Автор</th><th>Оценка</th><th>Дата</th><th>Источник</th></tr></thead>
+            <tbody>
+              {% for item in reviews %}
+              <tr><td><a href="{{ item.url }}">{{ item.author_name|e }}</a></td><td>{{ item.rating }}</td>
+                <td>{{ item.review_date|e }}</td><td>{{ sources[item.source]|e }}</td></tr>
+              {% else %}<tr><td colspan="4">Отзывов с этим статусом нет.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if previous %}<a class="btn btn-default" href="{{ previous }}">Предыдущая страница</a>{% endif %}
+        {% if next %}<a class="btn btn-default" href="{{ next }}">Следующая страница</a>{% endif %}
+        {% if can_edit and review %}<a class="btn btn-default" href="{{ new_review }}">Перенести отзыв</a>{% endif %}
+      </section>
+      <section class="col-md-6" aria-label="Редактирование отзыва">
+        {% if review %}
+        <h2>#{{ review.review_id }} · {{ review.author_name|e }}</h2>
+        <p>{{ review.rating }} из 5 · {{ statuses[review.status]|e }}</p>
+        <p><strong>Согласие на публикацию</strong> · {% if review.consent_publish %}есть{% else %}отсутствует{% endif %}</p>
+        <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ review.text|e }}</p>
+        {% if source_url %}<p><a href="{{ source_url|e }}" rel="noreferrer">Оригинал отзыва · {{ sources[review.source]|e }}</a></p>{% endif %}
+        {% if video_url %}<p><a href="{{ video_url|e }}" rel="noreferrer">Видеоотзыв</a></p>{% endif %}
+        {% if photos %}
+        <p>{% for photo in photos %}<a href="{{ photo }}"><img src="{{ photo }}" alt="Фото {{ loop.index }}" width="90" loading="lazy"></a> {% endfor %}</p>
+        {% endif %}
+        {% if can_edit %}
+        <form action="{{ action }}" method="post">
+          <div class="form-group">
+            <label for="review-status">Статус</label>
+            <select class="form-control" id="review-status" name="status">
+              {% for key, label in statuses %}<option value="{{ key }}"{% if review.status == key %} selected{% endif %}>{{ label|e }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group"><label for="review-project">Номер проекта</label><input class="form-control" id="review-project" name="project_id" type="number" min="1" value="{{ review.project_id }}"></div>
+          <div class="form-group"><label for="review-lead">Номер заявки</label><input class="form-control" id="review-lead" name="lead_id" type="number" min="1" value="{{ review.lead_id }}"></div>
+          <div class="form-group"><label for="review-type">Номер товара — тип потолка</label><input class="form-control" id="review-type" name="ceiling_type_id" type="number" min="1" value="{{ review.ceiling_type_id }}"></div>
+          <div class="form-group"><label for="review-video">Ссылка на Rutube или VK Видео</label><input class="form-control" id="review-video" name="video_url" type="url" maxlength="255" value="{{ review.video_url|e }}"></div>
+          <div class="form-group"><label for="review-answer">Ответ компании</label><textarea class="form-control" id="review-answer" name="answer" rows="4" maxlength="3000">{{ review.answer|e }}</textarea></div>
+          <div class="checkbox"><label><input type="checkbox" name="schema_approved" value="1"{% if review.schema_approved %} checked{% endif %}> Подлинность подтверждена. Включить опубликованный отзыв в микроразметку</label></div>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </form>
+        {% elseif review.answer %}
+        <p><strong>Ответ компании</strong></p><p style="white-space: pre-wrap">{{ review.answer|e }}</p>
+        {% endif %}
+        {% elseif can_edit %}
+        <h2>Перенести отзыв с другой площадки</h2>
+        <form action="{{ action }}" method="post">
+          <div class="form-group"><label for="review-source">Источник</label><select class="form-control" id="review-source" name="source">
+            {% for key, label in sources %}{% if key != 'site' %}<option value="{{ key }}">{{ label|e }}</option>{% endif %}{% endfor %}
+          </select></div>
+          <div class="form-group"><label for="review-source-url">Ссылка на оригинал</label><input class="form-control" id="review-source-url" name="source_url" type="url" required maxlength="500"></div>
+          <div class="form-group"><label for="review-author">Имя автора</label><input class="form-control" id="review-author" name="author_name" required maxlength="100"></div>
+          <div class="form-group"><label for="review-rating">Оценка</label><input class="form-control" id="review-rating" name="rating" type="number" min="1" max="5" required></div>
+          <div class="form-group"><label for="review-date">Дата отзыва</label><input class="form-control" id="review-date" name="review_date" type="date" max="{{ today }}" required></div>
+          <div class="form-group"><label for="review-text">Текст</label><textarea class="form-control" id="review-text" name="text" rows="4" required maxlength="4000"></textarea></div>
+          <div class="checkbox"><label><input type="checkbox" name="consent_publish" value="1" required> Право на публикацию подтверждено</label></div>
+          <button type="submit" class="btn btn-primary">Добавить на модерацию</button>
+        </form>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{{ footer }}

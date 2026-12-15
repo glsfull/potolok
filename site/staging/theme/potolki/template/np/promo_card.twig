@@ -1,0 +1,9 @@
+<article class="np-promo-card">
+  {% if promo.image %}<img src="{{ promo.image|e }}" alt="" width="720" height="360" loading="lazy" decoding="async">{% endif %}
+  <div>
+    {% if heading %}<h2><a href="{{ promo.url|e }}">{{ promo.title|e }}</a></h2>{% endif %}
+    {% if promo.percent %}<p class="np-price">−{{ promo.percent|e }}%</p>{% endif %}
+    <p>До <time datetime="{{ promo.end|e }}">{{ promo.end_label|e }}</time> включительно</p>
+    <p class="np-promo-conditions">{{ (heading ? promo.summary : promo.conditions)|e }}</p>
+  </div>
+</article>

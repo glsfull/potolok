@@ -1,0 +1,40 @@
+{{ header }}
+<main class="container np-sec np-portfolio" id="content">
+  {% include 'potolki/template/np/project_breadcrumbs.twig' %}
+  <h1>Портфолио натяжных потолков</h1>
+  <div data-project-catalog>
+    {% if projects or filtered %}
+    <form class="np-project-filters" method="get" action="{{ catalog|e }}" aria-label="Фильтры портфолио" data-project-filter>
+      {% for key, label in filters %}
+        {% if choices[key] %}
+        <details>
+          <summary>{{ label|e }}{% if selected[key] %} ({{ selected[key]|length }}){% endif %}</summary>
+          <div class="np-project-filters__choices">
+            {% for choice in choices[key] %}
+              <label><input type="checkbox" name="{{ key|e }}[]" value="{{ choice.slug|e }}"{% if choice.slug in selected[key]|default([]) %} checked{% endif %}> {{ choice.name|e }}</label>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+      {% endfor %}
+      <button type="submit" class="np-btn np-btn--dark">Применить</button>
+      {% if filtered %}<a href="{{ catalog|e }}" data-project-replace>Сбросить</a>{% endif %}
+    </form>
+    {% endif %}
+    {% if projects %}
+      <section aria-label="Проекты">
+        <h2 class="sr-only">Проекты</h2>
+        {% include 'potolki/template/np/project_cards.twig' %}
+      </section>
+    {% else %}
+    <p>{% if filtered %}По выбранным параметрам проектов нет.{% else %}Здесь появятся опубликованные проекты.{% endif %}</p>
+    {% endif %}
+    <nav class="np-project-pages" aria-label="Страницы портфолио" data-project-pages>
+      {% if previous %}<a href="{{ previous|e }}" rel="prev" data-project-replace>Предыдущая</a>{% endif %}
+      {% if next %}<a class="np-btn np-btn--dark" href="{{ next|e }}" rel="next" data-project-more>Показать ещё</a>{% endif %}
+    </nav>
+    <p class="sr-only" role="status" data-project-status></p>
+  </div>
+</main>
+{% include 'potolki/template/np/seo.twig' %}
+{{ footer }}

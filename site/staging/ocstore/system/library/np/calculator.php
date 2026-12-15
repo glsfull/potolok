@@ -8,10 +8,15 @@ class Calculator {
 	const TIERS = array(100, 40, 25, 15, 5);
 
 	public static function pricing($db, $prefix) {
+		require_once __DIR__ . '/promo.php';
 		$pricing = array('currency' => 'RUB', 'canvas' => array());
-		$rows = $db->query("SELECT code, tier_min_area, group_code, title, price, material
+		$products = array();
+		$rows = $db->query("SELECT code, tier_min_area, group_code, title, price, material, product_id
 			FROM `" . $prefix . "np_calc_price` WHERE active = 1 ORDER BY tier_min_area DESC")->rows;
 		foreach ($rows as $row) {
+			if (!empty($row['product_id'])) {
+				$products[(int)$row['product_id']][] = $row['code'];
+			}
 			$code = explode('.', $row['code'], 2)[1] ?? '';
 			$price = (float)$row['price'];
 			$item = array('title' => $row['title']);
@@ -59,7 +64,8 @@ class Calculator {
 			$pricing['maxDiscountPercent'], $pricing['coefficients']['heightOver3m'])) {
 			throw new RuntimeException('Calculator prices are not installed');
 		}
-		return $pricing;
+		$promotions = Promo::forPricing(Promo::active($db, $prefix), $products);
+		return $promotions ? $pricing + compact('promotions') : $pricing;
 	}
 
 	public static function fromLead(array $post) {
@@ -74,6 +80,8 @@ class Calculator {
 				'spotLight' => self::field($post, 'calc_lights', 0, 0, 100),
 				'chandelier' => self::field($post, 'calc_chandeliers', 0, 0, 20),
 				'pipe' => self::field($post, 'calc_pipes', 0, 0, 40),
+				'lightLineM' => self::field($post, 'calc_light_line_m', 0, 0, 500),
+				'secondLevelM' => self::field($post, 'calc_second_level_m', 0, 0, 500),
 			),
 		);
 		if (($post['calc_perimeter'] ?? '') !== '' && ($post['calc_perimeter_estimated'] ?? '') !== '1') {
@@ -161,9 +169,27 @@ class Calculator {
 			$promo += self::number($percent);
 		}
 		self::number($promo, 0, $pricing['maxDiscountPercent']);
+		$profileCode = $input['profile'] ?? 'standard';
+		$codes = array('canvas.' . $input['canvas'], 'install.' . $canvas['material']);
+		if ($perimeter > 0) {
+			$codes[] = 'profile.' . $profileCode;
+			$codes[] = 'wall.' . ($input['wall'] ?? 'concrete');
+			if ($profile['needsInsert']) {
+				$codes[] = 'insert.' . ($input['insert'] ?? 'white');
+			}
+		}
+		foreach (array_keys(array_filter($items)) as $code) {
+			$codes[] = 'item.' . $code;
+		}
+		$promotions = array_values(array_filter($pricing['promotions'] ?? array(), static function ($record) use ($codes) {
+			return !$record['codes'] || array_intersect($record['codes'], $codes);
+		}));
+		$promo += array_sum(array_column($promotions, 'basisPoints')) / 100;
+		$promo = min($promo, $pricing['maxDiscountPercent'], 50);
 		$discount = self::round($subtotal * $promo / 100);
 		$minOrderApplied = $subtotal - $discount < $pricing['minOrder'];
 		$total = max($subtotal - $discount, $pricing['minOrder']);
-		return compact('total', 'subtotal', 'discount', 'minOrderApplied', 'tier', 'perimeter', 'perimeterEstimated', 'lines');
+		$result = compact('total', 'subtotal', 'discount', 'minOrderApplied', 'tier', 'perimeter', 'perimeterEstimated', 'lines');
+		return $promotions ? $result + compact('promotions') : $result;
 	}
 }

@@ -1,0 +1,56 @@
+{{ header }}
+<main class="container np-sec np-portfolio" id="content">
+  {% include 'potolki/template/np/project_breadcrumbs.twig' %}
+  <h1>{{ (project.h1 ?: project.title)|e }}</h1>
+  <dl class="np-project-facts">
+    {% if project.address_district or project.region %}<div><dt>Район</dt><dd>{{ (project.address_district ?: project.region)|e }}</dd></div>{% endif %}
+    {% if project.area_m2 %}<div><dt>Площадь</dt><dd>{{ project.area_m2|number_format(1, ',', ' ') }} м²</dd></div>{% endif %}
+    {% if project.price_total %}<div><dt>Стоимость</dt><dd>{{ project.price_total|number_format(0, ',', ' ') }} ₽</dd></div>{% endif %}
+    {% if project.duration_days %}<div><dt>Монтаж</dt><dd>{{ project.duration_days|e }} дн.</dd></div>{% endif %}
+  </dl>
+
+  {% if images %}
+  <section class="np-project-section" aria-labelledby="project-photos-title">
+    <h2 id="project-photos-title">Фотографии проекта</h2>
+    <div class="np-project-photos" data-project-gallery>
+      {% for photo in images %}
+      <figure>
+        <a href="{{ photo.url|e }}"><img src="{{ photo.url|e }}{% if not loop.first %}&amp;size=thumb{% endif %}" width="{{ photo.width|e }}" height="{{ photo.height|e }}" alt="{{ (photo.alt ?: photo.label)|e }}"{% if not loop.first %} loading="lazy"{% endif %} decoding="async"></a>
+        {% if photo.label %}<figcaption>{{ photo.label|e }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+    <dialog class="np-project-lightbox" data-project-lightbox aria-label="Фотографии проекта">
+      <figure><img alt=""><figcaption></figcaption></figure>
+      <div>
+        {% if images|length > 1 %}<button type="button" class="np-btn" data-project-photo-prev>Назад</button><button type="button" class="np-btn" data-project-photo-next>Вперёд</button>{% endif %}
+        <form method="dialog"><button type="submit" class="np-btn np-btn--dark">Закрыть</button></form>
+      </div>
+    </dialog>
+  </section>
+  {% endif %}
+  {% if video %}<p><a href="{{ video|e }}" rel="noopener">Смотреть видео проекта</a></p>{% endif %}
+
+  <div class="np-project-section np-project-text">
+    {% if project.task_text %}<section><h2>Задача</h2><p>{{ project.task_text|e }}</p></section>{% endif %}
+    {% if project.solution_text %}<section><h2>Решение</h2><p>{{ project.solution_text|e }}</p></section>{% endif %}
+    {% if project.materials %}<section><h2>Материалы</h2><p>{{ project.materials|e }}</p></section>{% endif %}
+    {% if estimate %}<section><h2>Смета</h2><p>{{ estimate|e }}</p></section>{% endif %}
+    <a class="np-btn np-btn--dark" href="{{ calc|e }}">Хочу так же</a>
+  </div>
+
+  {% if reviews %}
+  <section class="np-project-section">
+    <h2>Отзывы о проекте</h2>
+    {% for review in reviews %}<blockquote><p>{{ review.text|e }}</p><cite>{{ review.author_name|e }} · {{ review.rating|e }} из 5</cite></blockquote>{% endfor %}
+  </section>
+  {% endif %}
+  {% if projects %}
+  <section class="np-project-section">
+    <h2>Похожие проекты</h2>
+    {% include 'potolki/template/np/project_cards.twig' %}
+  </section>
+  {% endif %}
+</main>
+{% include 'potolki/template/np/seo.twig' %}
+{{ footer }}

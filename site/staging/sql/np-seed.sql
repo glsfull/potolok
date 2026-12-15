@@ -36,6 +36,7 @@ SET @pipeline_service = (SELECT `pipeline_id` FROM `oc_np_crm_pipeline` WHERE `c
 INSERT INTO `oc_np_crm_stage`
   (`pipeline_id`, `code`, `name`, `sort`, `color`, `sla_hours`, `required_fields`, `is_won`, `is_lost`) VALUES
   (@pipeline_b2c, 'new',               'Новая',            10, '#2196F3', 0.25, NULL,                                            0, 0),
+  (@pipeline_b2c, 'in_work',           'В работе',         15, '#1976D2', NULL, NULL,                                            0, 0),
   (@pipeline_b2c, 'contacted',         'Связались',        20, '#03A9F4', 24,   '["address","area_m2","measure_dates"]',         0, 0),
   (@pipeline_b2c, 'measure_scheduled', 'Замер назначен',   30, '#00BCD4', NULL, '["measure_at","measurer_id"]',                  0, 0),
   (@pipeline_b2c, 'measure_done',      'Замер выполнен',   40, '#009688', 24,   '["photos","area_m2","calc_payload"]',           0, 0),
@@ -52,6 +53,7 @@ ON DUPLICATE KEY UPDATE `stage_id` = `stage_id`;
 INSERT INTO `oc_np_crm_stage`
   (`pipeline_id`, `code`, `name`, `sort`, `color`, `sla_hours`, `required_fields`, `is_won`, `is_lost`) VALUES
   (@pipeline_b2b, 'new',           'Новая',                 10, '#2196F3', 0.5,  NULL,                                                 0, 0),
+  (@pipeline_b2b, 'in_work',       'В работе',              15, '#1976D2', NULL, NULL,                                                 0, 0),
   (@pipeline_b2b, 'qualification', 'Квалификация',          20, '#03A9F4', 24,   '["company_id","segment","address","area_m2","deadline","vat"]', 0, 0),
   (@pipeline_b2b, 'visit',         'Выезд / ТЗ',            30, '#00BCD4', NULL, '["measure_at|file:tz"]',                             0, 0),
   (@pipeline_b2b, 'offer_sent',    'КП отправлено',         40, '#009688', 72,   '["document:offer"]',                                 0, 0),
@@ -67,6 +69,7 @@ ON DUPLICATE KEY UPDATE `stage_id` = `stage_id`;
 INSERT INTO `oc_np_crm_stage`
   (`pipeline_id`, `code`, `name`, `sort`, `color`, `sla_hours`, `required_fields`, `is_won`, `is_lost`) VALUES
   (@pipeline_service, 'request',  'Обращение', 10, '#FF7043', 1,    '["service_type"]',                    0, 0),
+  (@pipeline_service, 'in_work',  'В работе',  15, '#1976D2', NULL, NULL,                                 0, 0),
   (@pipeline_service, 'visit',    'Выезд',     20, '#FFA726', NULL, '["measure_at","measurer_id"]',        0, 0),
   (@pipeline_service, 'resolved', 'Решено',    30, '#43A047', NULL, '["resolution","warranty","amount"]',  1, 0)
 ON DUPLICATE KEY UPDATE `stage_id` = `stage_id`;

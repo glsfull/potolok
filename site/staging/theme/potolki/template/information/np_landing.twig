@@ -1,0 +1,42 @@
+{{ header }}
+{% set ph = 'catalog/view/theme/potolki/image/photo/' %}
+{% set info = 'index.php?route=information/information&amp;information_id=' %}
+<main id="content" class="np-page np-landing">
+  <div class="container">
+    <ul class="breadcrumb"><li><a href="{{ home|e }}">Главная</a></li><li>{{ page.title|e }}</li></ul>
+    <div class="np-page__head"><h1>{{ page.h1|e }}</h1><p class="lead">{{ page.intro|e }}</p></div>
+  </div>
+  {% for block in blocks %}
+    {% if block.type == 'calculator' %}
+      {% include 'potolki/template/np/calculator.twig' %}
+    {% elseif block.type == 'reviews' %}
+      {% include 'potolki/template/np/reviews_featured.twig' with {review_section_class: 'np-sec', review_section_title: 'Отзывы клиентов'} %}
+    {% else %}
+    <div class="container np-landing__block">
+      {% if block.type == 'text' %}
+        {% for row in block.rows %}<p>{{ row[0]|e }}</p>{% endfor %}
+      {% elseif block.type == 'table' %}
+        <h2>Стоимость работ</h2>
+        <table class="table table-striped"><thead><tr><th>Работа</th><th>Цена</th></tr></thead><tbody>
+          {% for row in block.rows %}<tr><th scope="row">{{ row[0]|e }}</th><td>{{ row[1]|e }}</td></tr>{% endfor %}
+        </tbody></table>
+      {% elseif block.type == 'faq' %}
+        <h2>Частые вопросы</h2>
+        {% for row in block.rows %}<details><summary>{{ row[0]|e }}</summary><p>{{ row[1]|e }}</p></details>{% endfor %}
+      {% elseif block.type == 'gallery' %}
+        <div class="np-landing__photos">
+          {% for row in block.rows %}<figure><img src="{{ ph }}{{ row[0]|e }}" alt="{{ row[1]|e }}" loading="lazy"><figcaption>{{ row[1]|e }}</figcaption></figure>{% endfor %}
+        </div>
+      {% elseif block.type == 'form' %}
+        <h2>Записаться на замер</h2>
+        {% include 'potolki/template/np/lead_form.twig' with {uid: 'landing', form_id: 'zamer', submit: 'Вызвать замерщика', variant: 'light'} %}
+      {% elseif block.type == 'links' %}
+        <h2>Смотрите также</h2>
+        <ul>{% for row in block.rows %}<li><a href="{{ home|e }}{{ row[0]|slice(1)|e }}">{{ row[1]|e }}</a></li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+</main>
+{% include 'potolki/template/np/seo.twig' %}
+{{ footer }}

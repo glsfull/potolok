@@ -42,12 +42,27 @@ test('рабочая 3D-сцена публикуется отдельно, со
   const dest = join(w.home, 'potolok-v-razreze');
   const html = read(join(dest, 'index.html'));
   assert.match(html, /<body data-storefront>/);
+  assert.match(html, /<head>\s*<script>[^<]+get\('embedded'\) === '1'[^<]+classList\.add\('is-embedded'\);<\/script>/);
+  assert.match(html, /<style>\.is-embedded \.hero \{ display: none; \}<\/style>/);
+  const critical = html.split('<link rel="stylesheet"')[0];
+  assert.match(critical, /\.is-embedded body \{ margin: 0;/);
+  assert.match(critical, /\.is-embedded \.c3d__stage \{[^}]*height: 100vh;/);
   assert.doesNotMatch(html, /Прототип|\/prototip\//);
   const script = html.match(/src="(scene\/app\.mjs)\?v=[0-9a-f]{10}"/)?.[1];
   assert.ok(script);
   const app = read(join(dest, script));
   assert.match(app, /index\.php\?route=common\/home#calc/);
   assert.match(app, /index\.php\?route=common\/home#zamer/);
+  assert.match(app, /room-worker\.mjs\?v=[0-9a-f]{10}/);
+  const worker = read(join(dest, 'scene/room-worker.mjs'));
+  assert.match(worker, /room3d\.mjs\?v=[0-9a-f]{10}/);
+  // Worker modules cannot use the page's import map.
+  for (const file of ['room3d.mjs', ...['geometries/RoundedBoxGeometry', 'objects/Reflector',
+    'environments/RoomEnvironment'].map(name => 'vendor/three/examples/jsm/' + name + '.js')]) {
+    const source = read(join(dest, 'scene', file));
+    assert.doesNotMatch(source, /^(?:import .*|\}) from 'three(?:\/[^']*)?';/m);
+    assert.match(source, /from '[.\/a-z]+build\/three\.module\.min\.js'/);
+  }
   const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
   for (const dep of Object.values(map)) assert.ok(existsSync(join(dest, dep)), dep);
   assert.ok(existsSync(join(dest, 'calculator/calculator.mjs')));

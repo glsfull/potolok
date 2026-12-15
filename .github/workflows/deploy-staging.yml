@@ -16,6 +16,7 @@ on:
       - 'site/staging/theme/**'
       - 'site/staging/ocstore/**'
       - 'site/staging/sql/**'
+      - 'docs/appendix/semantic-core-full.csv'
       - 'site/staging/deploy.sh'
       - 'site/staging/server/lead-worker.php'
       - 'site/production/build-scene.mjs'

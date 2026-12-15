@@ -11,7 +11,14 @@
 <form class="np-form ym-hide-content{% if variant is defined %} np-form--{{ variant }}{% endif %}" action="index.php?route=api/np/lead" method="post" data-np-lead novalidate>
   <input type="hidden" name="form_id" value="{{ form_id|default('zamer') }}">
   <input type="hidden" name="ts" value="">
-  <input type="hidden" name="page_url" value="">
+  <input type="hidden" name="page_url" value="{{ page_url|default('')|e }}">
+  {% if form_id == 'metro_zamer' %}
+  <input type="hidden" name="metro_station_id" value="{{ station_id|e }}">
+  <div class="np-form__field">
+    <label for="np-{{ uid }}-time">Удобное время <span class="np-opt">— по желанию</span></label>
+    <input id="np-{{ uid }}-time" class="np-input" name="preferred_time" maxlength="64">
+  </div>
+  {% endif %}
   {% if form_id == 'calc' %}
   <input type="hidden" name="calc_type" value="">
   <input type="hidden" name="calc_profile" value="">
@@ -22,6 +29,8 @@
   <input type="hidden" name="calc_perimeter_estimated" value="">
   <input type="hidden" name="calc_corners" value="">
   <input type="hidden" name="calc_lights" value="">
+  <input type="hidden" name="calc_light_line_m" value="">
+  <input type="hidden" name="calc_second_level_m" value="">
   <input type="hidden" name="calc_chandeliers" value="">
   <input type="hidden" name="calc_pipes" value="">
   <input type="hidden" name="calc_estimate" value="">
@@ -49,5 +58,5 @@
   </div>
   <button class="np-btn np-btn--cta np-btn--block" type="submit"><span>{{ submit|default('Отправить заявку') }}</span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <p class="np-form__status" role="status" aria-live="polite"></p>
-  <p class="np-form__note">Перезвоним в рабочее время: Пн–Пт 9:00–18:00. Замер — бесплатно.</p>
+  <p class="np-form__note">Перезвоним в рабочее время. Замер — бесплатно.</p>
 </form>

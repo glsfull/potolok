@@ -78,22 +78,27 @@ async function loadStorefrontScene() {
     clearTimeout(deadline);
   }
 }
-const hasWebgl = () => {
+const getWebgl = () => {
   try {
-    return Boolean(document.createElement('canvas').getContext('webgl2'));
+    return document.createElement('canvas').getContext('webgl2', {
+      alpha: false, antialias: false, powerPreference: 'high-performance',
+    });
   } catch {
-    return false;
+    return null;
   }
 };
 const mode = params.get('mode');
 // Фото-режим — по умолчанию, когда у шагов есть фото (validateConfig требует фото у всех шагов или ни у одного).
 const photoMode = !posterStep && !mode && cfg.steps.every((s) => s.photo);
-const reason = posterStep || photoMode ? null : fallbackReason({
+const baseFallback = posterStep || photoMode ? null : fallbackReason({
   forced2d: mode === '2d',
-  supports3d: hasWebgl(),
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   deviceMemory: navigator.deviceMemory,
 });
+const workerMode = storefront && innerWidth <= 760 && typeof Worker !== 'undefined'
+  && typeof OffscreenCanvas !== 'undefined' && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function';
+let webgl = posterStep || photoMode || baseFallback || workerMode ? null : getWebgl();
+const reason = baseFallback || (!posterStep && !photoMode && !workerMode && !webgl ? 'no-3d' : null);
 
 let lastFocused = null;
 let selectedPoint = entryPoint;
@@ -131,14 +136,21 @@ function hotspotButtons(h, positions = [[h.left, h.top], ...(h.copies || [])]) {
     return b;
   });
 }
-function placeButton(b, pt) {
-  const on = pt && pt.visible;
-  b.classList.toggle('is-off', !on);
-  b.tabIndex = on ? 0 : -1;
-  b.setAttribute('aria-hidden', on ? 'false' : 'true');
+function placeButton(b, pt, view) {
+  const on = Boolean(pt?.visible);
+  const hidden = String(!on);
+  if (b.getAttribute('aria-hidden') !== hidden) {
+    b.classList.toggle('is-off', !on);
+    b.tabIndex = on ? 0 : -1;
+    b.setAttribute('aria-hidden', hidden);
+  }
   if (!on) return;
-  b.style.left = `${pt.left}%`;
-  b.style.top = `${pt.top}%`;
+  if (view) {
+    b.style.transform = `translate(${pt.left * view.width / 100}px, ${pt.top * view.height / 100}px)`;
+  } else {
+    b.style.left = `${pt.left}%`;
+    b.style.top = `${pt.top}%`;
+  }
   b.style.zIndex = String(1000 - Math.round((pt.depth || 0) * 100));
   b.classList.toggle('is-left', pt.left > 70); // подпись не уходит за правый край
 }
@@ -169,6 +181,26 @@ function closeCard() {
 }
 $('cardClose').addEventListener('click', closeCard);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('card').hidden) closeCard(); });
+
+function addPointList(card) {
+  const list = el('details', 'step__more');
+  list.append(el('summary'), el('ul', 'step__chips'));
+  card.querySelector('.step__card > p:not(.step__no)').after(list);
+  return list;
+}
+
+function showPointList(list, points, label) {
+  list.hidden = !points.length;
+  list.querySelector('summary').textContent = `${label} (${points.length})`;
+  list.querySelector('ul').replaceChildren(...points.map((point) => {
+    const item = el('li');
+    const button = el('button', `chip chip--${point.kind}`, { type: 'button', 'data-code': point.code });
+    button.textContent = point.title;
+    button.addEventListener('click', () => openCard(point, button));
+    item.append(button);
+    return item;
+  }));
+}
 
 // ---------- Тексты шагов (обычный HTML — индексируется) ----------
 const stepsBox = $('steps');
@@ -223,21 +255,30 @@ function scrollToEntryStep(section) {
   const run = section.offsetHeight - innerHeight;
   scrollTo({ top: section.offsetTop + (run * (k + 0.5)) / cfg.steps.length, behavior: 'instant' });
 }
-/** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — в каждом кадре. */
-function watchScroll(section, { onStep, onProgress = () => {} }) {
+/** Шаг по прокрутке, только когда секция на экране; onStep(i) — при смене шага, onProgress(p) — при изменении прокрутки. */
+function watchScroll(section, { onStep, onProgress = () => {}, onVisibility = () => {} }) {
   const n = cfg.steps.length;
   let current = -1;
+  let progress;
   const update = () => {
     const rect = section.getBoundingClientRect();
     const p = scrollProgress(rect.top, rect.height, innerHeight);
-    onProgress(p);
+    if (p !== progress) {
+      progress = p;
+      onProgress(p);
+    }
     const i = stepIndex(p, n);
     if (i === current) return;
     current = i;
     document.documentElement.dataset.step = cfg.steps[i].id; // для автотестов и скриншотов
-    stepNodes.forEach((node, k) => node.classList.toggle('is-active', k === i));
+    stepNodes.forEach((node, k) => {
+      node.classList.toggle('is-active', k === i);
+      node.inert = k !== i;
+    });
     dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
-    $('textures').classList.toggle('is-visible', cfg.steps[i].id === 'canvas');
+    const showTextures = cfg.steps[i].id === 'canvas';
+    $('textures').classList.toggle('is-visible', showTextures);
+    $('textures').inert = !showTextures;
     onStep(i);
     tracker.step(i, n);
   };
@@ -248,7 +289,11 @@ function watchScroll(section, { onStep, onProgress = () => {} }) {
     requestAnimationFrame(() => { queued = false; update(); });
   };
   let visible = false;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) onScroll(); }).observe(section);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    onVisibility(visible);
+    if (visible) onScroll();
+  }).observe(section);
   addEventListener('scroll', () => { if (visible) onScroll(); }, { passive: true });
   return { update, onScroll, current: () => current };
 }
@@ -281,9 +326,7 @@ function startPhoto() {
 
     // Карточка шага: список точек вне кадра и — для узлов в разрезе — ссылка на 3D-схему.
     const card = stepNodes[i].querySelector('.step__card');
-    const more = el('details', 'step__more');
-    more.innerHTML = '<summary></summary><ul class="step__chips"></ul>';
-    card.querySelector('.step__card > p:not(.step__no)').after(more);
+    const more = addPointList(card);
     if (sectionOfStep(s)) {
       const a = el('a', 'step__scheme', { href: `?mode=3d#step-${s.id}` });
       a.innerHTML = `<img src="${posterUrl(s.id)}" width="96" height="60" alt="" loading="lazy" decoding="async"><span>Узел в разрезе — <b>3D-схема</b></span>`;
@@ -328,17 +371,7 @@ function startPhoto() {
         buttons.forEach((b, k) => placeButton(b, pts[k]));
         if (!pts.some((pt) => pt.visible)) off.push(h);
       }
-      const list = [...off, ...L.rest];
-      L.more.hidden = !list.length;
-      L.more.querySelector('summary').textContent = `Ещё на этом шаге (${list.length})`;
-      L.more.querySelector('ul').replaceChildren(...list.map((h) => {
-        const li = el('li');
-        const b = el('button', `chip chip--${h.kind}`, { type: 'button', 'data-code': h.code });
-        b.textContent = h.title;
-        b.addEventListener('click', () => openCard(h, b));
-        li.append(b);
-        return li;
-      }));
+      showPointList(L.more, [...off, ...L.rest], 'Ещё на этом шаге');
     }
   };
 
@@ -377,7 +410,9 @@ function start2d(why) {
     const cam = stepCamera(s);
     const view = { fov: cam.fov, aspect: POSTER_ASPECT, shiftX: 0, shiftY: 0 };
     const pose = cameraPose(cam);
-    for (const h of hotspotsForStep(cfg, s.id)) {
+    const points = hotspotsForStep(cfg, s.id);
+    showPointList(addPointList(node.querySelector('.step__card')), points, 'Все точки шага');
+    for (const h of points) {
       const pts = hotspotPoints(cfg.room, h, cam.explode);
       hotspotButtons(h).forEach((b, k) => {
         placeButton(b, projectPoint(pose, view, pts[k]));
@@ -391,6 +426,51 @@ function start2d(why) {
 }
 
 // ---------- 3D-вариант ----------
+async function createWorkerRoom(viewport, onFrame, onMoving) {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  const size = () => [viewport.clientWidth, viewport.clientHeight];
+  [canvas.width, canvas.height] = size();
+  const surface = canvas.transferControlToOffscreen();
+  const worker = new Worker(new URL('./room-worker.mjs', import.meta.url), { type: 'module' });
+  let view;
+  let painted;
+  const firstFrame = new Promise(resolve => { painted = resolve; });
+  try {
+    await new Promise((resolve, reject) => {
+      worker.onerror = reject;
+      worker.onmessage = ({ data }) => {
+        if (data.unavailable) reject(new Error('Worker unavailable'));
+        if (data.ready) resolve();
+        if (data.view) {
+          view = data.view;
+          onFrame(view);
+          painted();
+        }
+        if ('moving' in data) onMoving(data.moving);
+      };
+      worker.postMessage({ init: true, canvas: surface, cfg, size: size() }, [surface]);
+    });
+  } catch (error) {
+    worker.terminate();
+    throw error;
+  }
+  worker.onerror = () => {
+    worker.terminate();
+    const fallback = new URL(location.href);
+    fallback.searchParams.set('mode', '2d');
+    location.replace(fallback);
+  };
+  canvas.dataset.renderer = 'worker';
+  viewport.append(canvas);
+  const call = method => (...args) => worker.postMessage({ method, args });
+  return {
+    firstFrame, get view() { return view; },
+    setActive: call('setActive'), setLayout: call('setLayout'), setTarget: call('setTarget'),
+    setTexture: call('setTexture'), resize: () => call('resize')(size()),
+  };
+}
+
 async function start3d() {
   const section = $('ceiling3d');
   const viewport = $('viewport');
@@ -404,6 +484,7 @@ async function start3d() {
   const buttons = new Map(); // code → { h, list }
   for (const h of cfg.hotspots) {
     const list = hotspotButtons(h);
+    for (const button of list) placeButton(button, null);
     layer.append(...list);
     buttons.set(h.code, { h, list });
   }
@@ -412,28 +493,44 @@ async function start3d() {
     for (const { h, list } of buttons.values()) {
       const on = active.has(h.code);
       const pts = on ? hotspotPoints(cfg.room, h, view.explode) : [];
-      list.forEach((b, k) => placeButton(b, on ? projectPoint(view.pose, view, pts[k]) : null));
+      list.forEach((b, k) => placeButton(b, on ? projectPoint(view.pose, view, pts[k]) : null, view));
     }
   };
 
-  let mod;
+  const onMoving = moving => { document.documentElement.dataset.moving = String(moving); };
+  if (workerMode) {
+    try {
+      room = await createWorkerRoom(viewport, onFrame, onMoving);
+    } catch {
+      webgl = getWebgl();
+    }
+  }
   try {
-    mod = await import('./room3d.mjs');
-    room = mod.createRoom3d(viewport, cfg, {
-      onFrame,
-      onMoving: (m) => { document.documentElement.dataset.moving = String(m); }, // для автотестов и скриншотов
-      maxPixelRatio: innerWidth <= 760 ? 1.5 : 1.75,
-    });
+    if (!room) {
+      if (!webgl) throw new Error('WebGL unavailable');
+      const { createRoom3d } = await import('./room3d.mjs');
+      const mobile = innerWidth <= 760;
+      const compact = storefront && mobile;
+      room = await createRoom3d(viewport, cfg, {
+        context: webgl, compact, onFrame, onMoving,
+        maxPixelRatio: compact ? 1 : mobile ? 1.5 : 1.75,
+      });
+    }
   } catch (err) {
     console.warn('3D-сцена недоступна, показываем 2D:', err);
     room = null;
+    webgl?.getExtension('WEBGL_lose_context')?.loseContext();
     viewport.querySelector('canvas')?.remove();
     layer.replaceChildren();
     poster.hidden = true;
-    start2d('load-error');
+    start2d(webgl ? 'load-error' : 'no-3d');
     return;
   }
   room.setTexture(texture);
+  cfg.steps.forEach((step, index) => {
+    const card = stepNodes[index].querySelector('.step__card');
+    showPointList(addPointList(card), hotspotsForStep(cfg, step.id), 'Все точки шага');
+  });
 
   // Сдвиг кадра: на компьютере сцена смещается вправо от карточки шага, на телефоне — вверх над ней.
   const layout = () => {
@@ -449,18 +546,26 @@ async function start3d() {
 
   // Рендер только когда секция на экране и камера движется: в покое requestAnimationFrame не крутится.
   let immediate = true;
+  let visible = true;
+  const syncRendering = () => room.setActive(visible && !document.hidden);
   const scroll = watchScroll(section, {
     onProgress: (p) => { room.setTarget(cameraAt(cfg.steps, p), immediate); },
+    onVisibility: (onscreen) => {
+      visible = onscreen;
+      syncRendering();
+    },
     onStep: (i) => {
       active = new Set(hotspotsForStep(cfg, cfg.steps[i].id).map((h) => h.code));
       if (room.view) onFrame(room.view);
     },
   });
+  document.addEventListener('visibilitychange', syncRendering);
   addEventListener('resize', () => { room.resize(); layout(); scroll.onScroll(); });
   layout();
   scrollToEntryStep(section);
   scroll.update();
   immediate = false;
+  if (room.firstFrame) await room.firstFrame;
   viewport.classList.add('is-ready');
   document.documentElement.dataset.mode = '3d';
   poster.hidden = true;
@@ -470,7 +575,7 @@ async function start3d() {
 async function makePoster(step) {
   document.documentElement.classList.add('is-poster');
   const { createRoom3d } = await import('./room3d.mjs');
-  const r = createRoom3d($('viewport'), cfg, { size: [1280, 800] });
+  const r = await createRoom3d($('viewport'), cfg, { size: [1280, 800] });
   r.setTexture(params.get('texture') || 'matte');
   r.setTarget(stepCamera(step), true);
   window.__poster = r.snapshot('image/webp', 0.82);

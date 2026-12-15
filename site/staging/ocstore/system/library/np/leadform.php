@@ -13,6 +13,7 @@ class NpLeadForm {
 	const FORMS = array(
 		'callback' => 'callback', // «Перезвоните мне» в шапке
 		'zamer'    => 'zamer',    // «Вызвать замерщика»
+		'metro_zamer' => 'zamer', // «Замер у станции метро»
 		'calc'     => 'calc',     // калькулятор на главной
 		'question' => 'question', // «Задать вопрос», FAQ
 		'contact'  => 'question', // страница «Контакты»
@@ -21,7 +22,8 @@ class NpLeadForm {
 	);
 
 	// Поля калькулятора, которые сохраняются в calc_payload: только числа и коды из списка.
-	const CALC_NUMBERS = array('area' => 500, 'perimeter' => 400, 'corners' => 40, 'pipes' => 40, 'lights' => 100, 'chandeliers' => 20, 'estimate' => 10000000);
+	const CALC_NUMBERS = array('area' => 500, 'perimeter' => 400, 'corners' => 40, 'pipes' => 40, 'lights' => 100,
+		'chandeliers' => 20, 'light_line_m' => 500, 'second_level_m' => 500, 'estimate' => 10000000);
 	const CALC_CODES = array('type' => '/^[a-z0-9_]{1,32}$/', 'profile' => '/^[a-z0-9_]{1,32}$/');
 	const CALC_WALLS = array(
 		'concrete' => 'Бетон / кирпич',

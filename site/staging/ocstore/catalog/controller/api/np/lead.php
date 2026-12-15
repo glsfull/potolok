@@ -5,6 +5,7 @@
 // Ответ JSON при «Accept: application/json»; без JS — 303 на «Спасибо» (api/np/lead/thanks).
 // IP не хранится: только HMAC-SHA256 с солью из настроек (np_lead_salt), как в ТЗ 2.2.6.
 use Np\NpLeadNotification;
+use Np\CrmSchedule;
 
 class ControllerApiNpLead extends Controller {
 	const PER_10_MIN = 3;
@@ -40,14 +41,15 @@ class ControllerApiNpLead extends Controller {
 
 		if (in_array('honeypot', $check['spam'], true)) {
 			// Бот: «успех» без сохранения и письма.
-			return $this->reply(200, array('ok' => true, 'message' => 'Спасибо! Перезвоним в рабочее время.'), $wantsJson);
+			return $this->reply(200, array('ok' => true, 'message' => $this->acknowledgement()), $wantsJson);
 		}
 		if (!$check['ok']) {
 			return $this->reply(422, array('ok' => false, 'errors' => $check['errors'], 'message' => 'Проверьте поля формы.'), $wantsJson);
 		}
 
 		$queued = (bool)$this->config->get('np_lead_queue_status');
-		if ($queued) {
+		$metro = $lead['form_id'] === 'metro_zamer';
+		if ($queued || $metro) {
 			try {
 				$lead = $this->prepareQueuedLead($lead, $input);
 			} catch (DomainException $e) {
@@ -56,6 +58,10 @@ class ControllerApiNpLead extends Controller {
 				$this->log->write('np lead: server estimate unavailable');
 				return $this->reply(500, array('ok' => false, 'message' => 'Не удалось рассчитать стоимость. Позвоните нам, пожалуйста.'), $wantsJson);
 			}
+		}
+		if ($metro && $lead['metro_station_id'] === null) {
+			return $this->reply(422, array('ok' => false, 'errors' => array('metro_station_id' => 'Выберите станцию.'),
+				'message' => 'Выберите станцию и повторите отправку.'), $wantsJson);
 		}
 
 		$ip = isset($server['REMOTE_ADDR']) ? $server['REMOTE_ADDR'] : '';
@@ -79,9 +85,12 @@ class ControllerApiNpLead extends Controller {
 			$this->log->write('np lead: save failed');
 		}
 		if ($queued) {
+			if ($id !== null && !$check['spam']) {
+				$this->kickDelivery((int)$id, $lead['type']);
+			}
 			return $id === null
 				? $this->reply(500, array('ok' => false, 'message' => 'Не получилось сохранить заявку. Позвоните нам, пожалуйста.'), $wantsJson)
-				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
+				: $this->reply(200, array('ok' => true, 'id' => $id, 'message' => $this->acknowledgement()), $wantsJson);
 		}
 
 		$emailSent = false;
@@ -96,15 +105,25 @@ class ControllerApiNpLead extends Controller {
 			return $this->reply(500, array('ok' => false, 'message' => 'Не получилось отправить заявку. Позвоните нам, пожалуйста.'), $wantsJson);
 		}
 
-		return $this->reply(200, array('ok' => true, 'id' => $id, 'message' => 'Спасибо! Заявка принята — перезвоним в рабочее время.'), $wantsJson);
+		return $this->reply(200, array('ok' => true, 'id' => $id, 'message' => $this->acknowledgement()), $wantsJson);
 	}
 
 	// GET api/np/lead/thanks — страница «Спасибо» для формы без JS (после 303).
 	public function thanks() {
 		$this->document->setTitle('Заявка принята — Натяжные потолки');
-		$this->document->setDescription('Заявка принята. Перезвоним в рабочее время и договоримся о замере.');
+		$this->document->setDescription('Заявка принята. Перезвоним в рабочее время.');
+		$this->response->addHeader('Cache-Control: no-store');
 		$this->response->addHeader('X-Robots-Tag: noindex');
-		return $this->page(200, array('ok' => true, 'message' => 'Заявка принята — перезвоним в рабочее время и договоримся о бесплатном замере.'));
+		return $this->page(200, array('ok' => true, 'message' => $this->callbackMessage()));
+	}
+
+	private function acknowledgement(): string {
+		return 'Спасибо! Заявка принята. ' . $this->callbackMessage();
+	}
+
+	private function callbackMessage(): string {
+		require_once DIR_SYSTEM . 'library/np/crmschedule.php';
+		return CrmSchedule::callbackMessage(time(), CrmSchedule::hours($this->config));
 	}
 
 	private function reply($status, array $body, $wantsJson) {
@@ -189,6 +208,9 @@ class ControllerApiNpLead extends Controller {
 				$extra[] = $field . ' = ' . $s($lead[$field]) . ',';
 			}
 		}
+		if (!empty($lead['quote']['estimate']['promotions'])) {
+			$extra[] = 'promo_id = ' . (int)$lead['quote']['estimate']['promotions'][0]['id'] . ',';
+		}
 		$agent = isset($server['HTTP_USER_AGENT']) ? substr(NpLeadForm::clean($server['HTTP_USER_AGENT']), 0, 512) : null;
 		$db->query("INSERT INTO `" . DB_PREFIX . "np_lead` SET
 			uuid = " . $s(NpLeadForm::uuid()) . ",
@@ -235,9 +257,10 @@ class ControllerApiNpLead extends Controller {
 		$lead['email'] = filter_var($post['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: null;
 		$area = $post['area_m2'] ?? '';
 		$lead['area_m2'] = is_numeric($area) && $area > 0 && $area <= 999999 ? (float)$area : null;
-		$metroId = (int)($post['metro_station_id'] ?? 0);
+		$station = $post['metro_station_id'] ?? '';
+		$metroId = ctype_digit($station) ? (int)$station : 0;
 		$lead['metro_station_id'] = $metroId > 0 && $this->db->query("SELECT station_id FROM `" . DB_PREFIX
-			. "np_metro_station` WHERE station_id = " . $metroId)->num_rows ? $metroId : null;
+			. "np_metro_station` WHERE active = 1 AND station_id = " . $metroId)->num_rows ? $metroId : null;
 		return $lead;
 	}
 
@@ -247,7 +270,7 @@ class ControllerApiNpLead extends Controller {
 		try {
 			$id = $this->save($lead, $spam, $ipHash, $server);
 			if (!$spam) {
-				(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->enqueue($id);
+				(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->enqueue($id, $lead['type']);
 			}
 			$this->db->query('COMMIT');
 			return $id;
@@ -257,17 +280,60 @@ class ControllerApiNpLead extends Controller {
 		}
 	}
 
+	private function kickDelivery(int $id, string $type): void {
+		if (PHP_SAPI === 'cli') {
+			return;
+		}
+		$email = NpLeadNotification::emailEnabled($this->config) && NpLeadNotification::emailRecipients($this->config);
+		$telegram = (int)$this->config->get('np_lead_telegram_status') && NpLeadNotification::telegramRecipients($this->config, $type);
+		if (!$email && !$telegram) {
+			return;
+		}
+		register_shutdown_function(function () use ($id) {
+			ignore_user_abort(true);
+			try {
+				if (function_exists('fastcgi_finish_request') && fastcgi_finish_request()) {
+					(new \Np\LeadQueue($this->db, DB_PREFIX, $this->config))->run(24, $id);
+					return;
+				}
+				$php = PHP_BINDIR . '/php';
+				$worker = realpath(DIR_STORAGE . 'np-lead-worker.php');
+				$root = realpath(dirname(rtrim(DIR_APPLICATION, '/')));
+				if (!function_exists('proc_open') || !$worker || !$root || !is_readable($worker)
+					|| !is_executable($php) || strpos($worker, $root . '/') === 0) {
+					return;
+				}
+				// Apache mod_php has no FastCGI shutdown hook. Only fixed paths and the saved ID reach the worker.
+				$background = @proc_open(array('/bin/sh', '-c', '"$@" </dev/null >/dev/null 2>&1 &',
+					'np-lead-worker', $php, $worker, $root, (string)$id), array(), $pipes, $root);
+				if (is_resource($background)) {
+					proc_close($background);
+				}
+			} catch (Throwable $e) {
+				$this->log->write('np lead: delivery deferred to scheduler');
+			}
+		});
+	}
+
 	private function notifyEmail(array $lead, $id) {
-		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
-		try {
-			NpLeadNotification::email($this->config, $letter);
-		} catch (Throwable $e) {
-			$this->log->write('np lead: mail failed: ' . $e->getMessage());
-			$this->deliveryEvent($id, 'email', false, $e->getMessage());
+		if (!NpLeadNotification::emailEnabled($this->config)) {
 			return false;
 		}
-		$this->deliveryEvent($id, 'email', true);
-		return true;
+		$letter = NpLeadForm::mail($lead, $id === null ? 'без номера' : $id, $this->siteName());
+		$letter = NpLeadNotification::emailLetter($this->config, $letter);
+		$sent = false;
+		foreach (NpLeadNotification::emailRecipients($this->config, true) as $recipient) {
+			try {
+				NpLeadNotification::email($this->config, $letter, $recipient);
+				$this->deliveryEvent($id, 'email', true);
+				$sent = true;
+			} catch (Throwable $e) {
+				$this->log->write('np lead: mail failed');
+				$error = $e->getMessage() === 'PHP mail did not accept the message' ? $e->getMessage() : 'Delivery failed';
+				$this->deliveryEvent($id, 'email', false, $error);
+			}
+		}
+		return $sent;
 	}
 
 	private function notifyTelegram(array $lead, $id) {
@@ -283,15 +349,18 @@ class ControllerApiNpLead extends Controller {
 		if ($lead['calc']) {
 			$text .= "\nРасчёт: " . json_encode($lead['calc'], JSON_UNESCAPED_UNICODE);
 		}
-		try {
-			NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone']);
-			$ok = true;
-		} catch (Throwable $e) {
-			$this->log->write('np lead: Telegram failed: ' . $e->getMessage());
-			$ok = false;
+		$sent = false;
+		foreach (NpLeadNotification::telegramRecipients($this->config, $lead['type']) as $chat) {
+			try {
+				NpLeadNotification::telegramLead($this->config, $text, $id, $lead['phone'], null, $chat);
+				$this->deliveryEvent($id, 'telegram', true);
+				$sent = true;
+			} catch (Throwable $e) {
+				$this->log->write('np lead: Telegram failed');
+				$this->deliveryEvent($id, 'telegram', false);
+			}
 		}
-		$this->deliveryEvent($id, 'telegram', $ok);
-		return $ok;
+		return $sent;
 	}
 
 	private function siteName() {

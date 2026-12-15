@@ -1,0 +1,57 @@
+<section class="panel panel-default" id="np-crm-tasks" aria-label="{{ deal ? 'Задачи сделки' : 'Открытые задачи' }}">
+  {% if deal %}<div class="panel-heading"><h2 class="panel-title">Задачи сделки</h2></div>{% endif %}
+  {% if can_add_task %}
+  <div class="panel-body">
+    <form method="post" action="{{ deal_url }}#np-crm-tasks">
+      <input type="hidden" name="action" value="task_add">
+      <div class="form-group">
+        <label for="np-crm-task-type">Тип задачи</label>
+        <select class="form-control" id="np-crm-task-type" name="type">
+          {% for code, label in manual_task_types %}<option value="{{ code }}">{{ label|e }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="np-crm-task-due">Срок, МСК</label>
+        <input class="form-control" id="np-crm-task-due" name="due_at" type="datetime-local" required>
+      </div>
+      {% if manager_options %}
+      <div class="form-group">
+        <label for="np-crm-task-assignee">Исполнитель</label>
+        <select class="form-control" id="np-crm-task-assignee" name="assignee">
+          <option value="{{ task_self }}">Я</option>
+          {% for member in manager_options %}<option value="{{ member.user_id }}">{{ member.firstname|e }} {{ member.lastname|e }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <button class="btn btn-primary" type="submit">Создать задачу</button>
+    </form>
+  </div>
+  {% endif %}
+  <ul class="list-group">
+    {% for item in task_items %}
+    <li class="list-group-item{{ item.overdue ? ' list-group-item-danger' : (item.due_soon ? ' list-group-item-warning' : '') }}" data-crm-task="{{ item.type|e }}">
+      <strong>{% if item.visit_href and item.status != 'canceled' %}<a href="{{ item.visit_href }}">{{ task_types[item.type]|e }}</a>{% else %}{{ task_types[item.type]|e }}{% endif %}</strong>
+      {% if not deal %}<a href="{{ item.href }}">Сделка №{{ item.deal_id }}</a>{% endif %}
+      <div>{% if item.due_at %}<time>{{ item.due_at|e }}</time> МСК · {% endif %}{% if item.firstname or item.lastname %}{{ item.firstname|e }} {{ item.lastname|e }} · {% endif %}
+        <span>{{ item.overdue ? 'Просрочено' : (item.due_soon ? 'Срок скоро' : task_statuses[item.status]) }}</span>
+      </div>
+      {% if can_edit_tasks and item.status == 'open' and item.type in ['call', 'payment'] %}
+      <form method="post" action="{{ deal_url }}#np-crm-tasks">
+        <input type="hidden" name="action" value="task_status">
+        <input type="hidden" name="task_id" value="{{ item.task_id }}">
+        <button class="btn btn-default btn-sm" name="status" value="done" type="submit">Выполнено</button>
+        <button class="btn btn-default btn-sm" name="status" value="canceled" type="submit">Отменить</button>
+      </form>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="list-group-item">{{ deal ? 'Задач пока нет.' : 'Открытых задач нет.' }}</li>
+    {% endfor %}
+  </ul>
+  {% if task_previous or task_next %}
+  <div class="panel-body">
+    {% if task_previous %}<a class="btn btn-default" href="{{ task_previous }}">Предыдущие задачи</a>{% endif %}
+    {% if task_next %}<a class="btn btn-default" href="{{ task_next }}">Следующие задачи</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
