@@ -40,7 +40,8 @@ const browser = await launch({
   args: [
     '--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server',
     `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${base.hostname}`,
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    // Keep browser compositing on the default backend. Only WebGL may need software fallback.
+    '--enable-unsafe-swiftshader',
   ],
 });
 
