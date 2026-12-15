@@ -68,7 +68,12 @@ try {
 		while ($db->connection->more_results()) {
 			$db->connection->next_result();
 		}
+		// Имитируем уже установленную версию настроек без временных меток.
+		if ($file === 'np-schema.sql') {
+			$db->query('ALTER TABLE oc_np_telegram_inbound DROP COLUMN created_at, DROP COLUMN updated_at');
+		}
 	}
+	$db->query('SELECT created_at, updated_at FROM oc_np_telegram_inbound LIMIT 0');
 	require DIR_SYSTEM . 'library/np/calculator.php';
 	require DIR_SYSTEM . 'library/np/leadqueue.php';
 	require DIR_SYSTEM . 'library/np/crmreminder.php';

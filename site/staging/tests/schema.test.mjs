@@ -461,7 +461,12 @@ test('этапы воронок в сиде совпадают с ТЗ 2.6.10 п
     assert.ok(varName, `нет переменной для воронки ${p.code}`);
     const stages = stageRows.filter((s) => s.pipeline_id === varName).sort((a, b) => a.sort - b.sort);
     const open = stages.filter((s) => !s.is_lost);
-    assert.deepEqual(open.map((s) => s.name), tp.stages, `воронка «${tp.name}»: этапы или порядок не совпадают с ТЗ`);
+    // ТЗ 2.6.2 добавляет к маршруту 2.6.10 этап принятия заявки из Telegram.
+    const claim = tz.match(/По callback-запросу бот .*?переводит её на этап «([^»]+)»/);
+    assert.ok(claim);
+    assert.equal(open[1].code, 'in_work');
+    const expected = [tp.stages[0], claim[1], ...tp.stages.slice(1)];
+    assert.deepEqual(open.map((s) => s.name), expected, `воронка «${tp.name}»: этапы или порядок не совпадают с ТЗ`);
     assert.equal(new Set(stages.map((s) => s.sort)).size, stages.length, `${tp.name}: повтор sort`);
     assert.equal(new Set(stages.map((s) => s.code)).size, stages.length, `${tp.name}: повтор code`);
     const won = stages.filter((s) => s.is_won);

@@ -137,11 +137,11 @@ namespace Np {
   }
   function curl_init($url) { return $url; }
   function curl_setopt_array($ch, $options) {
-    parse_str($options[CURLOPT_POSTFIELDS], $fields);
+    $fields = json_decode($options[CURLOPT_POSTFIELDS], true, 512, JSON_THROW_ON_ERROR);
     $GLOBALS['telegram_calls'][] = array('url' => $ch, 'fields' => $fields);
     return true;
   }
-  function curl_exec($ch) { return $GLOBALS['telegram_failed'] ? '{"ok":false}' : '{"ok":true}'; }
+  function curl_exec($ch) { return $GLOBALS['telegram_failed'] ? '{"ok":false}' : '{"ok":true,"result":{"message_id":731}}'; }
   function curl_getinfo($ch, $info) { return $GLOBALS['telegram_failed'] ? 403 : 200; }
 }
 namespace {
@@ -244,6 +244,7 @@ test('api/np/lead: отказ PHP mail фиксируется, настроен�
     q.includes('PHP mail did not accept the message')));
   assert.ok(r.queries.some(q => q.includes("'delivered'") && q.includes('telegram')));
   assert.deepEqual(r.telegram.map(call => call.url), ['https://api.telegram.org/bot123:fake_test/sendMessage']);
+  assert.deepEqual(r.telegram[0].fields.link_preview_options, { is_disabled: true });
   assert.equal(r.telegram[0].fields.chat_id, config.np_lead_telegram_chat_id);
   assert.equal(r.telegram[0].fields.text, 'Новая заявка №42\nТелефон: +7 (***) ***-**-67');
   const confirmed = controller(SERVER, POST, 1, { ...config, np_lead_telegram_pd_confirmed: '1' });

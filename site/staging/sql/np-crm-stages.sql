@@ -67,3 +67,15 @@ SET @np_crm_deal_anonymized_sql = IF(
 PREPARE np_crm_deal_anonymized FROM @np_crm_deal_anonymized_sql;
 EXECUTE np_crm_deal_anonymized;
 DEALLOCATE PREPARE np_crm_deal_anonymized;
+
+SET @np_inbound_sql = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = REPLACE('`oc_np_telegram_inbound`', '`', '') AND COLUMN_NAME = 'created_at'),
+  'SET @np_inbound_sql = NULL',
+  'ALTER TABLE `oc_np_telegram_inbound`
+    ADD COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+);
+PREPARE np_inbound FROM @np_inbound_sql;
+EXECUTE np_inbound;
+DEALLOCATE PREPARE np_inbound;
