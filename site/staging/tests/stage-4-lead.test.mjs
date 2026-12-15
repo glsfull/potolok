@@ -24,7 +24,8 @@ test('26 смет, заявки, повтор доставки, права и к
   const script = fileURLToPath(new URL('./stage-4-lead.php', import.meta.url));
   const result = spawnSync('php', [script], { input: JSON.stringify(cases), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
-  const actual = JSON.parse(result.stdout);
-  assert.equal(actual.length, cases.length);
-  cases.forEach((input, i) => assert.deepEqual(actual[i], calculate(input), JSON.stringify(input)));
+  const { estimates, promoCases, promoEstimates, promoPricing } = JSON.parse(result.stdout);
+  assert.equal(estimates.length, cases.length);
+  cases.forEach((input, i) => assert.deepEqual(estimates[i], calculate(input), JSON.stringify(input)));
+  promoCases.forEach((input, i) => assert.deepEqual(promoEstimates[i], calculate(input, promoPricing), JSON.stringify(input)));
 });

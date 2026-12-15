@@ -70,6 +70,13 @@
       {% endfor %}
     </ul>
     <div class="np-page__head"><h1>{{ heading_title }}</h1></div>
+    {% if np_landing_promos %}
+    <ul class="np-promo-badges">
+      {% for promo in np_landing_promos %}
+      <li><a href="{{ promo.url|e }}">{{ promo.title|e }}{% if promo.percent %} · −{{ promo.percent|e }}%{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% if cover %}
     <picture class="np-page__cover">
       <source media="(max-width: 767px)" srcset="{{ ph }}{{ cover }}-720.webp">
@@ -89,7 +96,15 @@
               point: scene_points[cover]|default(''), texture: cover in ['matte', 'satin', 'glossy'] ? cover : ''} %}
           </section>
           {% endif %}
-          {% include 'potolki/template/np/related_works.twig' %}
+          {% if np_portfolio_cards %}
+          <section class="np-related-works">
+            <div class="np-sec__head"><h2>Выполненные проекты</h2><a class="np-more" href="portfolio/">Все проекты →</a></div>
+            {% include 'potolki/template/np/project_cards.twig' with {projects: np_portfolio_cards} %}
+          </section>
+          {% else %}
+            {% include 'potolki/template/np/related_works.twig' %}
+          {% endif %}
+          {% include 'potolki/template/np/reviews_featured.twig' with {review_section_class: 'np-related-works', review_section_title: 'Отзывы о монтаже'} %}
           {% if heading_title in ['Гарантия и договор', 'О компании «Натяжные потолки»'] %}
           <section class="np-related-works" id="msd">
             <h2>Сертификаты и протоколы испытаний MSD</h2>

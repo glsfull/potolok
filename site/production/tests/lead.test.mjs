@@ -17,6 +17,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const OVERLAY = join(ROOT, 'site/staging/ocstore');
 const LIB = join(OVERLAY, 'system/library/np/leadform.php');
 const NOTIFICATION = join(OVERLAY, 'system/library/np/leadnotification.php');
+const SCHEDULE = join(OVERLAY, 'system/library/np/crmschedule.php');
 const CONTROLLER = join(OVERLAY, 'catalog/controller/api/np/lead.php');
 const ADMIN = join(OVERLAY, 'admin/controller/extension/module/np_telegram.php');
 const hasPhp = spawnSync('php', ['-v'], { stdio: 'ignore' }).status === 0;
@@ -42,10 +43,27 @@ echo json_encode(NpLeadForm::validate(json_decode(${JSON.stringify(JSON.stringif
 const GOOD = { form_id: 'zamer', phone: '+7 (916) 123-45-67', name: 'Анна', comment: 'Кухня 12 м²', consent: '1', ts: '990' };
 
 test('php -l: файлы оверлея без синтаксических ошибок', { skip }, () => {
-  for (const f of [LIB, NOTIFICATION, CONTROLLER, ADMIN]) {
+  for (const f of [LIB, NOTIFICATION, SCHEDULE, CONTROLLER, ADMIN]) {
     const r = spawnSync('php', ['-l', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }
+});
+
+test('рабочее время: автоответ учитывает границы дня, выходные и переход на новую неделю', { skip }, () => {
+  const messages = php(`require ${JSON.stringify(SCHEDULE)};
+$hours = array_fill(0, 7, array('', ''));
+$hours[1] = array('11:30', '14:00');
+$times = array('2026-03-03T08:29:59Z', '2026-03-03T08:30:00Z', '2026-03-03T10:59:59Z', '2026-03-03T11:00:00Z', '2026-03-08T11:00:00Z');
+echo json_encode(array_map(static function ($time) use ($hours) {
+  return Np\\CrmSchedule::callbackMessage(strtotime($time), Np\\CrmSchedule::validateHours($hours));
+}, $times), JSON_UNESCAPED_UNICODE);`);
+  assert.deepEqual(messages, [
+    'Перезвоним 03.03 с 11:30 мск.',
+    'Перезвоним в рабочее время.',
+    'Перезвоним в рабочее время.',
+    'Перезвоним 10.03 с 11:30 мск.',
+    'Перезвоним 10.03 с 11:30 мск.',
+  ]);
 });
 
 test('NpLeadForm::validate: телефон обязателен, имя и комментарий по желанию, согласие обязательно', { skip }, () => {
@@ -183,7 +201,9 @@ const statusLine = (r) => r.headers.find((h) => /^HTTP\/1\.1 \d{3}/.test(h)) || 
 test('api/np/lead: заявка сохраняется и отправляется на заданный e-mail с доменного адреса', { skip }, () => {
   const r = controller({ ...SERVER, SERVER_PROTOCOL: 'HTTP/1.1' }, POST);
   assert.equal(statusLine(r), 'HTTP/1.1 200 OK');
-  assert.deepEqual(body(r), { ok: true, id: 42, message: 'Спасибо! Заявка принята — перезвоним в рабочее время.' });
+  assert.equal(body(r).ok, true);
+  assert.equal(body(r).id, 42);
+  assert.match(body(r).message, /^Спасибо! Заявка принята\. Перезвоним (?:в рабочее время|\d{2}\.\d{2} с \d{2}:\d{2} мск)\.$/);
   assert.ok(r.headers.includes('Cache-Control: no-store'));
   const insert = r.queries.find((q) => q.startsWith('INSERT INTO `potolki_np_lead` SET'));
   assert.ok(insert, 'INSERT в potolki_np_lead');
@@ -322,6 +342,7 @@ test('админка: пустой токен сохраняет действу�
     np_lead_telegram_pd_confirmed: 0,
     np_lead_telegram_bot_token: config.np_lead_telegram_bot_token,
     np_lead_telegram_chat_id: '-100456',
+    np_lead_telegram_chats: { '-100456': [] },
   });
   assert.equal(saved.writes.np_lead_email.np_lead_email_to, form.np_lead_email_to);
 
@@ -335,4 +356,41 @@ test('админка: пустой токен сохраняет действу�
   assert.doesNotMatch(denied.output, /123:fake_test/);
   assert.deepEqual(denied.writes, []);
   assert.deepEqual(denied.mail, []);
+});
+
+test('админка проверяет список адресов, шаблон письма и фильтры чатов', { skip }, () => {
+  const form = {
+    np_lead_email_status: '1',
+    np_lead_email_to: 'first@example.test\r\nsecond@example.test\nfirst@example.test',
+    np_lead_email_subject: 'Стенд {{subject}}',
+    np_lead_email_template: 'Входящая заявка\n{{message}}',
+    np_lead_telegram_status: '1',
+    np_lead_telegram_bot_token: '123:fake_test',
+    np_lead_telegram_chat_id: '-100456 | calc, zamer\n-100789',
+  };
+  const saved = admin(form);
+  assert.equal(saved.success, 'text_success');
+  assert.deepEqual(saved.writes.np_lead_email.np_lead_email_recipients, ['first@example.test', 'second@example.test']);
+  assert.deepEqual(saved.writes.np_lead_telegram.np_lead_telegram_chats, { '-100456': ['calc', 'zamer'], '-100789': [] });
+
+  const config = { ...saved.writes.np_lead_email, ...saved.writes.np_lead_telegram };
+  const tested = admin({ test_channel: 'email' }, true, config);
+  assert.deepEqual(tested.mail.map(mail => mail.to), ['first@example.test', 'second@example.test']);
+  assert.match(tested.mail[0].subject, /^Стенд /);
+
+  const direct = controller(SERVER, POST, 1, { ...config, np_lead_telegram_status: 0 });
+  assert.deepEqual(direct.mail.map(mail => mail.to), ['first@example.test', 'second@example.test']);
+  const disabled = controller(SERVER, POST, 1, { ...config, np_lead_email_status: 0, np_lead_telegram_status: 0 });
+  assert.deepEqual(disabled.mail, []);
+
+  for (const [invalid, error] of [
+    [{ np_lead_telegram_chat_id: '-100456 | calc\n-100456 | b2b' }, 'error_chat_list'],
+    [{ np_lead_telegram_chat_id: '-100456 | other' }, 'error_chat_list'],
+    [{ np_lead_email_to: 'first@example.test\nnot-an-address' }, 'error_email'],
+    [{ np_lead_email_subject: 'a\r\nb' }, 'error_email_template'],
+  ]) {
+    const result = admin({ ...form, ...invalid });
+    assert.equal(JSON.parse(result.output).data.error_warning, error);
+    assert.deepEqual(result.writes, []);
+  }
 });

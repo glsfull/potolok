@@ -1,0 +1,17 @@
+<div class="np-project-grid" data-project-grid>
+  {% for work in projects %}
+  <article class="np-project-card">
+    {% if work.cover %}<a href="{{ work.url|e }}" tabindex="-1" aria-hidden="true"><img src="{{ work.cover|e }}" loading="lazy" decoding="async" width="{{ work.width|e }}" height="{{ work.height|e }}" alt=""></a>{% endif %}
+    <div class="np-project-card__body">
+      <h3><a href="{{ work.url|e }}">{{ work.title|e }}</a></h3>
+      {% if work.tags %}<p>{{ work.tags|join(' · ')|e }}</p>{% endif %}
+      {% if work.address_district or work.region %}<p>{{ (work.address_district ?: work.region)|e }}</p>{% endif %}
+      <dl class="np-project-facts">
+        {% if work.area_m2 %}<div><dt>Площадь</dt><dd>{{ work.area_m2|number_format(1, ',', ' ') }} м²</dd></div>{% endif %}
+        {% if work.price_total %}<div><dt>Стоимость</dt><dd>{{ work.price_total|number_format(0, ',', ' ') }} ₽</dd></div>{% endif %}
+        {% if work.duration_days %}<div><dt>Монтаж</dt><dd>{{ work.duration_days|e }} дн.</dd></div>{% endif %}
+      </dl>
+    </div>
+  </article>
+  {% endfor %}
+</div>

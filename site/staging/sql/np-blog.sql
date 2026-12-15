@@ -1,4 +1,4 @@
--- Проверка редакционной готовности в форме статьи и при массовом включении.
+-- Проверка редакционной готовности.
 SET NAMES utf8mb4;
 
 INSERT INTO `oc_event` (code, `trigger`, action, status, sort_order)

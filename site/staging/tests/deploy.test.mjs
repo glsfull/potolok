@@ -69,9 +69,24 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
     assert.equal(statSync(join(site, path)).mode & 0o777, 0o755, path);
   }
   assert.equal(statSync(join(storage, 'np-lead-worker.php')).mode & 0o777, 0o600);
+  const access = readFileSync(join(site, '.htaccess'), 'utf8');
+  assert.match(access, /^AuthType Basic$/m);
+  assert.match(access, /Header always set Cache-Control "private, no-store".*np_crm/);
+  const scene = readFileSync(join(site, 'potolok-v-razreze/index.html'), 'utf8');
+  assert.match(scene, /<link rel="canonical" href="\.\/"/);
+  assert.doesNotMatch(scene, /<meta name="robots" content="noindex/);
+  assert.equal((scene.match(/<section><h2>/g) ?? []).length, 5);
   const sql = readFileSync(join(root, 'applied.sql'), 'utf8');
   assert.match(sql, /SET value = 'potolki' WHERE store_id = 0 AND `key` = 'theme_default_directory'/);
   assert.match(sql, /SET value = '1' WHERE store_id = 0 AND `key` = 'np_lead_queue_status'/);
+  assert.match(sql, /ALTER TABLE `qa_article_description` ADD FULLTEXT KEY np_search_text/);
+  assert.match(sql, /table_name = REPLACE\('`qa_information_description`', '`', ''\)/);
+  assert.match(sql, /np_sitemap_index.*catalog\/controller\/extension\/feed\/google_sitemap\/before/);
+  assert.match(sql, /np_sitemap_html.*catalog\/controller\/information\/sitemap\/before/);
+  assert.match(sql, /np_redirect_missing.*catalog\/controller\/error\/not_found\/before/);
+  assert.match(sql, /np_metro_route.*catalog\/controller\/error\/not_found\/before/);
+  const stations = sql.split('INSERT INTO `qa_np_metro_station`')[1].split('ON DUPLICATE KEY UPDATE')[0];
+  assert.equal((stations.match(/^\(CONVERT\(/gm) ?? []).length, 450);
   assert.deepEqual(readFileSync(join(root, 'worker-args'), 'utf8').trim().split('\n'), [join(storage, 'np-lead-worker.php'), site]);
   assert.match(result.stdout, /Планировщик хостинга.*np-lead-worker\.php/);
 
@@ -84,6 +99,7 @@ if [[ "$*" == *"/.scene-next."* ]]; then exit 19; fi
 exec /bin/cp "$@"
 `, { mode: 0o755 });
   assert.equal(run().status, 19);
+  assert.equal(readFileSync(join(site, '.htaccess'), 'utf8'), access);
   assert.equal(readFileSync(existingScene, 'utf8'), 'previous scene');
   assert.equal(readFileSync(existingTheme, 'utf8'), 'previous theme');
 });

@@ -29,7 +29,7 @@ async (page) => {
     await owner.tab.goto(owner.url('section=settings'));
     await owner.tab.getByLabel('Менеджер', { exact: true }).selectOption('21');
     await owner.tab.getByLabel('Замерщик / бригадир').selectOption('22');
-    await owner.tab.getByRole('button', { name: 'Сохранить группы' }).click();
+    await owner.tab.getByRole('button', { name: 'Сохранить настройки' }).click();
     await owner.tab.getByText('Группы сохранены.').waitFor();
     await owner.tab.goto(owner.url('section=deal&deal_id=1'));
     await owner.tab.getByLabel('Менеджер', { exact: true }).selectOption('21');

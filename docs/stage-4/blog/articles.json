@@ -1,0 +1,22 @@
+[
+  {
+    "topic": "BLOG-001",
+    "category": {"slug": "vybor-potolka", "name": "Выбор потолка"},
+    "slug": "kakoy-natyazhnoy-potolok-luchshe-matovyy-ili-glyancevyy",
+    "title": "Матовый или глянцевый натяжной потолок: что лучше для квартиры",
+    "metaDescription": "Сравниваем матовый и глянцевый потолок по восьми параметрам. Как оценить фактуру у окна, выбрать освещение и сопоставить сметы.",
+    "keyword": "матовый или глянцевый натяжной потолок",
+    "file": "matovyy-ili-glyancevyy.html",
+    "cover": "matte-2.webp"
+  },
+  {
+    "topic": "BLOG-033",
+    "category": {"slug": "osveshchenie", "name": "Освещение"},
+    "slug": "svetovye-linii-v-natyazhnom-potolke",
+    "title": "Световые линии в натяжном потолке: проект, стоимость, подводные камни",
+    "metaDescription": "Как разместить световые линии, разделить освещение на группы, сравнить сметы и проверить потолок при сдаче.",
+    "keyword": "световые линии в натяжном потолке",
+    "file": "svetovye-linii.html",
+    "cover": "lines-2.webp"
+  }
+]

@@ -59,13 +59,19 @@ try {
           return request.abort();
         });
       }
-      const target = new URL(routes[name], base).href;
+      let target = new URL(routes[name], base);
       if (staging) {
-        const preflight = await fetch(target, { method: 'HEAD', redirect: 'error', headers: { authorization } });
+        const options = { method: 'HEAD', redirect: 'manual', headers: { authorization } };
+        let preflight = await fetch(target, options);
+        if (preflight.status === 301) {
+          target = new URL(preflight.headers.get('location'), target);
+          assert(target.origin === base.origin && target.pathname.startsWith(base.pathname));
+          preflight = await fetch(target, options);
+        }
         assert.equal(preflight.status, 200);
       }
       const request = async () => {
-        const response = await page.goto(target, { waitUntil: 'domcontentloaded' });
+        const response = await page.goto(target.href, { waitUntil: 'domcontentloaded' });
         assert.equal(response.status(), 200);
         if (name === 'home-with-scene') {
           // Trigger the normal disclosure during the trace and wait for an actual 3D scene.
@@ -73,10 +79,11 @@ try {
           const iframe = await page.waitForSelector('[data-np-scene] iframe');
           await iframe.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
           const frame = await iframe.contentFrame();
-          await frame.waitForSelector('html[data-mode="3d"][data-ready="true"]');
+          await frame.waitForSelector('html[data-ready="true"]', { timeout: 60000 });
+          assert.equal(await frame.$eval('html', node => node.dataset.mode), '3d', 'Expected the WebGL scene');
         }
       };
-      const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target, {
+      const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target.href, {
         flags: { onlyCategories: ['performance'], output: 'json', logLevel: 'error' },
       });
       assert.equal(lhr.runtimeError, undefined, name);

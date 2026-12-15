@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -8,7 +9,7 @@ const photos = fileURLToPath(new URL('../../../examples/ceiling-3d/photos/', imp
 const images = ['float', 'glossy', 'install', 'living', 'matte'].map((name) =>
   `<img src="/staging/image/${name}.webp" alt="Фотография ${name}">`);
 
-function inspect(html) {
+function inspect(html, imageDirectory = photos) {
   const result = spawnSync('php', ['-r', String.raw`
     require $argv[1];
     $body = Np\BlogContent::body(stream_get_contents(STDIN));
@@ -17,7 +18,7 @@ function inspect(html) {
       'images' => Np\BlogContent::images($body, $argv[2], 'https://store.example/staging/'),
       'clean' => Np\BlogContent::sanitize($body, array('/ceny/' => 'Цены'))
     ));
-  `, library, photos], { input: html, encoding: 'utf8' });
+  `, library, imageDirectory], { input: html, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || String(result.error));
   return JSON.parse(result.stdout);
 }
@@ -43,4 +44,25 @@ test('исключает заголовки, скрытый текст, подп
   assert.equal(count, 1);
   assert.match(clean, /<a href="\/ceny\/">Цены<\/a>/);
   assert.doesNotMatch(clean, /onclick|style=|unknown|<script|<img/);
+});
+
+test('первые материалы блога проходят проверку объёма, фотографий и основных ключей', () => {
+  const blog = new URL('../../../docs/stage-4/blog/', import.meta.url);
+  const articles = JSON.parse(readFileSync(new URL('articles.json', blog), 'utf8'));
+  const workPhotos = fileURLToPath(new URL('../theme/potolki/image/works/', import.meta.url));
+
+  assert.ok(articles.length >= 2);
+  for (const article of articles) {
+    const body = readFileSync(new URL(article.file, blog), 'utf8');
+    const sources = [...body.matchAll(/<img\b[^>]+src="([^"]+)"/g)].map((match) => match[1]);
+    assert.ok(sources.length >= 5, article.topic);
+    assert.ok(sources.every((src) => /^image\/catalog\/blog\/issue-29\/[a-z\d-]+\.webp$/.test(src)));
+    assert.ok(sources.includes('image/catalog/blog/issue-29/' + article.cover));
+    assert.ok(body.toLowerCase().includes(article.keyword.toLowerCase()), article.topic);
+
+    // The CMS uploads these existing photos under the article directory.
+    const { words, images } = inspect(body.replaceAll('image/catalog/blog/issue-29/', 'image/'), workPhotos);
+    assert.ok(words >= 1100, `${article.topic}: ${words} слов`);
+    assert.equal(images, 5, article.topic);
+  }
 });

@@ -1,0 +1,24 @@
+{% if np_featured_reviews %}
+<section class="{{ review_section_class|e }}" aria-labelledby="np-featured-reviews-title">
+  <div{% if review_section_class == 'np-sec' %} class="container"{% endif %}>
+    <h2 id="np-featured-reviews-title">{{ review_section_title|e }}</h2>
+    <div class="np-reviews__list np-reviews__list--featured">
+      {% for review in np_featured_reviews %}
+      <article class="np-reviews__card" aria-labelledby="np-featured-review-{{ review.review_id }}">
+        <header class="np-reviews__meta">
+          <h3 id="np-featured-review-{{ review.review_id }}">{{ review.author_name|e }}</h3>
+          <span>{{ review.rating }} из 5</span>
+          <time datetime="{{ review.review_date|e }}">{{ review.review_date|date('d.m.Y') }}</time>
+        </header>
+        {% if review.project_id or review.lead_id %}<p class="np-reviews__verified">Проверенный клиент</p>{% endif %}
+        <p class="np-reviews__text">{{ review.text|e }}</p>
+        {% if review.answer %}
+        <div class="np-reviews__answer"><strong>Ответ компании</strong><p class="np-reviews__text">{{ review.answer|e }}</p></div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <p><a href="{{ np_reviews_page|e }}">Все отзывы</a></p>
+  </div>
+</section>
+{% endif %}

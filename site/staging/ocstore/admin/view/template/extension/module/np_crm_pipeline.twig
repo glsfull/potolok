@@ -1,0 +1,122 @@
+<form class="form-inline" action="index.php" method="get" aria-label="Выбор воронки">
+  <input type="hidden" name="route" value="{{ crm_route }}">
+  <input type="hidden" name="user_token" value="{{ token|e }}">
+  <input type="hidden" name="section" value="{{ mode }}">
+  <label for="stage-pipeline">Воронка</label>
+  <select class="form-control" id="stage-pipeline" name="pipeline_id" required>
+    {% for item in pipelines %}<option value="{{ item.pipeline_id }}"{{ item.pipeline_id == pipeline ? ' selected' }}>{{ item.name|e }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-default" type="submit">Показать</button>
+</form>
+
+{% if mode == 'board' and stages %}
+{% if can_move %}
+<form class="form-inline well well-sm" method="post" action="{{ board_url }}" data-stage-transfer aria-label="Перенос сделки">
+  <div class="form-group">
+    <label for="board-deal">№ сделки</label>
+    <input class="form-control" id="board-deal" name="deal" type="number" min="1" autocomplete="off" required>
+  </div>
+  <div class="form-group">
+    <label for="board-from">Текущий этап</label>
+    <select class="form-control" id="board-from" name="from" required>
+      <option value="">Выберите</option>
+      {% for stage in stages %}{% if stage.deals %}
+      <option value="{{ stage.stage_id }}">{{ stage.name|e }}</option>
+      {% endif %}{% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="board-to">Новый этап</label>
+    <select class="form-control" id="board-to" name="to" required>
+      <option value="">Выберите</option>
+      {% for stage in stages %}{% if stage.active %}
+      <option value="{{ stage.stage_id }}" data-lost="{{ stage.is_lost }}">{{ stage.name|e }}</option>
+      {% endif %}{% endfor %}
+    </select>
+  </div>
+  {% if lost_reasons %}
+  <div class="form-group">
+    <label for="board-reason">Причина провала</label>
+    <select class="form-control" id="board-reason" name="reason">
+      <option value="">Выберите при закрытии с провалом</option>
+      {% for reason in lost_reasons %}<option value="{{ reason.lost_reason_id }}">{{ reason.name|e }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <button class="btn btn-primary" type="submit">Перенести</button>
+</form>
+{% endif %}
+<div data-crm-board style="display:flex;gap:12px;overflow-x:auto;margin-top:12px" tabindex="0" role="region" aria-label="Доска открытых сделок">
+  {% for stage in stages %}{% if stage.active or stage.deals %}
+  <section class="panel panel-default" style="flex:0 0 220px;border-top:4px solid {{ stage.color|e }}"
+      data-stage="{{ stage.stage_id }}" data-stage-active="{{ stage.active }}" data-stage-lost="{{ stage.is_lost }}"
+      aria-labelledby="board-stage-{{ stage.stage_id }}">
+    <header class="panel-heading">
+      <h2 class="panel-title" id="board-stage-{{ stage.stage_id }}">{{ stage.name|e }} <span class="badge">{{ stage.deals|length }}</span></h2>
+      {% if stage.sla_hours is not null %}<small>SLA {{ stage.sla_hours|number_format(2, ',', ' ') }} ч</small>{% endif %}
+    </header>
+    <ul class="list-group">
+      {% for deal in stage.deals %}
+      <li class="list-group-item" data-board-deal="{{ deal.deal_id }}"{% if can_move %} draggable="true"{% endif %}>
+        <a href="{{ stage_deal_url }}{{ deal.deal_id }}">Сделка №{{ deal.deal_id }}</a>
+        {% if deal.amount is not null %}<span class="pull-right">{{ deal.amount|number_format(0, ',', ' ') }} ₽</span>{% endif %}
+        {% if deal.overdue %}<div class="text-danger"><small>Срок этапа истёк</small></div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% elseif mode == 'stages' and pipeline %}
+<div class="table-responsive">
+  <table class="table table-condensed">
+    <thead><tr><th>Название</th><th>Порядок</th><th>Цвет</th><th>SLA, ч</th></tr></thead>
+    <tbody>
+      {% for stage in stages %}
+      <tr>
+        <td>{% if can_edit_stages and stage.active %}<a href="{{ stages_url }}&amp;stage_id={{ stage.stage_id }}">{{ stage.name|e }}</a>{% else %}{{ stage.name|e }}{% endif %}</td>
+        <td>{{ stage.sort }}</td><td>{{ stage.color|e }}</td><td>{{ stage.sla_hours|default('—') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if can_edit_stages %}
+<form method="post" action="{{ stage_action }}" class="panel panel-default">
+  <h2 class="panel-heading">{{ editing_stage ? 'Изменить этап' : 'Добавить этап' }}</h2>
+  <div class="panel-body row">
+    <div class="form-group col-sm-6">
+      <label for="stage-name">Название</label>
+      <input class="form-control" id="stage-name" name="name" maxlength="64" required value="{{ editing_stage.name|e }}">
+    </div>
+    <div class="form-group col-sm-2">
+      <label for="stage-order">Порядок</label>
+      <input class="form-control" id="stage-order" name="sort" type="number" min="0" max="99999"
+        required value="{{ editing_stage.sort|default(100) }}">
+    </div>
+    <div class="form-group col-sm-2">
+      <label for="stage-color">Цвет</label>
+      <input class="form-control" id="stage-color" name="color" type="color" value="{{ editing_stage.color|default('#9E9E9E')|e }}">
+    </div>
+    <div class="form-group col-sm-2">
+      <label for="stage-sla">SLA, рабочих часов</label>
+      <input class="form-control" id="stage-sla" name="sla_hours" type="number" step="0.01" min="0.01" max="9999.99" value="{{ editing_stage.sla_hours|e }}">
+    </div>
+    <fieldset class="col-xs-12">
+      <legend>Обязательные поля для перехода дальше</legend>
+      <div class="row">
+        {% for code, label in requirements %}
+        <div class="col-sm-6 col-lg-4 checkbox">
+          <label><input type="checkbox" name="required[]" value="{{ code }}"{{ code in required_fields ? ' checked' }}> {{ label }}</label>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="col-xs-12">
+      <button class="btn btn-primary" type="submit">Сохранить этап</button>
+      {% if editing_stage %}<a class="btn btn-default" href="{{ stages_url }}">Добавить этап</a>{% endif %}
+    </div>
+  </div>
+</form>
+{% endif %}
+{% endif %}

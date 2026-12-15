@@ -1,0 +1,23 @@
+{{ header }}
+<main id="content" class="np-page">
+  <div class="container">
+    <ul class="breadcrumb">
+      <li><a href="{{ home|e }}">Главная</a></li>
+      {% if promo %}<li><a href="{{ catalog|e }}">Акции</a></li>{% endif %}
+      <li>{{ title|e }}</li>
+    </ul>
+    <div class="np-page__head"><h1>{{ title|e }}</h1></div>
+    {% if promo %}
+      {% include 'potolki/template/np/promo_card.twig' with {promo: promo, heading: false} %}
+      <p><a class="np-btn np-btn--cta" href="{{ home|e }}#calc">Рассчитать стоимость</a></p>
+    {% elseif promos %}
+      {% for offer in promos %}
+        {% include 'potolki/template/np/promo_card.twig' with {promo: offer, heading: true} %}
+      {% endfor %}
+    {% else %}
+      <p>Сейчас действующих акций нет.</p>
+    {% endif %}
+  </div>
+</main>
+{% include 'potolki/template/np/seo.twig' %}
+{{ footer }}

@@ -1,0 +1,40 @@
+<section class="panel panel-default" id="np-crm-timeline" aria-labelledby="np-crm-timeline-heading">
+  <div class="panel-heading"><h2 class="panel-title" id="np-crm-timeline-heading">Лента сделки</h2></div>
+  {% if can_add_note %}
+  <div class="panel-body">
+    <form method="post" action="{{ deal_url }}#np-crm-timeline">
+      <input type="hidden" name="action" value="note">
+      <input type="hidden" name="note_key" value="{{ note_key|e }}">
+      <div class="form-group">
+        <label for="np-crm-note">Комментарий</label>
+        <textarea class="form-control" id="np-crm-note" name="note" rows="2" required maxlength="1000">{{ note|e }}</textarea>
+      </div>
+      <button class="btn btn-default" type="submit">Добавить комментарий</button>
+    </form>
+  </div>
+  {% endif %}
+  <ul class="list-group">
+    {% for item in timeline %}
+    <li class="list-group-item" data-crm-event="{{ item.type|e }}">
+      <strong>
+        {% if item.type == 'lead' %}Заявка сайта №{{ item.lead_id }}
+        {% elseif item.type == 'call' %}{{ item.call_direction == 'in' ? 'Входящий звонок' : (item.call_direction == 'out' ? 'Исходящий звонок' : 'Звонок') }}
+        {% elseif item.type == 'stage' %}{{ item.previous_stage|e }} → {{ item.next_stage|e }}
+        {% elseif item.type == 'file' %}{% if item.visit_href %}<a href="{{ item.visit_href }}">Фото выезда</a>{% else %}Файл{% endif %}
+        {% elseif item.type == 'email' %}Уведомление о заявке №{{ item.lead_id }} отправлено на e-mail
+        {% elseif item.type == 'note' %}Комментарий{% endif %}
+      </strong>
+      <div><time>{{ item.created_moscow|e }}</time> МСК{% if item.firstname or item.lastname %} · {{ item.firstname|e }} {{ item.lastname|e }}{% endif %}</div>
+      {% if item.note %}<p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item.note|e }}</p>{% endif %}
+    </li>
+    {% else %}
+    <li class="list-group-item">Событий пока нет.</li>
+    {% endfor %}
+  </ul>
+  {% if timeline_previous or timeline_next %}
+  <div class="panel-body">
+    {% if timeline_previous %}<a class="btn btn-default" href="{{ timeline_previous }}">Предыдущие события</a>{% endif %}
+    {% if timeline_next %}<a class="btn btn-default" href="{{ timeline_next }}">Следующие события</a>{% endif %}
+  </div>
+  {% endif %}
+</section>

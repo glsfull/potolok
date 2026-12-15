@@ -1,0 +1,13 @@
+{{ header }}
+<main class="container np-sec" id="content">
+  <h1>Поиск по сайту</h1>
+  {% include 'potolki/template/common/np_search_form.twig' %}
+  {% if results %}
+  <ul class="np-search__results">
+    {% for result in results %}<li><a href="{{ result.href|e }}">{{ result.title|e }}</a></li>{% endfor %}
+  </ul>
+  {% elseif query %}
+  <p>Совпадений нет. Попробуйте изменить запрос.</p>
+  {% endif %}
+</main>
+{{ footer }}

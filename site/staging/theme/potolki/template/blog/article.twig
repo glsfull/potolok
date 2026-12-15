@@ -1,6 +1,4 @@
-{# potolki: копия catalog/view/theme/default/template/blog/article.twig ocStore 3.0.3.7 (GPL-3.0)
-   без кнопок AddThis — сервис закрыт в 2023 году, а скрипт s7.addthis.com — зарубежный CDN
-   (критерий 6 ТЗ 2.2.2). Остальное — без изменений; при обновлении ocStore сверить с оригиналом. #}
+{# potolki: шаблон ocStore 3.0.3.7 (GPL-3.0) с оформлением статьи и удалённым AddThis. #}
 {{ header }}
 {% include 'potolki/template/np/seo.twig' %}
 <div id="product-product" class="container">
@@ -38,7 +36,7 @@
          
           <div class="content">
 		   <h1>{{ heading_title }}</h1>
-            <div class="tab-pane active" id="tab-description">{{ description }}</div>
+            <div class="tab-pane active np-article np-blog-copy" id="tab-description">{{ description }}</div>
 			{% if review_status %}
           <div class="rating">
             <p>{% for i in 1..5 %}

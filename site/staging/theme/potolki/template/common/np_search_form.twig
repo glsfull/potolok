@@ -1,0 +1,7 @@
+<form class="np-search" action="{{ search_action }}" method="get" role="search" data-np-search>
+  <label>Поиск по сайту
+    <input class="np-input" name="q" type="search" value="{{ query }}" maxlength="120" autocomplete="off" required>
+  </label>
+  <button class="np-btn np-btn--cta" type="submit">Найти</button>
+  <ul class="np-search__suggestions" aria-label="Подсказки поиска" hidden></ul>
+</form>

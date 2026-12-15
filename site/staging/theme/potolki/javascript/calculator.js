@@ -192,12 +192,27 @@ export function calculate(input, pricing = DEFAULT_PRICING) {
   const base = lines.reduce((acc, line) => acc + line.sum, 0);
   const k = heightOver3m ? pricing.coefficients.heightOver3m : 1;
   const subtotal = round(base * k);
-  const discount = round((subtotal * promoTotal) / 100);
+  const codes = ['canvas.' + canvas, 'install.' + canvasCfg.material];
+  if (pm > 0) {
+    codes.push('profile.' + profile, 'wall.' + wall);
+    if (profileCfg.needsInsert) codes.push('insert.' + insert);
+  }
+  for (const [code, qty] of Object.entries(items)) {
+    if (qty > 0) codes.push('item.' + code);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const promotions = (pricing.promotions ?? []).filter((promo) =>
+    promo.expiresAt > now && (!promo.codes.length || promo.codes.some((code) => codes.includes(code))));
+  const basisPoints = promotions.reduce((sum, promo) => sum + promo.basisPoints, 0);
+  const percent = Math.min(promoTotal + basisPoints / 100, pricing.maxDiscountPercent, 50);
+  const discount = round((subtotal * percent) / 100);
   const afterDiscount = subtotal - discount;
   const minOrderApplied = afterDiscount < pricing.minOrder;
   const total = minOrderApplied ? pricing.minOrder : afterDiscount;
 
-  return { total, subtotal, discount, minOrderApplied, tier: AREA_TIERS[tier], perimeter: pm, perimeterEstimated, lines };
+  const result = { total, subtotal, discount, minOrderApplied, tier: AREA_TIERS[tier], perimeter: pm, perimeterEstimated, lines };
+  if (promotions.length) result.promotions = promotions;
+  return result;
 }
 
 /**

@@ -22,8 +22,12 @@
           {% if open %}<li><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#np-i-clock"/></svg><span>{{ open }}</span></li>{% endif %}
         </ul>
         <p class="np-footer__msg">
+          {% if np_contacts is defined %}
+          {% include 'potolki/template/np/messengers.twig' %}
+          {% else %}
           <a class="np-msg np-msg--tg" href="https://t.me/+79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-tg"/></svg><span>Telegram</span></a>
           <a class="np-msg np-msg--wa" href="https://wa.me/79969771843" rel="noopener" target="_blank"><svg width="22" height="22" aria-hidden="true" focusable="false"><use href="#np-i-wa"/></svg><span>WhatsApp</span></a>
+          {% endif %}
         </p>
         {% if comment %}<div class="np-callout">{{ comment }}</div>{% endif %}
         <h2>Как добраться</h2>

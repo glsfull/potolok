@@ -17,7 +17,10 @@ async (page) => {
       if (url.startsWith(site)) return route.continue();
       requested.push(url);
       if ([metrics, analytics, marketing].includes(url)) {
-        return route.fulfill({ contentType: 'application/javascript', body: '/* fixture */' });
+        const body = url === metrics
+          ? 'window.ym.a.find(item => item[1] === "getClientID")[2]("133591247640966458");'
+          : '/* fixture */';
+        return route.fulfill({ contentType: 'application/javascript', body });
       }
       return route.abort();
     });
@@ -30,6 +33,8 @@ async (page) => {
     const callBox = await tab.getByRole('link', { name: 'Позвонить', exact: true }).last().boundingBox();
     check(bannerBox.height <= 240 && bannerBox.y + bannerBox.height <= callBox.y, 'Banner overlaps mobile call action');
     check(requested.length === 0, 'Optional script requested before consent');
+    const clientId = tab.locator('form[data-np-lead] input[name="ym_client_id"]');
+    check(await clientId.count() === 0, 'Client ID attached before analytics consent');
     await tab.screenshot({ path: 'docs/screenshots/stage4-cookie-mobile.png' });
 
     const record = (action) => Promise.all([
@@ -53,6 +58,8 @@ async (page) => {
       record(() => dialog.getByRole('button', { name: 'Сохранить выбор' }).click()),
     ]);
     check(!requested.includes(marketing), 'Marketing script loaded with analytics-only consent');
+    await clientId.first().waitFor({ state: 'attached' });
+    check(await clientId.first().inputValue() === '133591247640966458', 'Lead form changed the Client ID');
     const acceptance = (await local.cookies()).find(cookie => cookie.name === 'np_consent');
     check(Math.abs(acceptance.expires - Date.now() / 1000 - 365 * 86400) < 60, 'Expected 12-month expiry');
 
@@ -76,6 +83,7 @@ async (page) => {
       record(() => dialog.getByRole('button', { name: 'Сохранить выбор' }).click()),
     ]);
     check(requested.slice(before).every(url => url === marketing), 'Analytics script loaded after revocation');
+    check(await clientId.count() === 0, 'Client ID attached after analytics consent was revoked');
     return { consent: 'refused, analytics only, then marketing only', bannerHeight: bannerBox.height, callButtonClear: true, goal: 'ceiling3d_hotspot' };
   } finally {
     await local.close();

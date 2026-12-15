@@ -162,9 +162,10 @@ CREATE TABLE IF NOT EXISTS `oc_np_promo` (
   `discount_percent` DECIMAL(5,2) NOT NULL DEFAULT 0.00 COMMENT 'Скидка, %; суммируется с другими, итог ≤ 50% (2.6.3)',
   `date_start`       DATE         NULL,
   `date_end`         DATE         NULL COMMENT 'После даты акция снимается автоматически; Offer.validThrough',
+  `repeatable`       TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'После окончания повторяемая акция ведёт на список; остальные отвечают 410',
   `conditions`       TEXT         NULL,
   `banner`           VARCHAR(255) NULL COMMENT 'Путь к изображению в image/',
-  `applies_to`       JSON         NULL COMMENT '{"ceiling_types":[product_id…],"services":[product_id…]}',
+  `applies_to`       JSON         NULL COMMENT '{"landings":[information_id…],"ceiling_types":[product_id…],"services":[product_id…]}',
   `show_on_home`     TINYINT(1)   NOT NULL DEFAULT 0,
   `status`           TINYINT(1)   NOT NULL DEFAULT 1,
   `sort`             INT          NOT NULL DEFAULT 0,
@@ -241,6 +242,30 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_stage` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Этапы воронок CRM (ТЗ 2.2.3, 2.6.10); np_crm';
 
+CREATE TABLE IF NOT EXISTS `oc_np_crm_lead_routing` (
+  `routing_id`   TINYINT UNSIGNED NOT NULL,
+  `rules`        JSON NOT NULL COMMENT 'Начальные этапы и ответственные за заявки с сайта',
+  `last_user_id` INT NOT NULL DEFAULT 0 COMMENT 'Последний менеджер, выбранный по очереди',
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`routing_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Распределение заявок по воронкам, этапам и менеджерам CRM (ТЗ 2.6.2)';
+
+CREATE TABLE IF NOT EXISTS `oc_np_crm_api_token` (
+  `token_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`    INT NOT NULL,
+  `token_hash` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `expires_at` DATETIME NOT NULL,
+  `revoked_at` DATETIME NULL,
+  PRIMARY KEY (`token_id`),
+  UNIQUE KEY `uq_token_hash` (`token_hash`),
+  UNIQUE KEY `uq_token_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Токены REST API CRM (ТЗ 2.6.10)';
+
 CREATE TABLE IF NOT EXISTS `oc_np_crm_lost_reason` (
   `lost_reason_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `pipeline_id`    INT UNSIGNED NULL COMMENT 'NULL — причина для всех воронок',
@@ -308,6 +333,19 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_contact` (
   FOREIGN KEY (`company_id`) REFERENCES `oc_np_crm_company` (`company_id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Контакты CRM, дедупликация по телефону E.164 (ТЗ 2.2.3, 2.6.10, 152-ФЗ 2.2.6)';
+
+CREATE TABLE IF NOT EXISTS `oc_np_crm_erasure_file` (
+  `erasure_file_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `contact_id`      INT UNSIGNED NOT NULL,
+  `kind`            VARCHAR(16) NOT NULL,
+  `filename`        VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`erasure_file_id`),
+  UNIQUE KEY `uq_contact_file` (`contact_id`, `kind`, `filename`),
+  FOREIGN KEY (`contact_id`) REFERENCES `oc_np_crm_contact` (`contact_id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Удаление закрытых вложений обезличенных контактов (ТЗ 2.6.10)';
 
 CREATE TABLE IF NOT EXISTS `oc_np_crm_crew` (
   `crew_id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -439,6 +477,25 @@ CREATE TABLE IF NOT EXISTS `oc_np_lead_queue` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
   COMMENT='Очередь доставки заявок в каналы, cron раз в минуту (ТЗ 2.2.3, 2.6.2)';
 
+CREATE TABLE IF NOT EXISTS `oc_np_lead_retention` (
+  `policy_id` TINYINT UNSIGNED NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`policy_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Включение трёхлетнего срока хранения заявок (ТЗ 2.2.6, Q15)';
+
+CREATE TABLE IF NOT EXISTS `oc_np_telegram_inbound` (
+  `config_id` TINYINT UNSIGNED NOT NULL,
+  `secret_hash` CHAR(64) NULL,
+  `bot_hash` CHAR(64) NULL,
+  `admin_url` VARCHAR(255) NOT NULL,
+  `staff` JSON NOT NULL,
+  PRIMARY KEY (`config_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC
+  COMMENT='Настройки входящих команд бота и привязки сотрудников (ТЗ 2.6.2)';
+
 -- -----------------------------------------------------------------------------
 -- 5. CRM: сделка и всё, что к ней привязано
 -- -----------------------------------------------------------------------------
@@ -473,8 +530,11 @@ CREATE TABLE IF NOT EXISTS `oc_np_crm_deal` (
   `lost_reason_id`   INT UNSIGNED NULL,
   `lost_reason`      VARCHAR(255) NULL COMMENT 'Комментарий к причине провала',
   `first_call_at`    DATETIME     NULL COMMENT 'Первый звонок клиенту: SLA и отчёт «скорость первого звонка»',
+  `first_call_notified_at` DATETIME NULL COMMENT 'Руководитель получил уведомление о просрочке первого звонка',
   `stage_changed_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Вход на текущий этап: контроль SLA этапа',
+  `stage_data`       JSON         NULL COMMENT 'Данные для обязательных полей этапов',
   `closed_at`        DATETIME     NULL,
+  `anonymized_at`    DATETIME     NULL,
   `created_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`deal_id`),
@@ -690,7 +750,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_review` (
   `author_name`     VARCHAR(100) NOT NULL,
   `rating`          TINYINT UNSIGNED NOT NULL DEFAULT 5 COMMENT '1–5 (проверка в модуле: CHECK в MySQL 5.7 не работает)',
   `text`            TEXT         NOT NULL,
-  `photos`          JSON         NULL COMMENT 'До 5 путей в image/',
+  `photos`          JSON         NULL COMMENT 'До 5 файлов WebP в закрытом каталоге np-review-photos',
   `video_url`       VARCHAR(255) NULL COMMENT 'Видеоотзыв Rutube / VK Видео',
   `source`          VARCHAR(16)  NOT NULL DEFAULT 'site' COMMENT 'site | yandex_maps | 2gis | avito',
   `source_url`      VARCHAR(500) NULL COMMENT 'Ссылка на оригинал при переносе',
@@ -700,6 +760,7 @@ CREATE TABLE IF NOT EXISTS `oc_np_review` (
   `review_date`     DATE         NOT NULL COMMENT 'Дата отзыва (поле date в 2.2.3)',
   `status`          VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending (на модерации) | published | rejected',
   `consent_publish` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'Согласие автора на публикацию (форма на сайте)',
+  `schema_approved` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'Подлинность подтверждена модератором',
   `answer`          TEXT         NULL COMMENT 'Ответ компании',
   `answered_at`     DATETIME     NULL,
   `ip_hash`         CHAR(64)     NULL,

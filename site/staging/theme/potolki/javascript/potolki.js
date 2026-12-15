@@ -8,6 +8,8 @@
 //  - калькулятор на главной (#calc, [data-np-calc]) — тот же расчёт, что examples/calculator
 //    (javascript/calculator.js — его копия, совпадение проверяет тест темы).
 import { calculate, DEFAULT_PRICING } from './calculator.js';
+import './search.js';
+import './contacts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -49,18 +51,6 @@ if (burger && nav) {
       nav.classList.remove('is-open');
       burger.focus();
     }
-  });
-}
-
-const contactMenu = $('.np-home-actions__contact');
-if (contactMenu) {
-  document.addEventListener('click', (e) => {
-    if (!contactMenu.contains(e.target)) contactMenu.open = false;
-  });
-  contactMenu.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !contactMenu.open) return;
-    contactMenu.open = false;
-    $('summary', contactMenu).focus();
   });
 }
 
@@ -170,7 +160,15 @@ function initForm(form) {
         form.classList.add('is-sent');
         status.classList.add('is-ok');
         status.textContent = data.message || 'Спасибо! Перезвоним в рабочее время.';
-        if (window.ym && window.np_ym_id) window.ym(window.np_ym_id, 'reachGoal', `lead_${form.elements.namedItem('form_id').value}`);
+        if (window.ym && window.np_ym_id) {
+          const formId = form.elements.namedItem('form_id').value;
+          if (formId === 'metro_zamer') {
+            window.ym(window.np_ym_id, 'reachGoal', 'lead_zamer');
+            window.ym(window.np_ym_id, 'reachGoal', 'metro_zamer');
+          } else {
+            window.ym(window.np_ym_id, 'reachGoal', `lead_${formId}`);
+          }
+        }
       } else {
         showErrors(form, data.errors || {});
         status.classList.add('is-err');
@@ -191,7 +189,7 @@ $$('form[data-np-lead]').forEach(initForm);
 const dialog = $('#np-lead-dialog');
 const DIALOG_TEXT = {
   zamer: ['Вызвать замерщика', 'Оставьте телефон — перезвоним, ответим на вопросы и договоримся о бесплатном замере.', 'Жду звонка'],
-  callback: ['Перезвоните мне', 'Оставьте телефон — перезвоним в рабочее время: Пн–Пт 9:00–18:00.', 'Перезвоните мне'],
+  callback: ['Перезвоните мне', 'Оставьте телефон — перезвоним в рабочее время.', 'Перезвоните мне'],
   question: ['Задать вопрос', 'Напишите вопрос в комментарии и оставьте телефон — ответим в рабочее время.', 'Отправить вопрос'],
 };
 if (dialog && typeof dialog.showModal === 'function') {
@@ -239,6 +237,8 @@ function readCalc() {
       spotLight: Math.round(num('spotLight')),
       chandelier: Math.round(num('chandelier')),
       pipe: Math.round(num('pipe')),
+      lightLineM: num('lightLineM'),
+      secondLevelM: num('secondLevelM'),
     },
   };
   const perimeter = num('perimeter', 0);
@@ -250,8 +250,11 @@ function renderCalc() {
   const total = $('[data-np-calc-total]');
   const metaEl = $('[data-np-calc-meta]');
   const lines = $('[data-np-calc-lines]');
+  const promo = $('[data-np-calc-promo]');
   const input = readCalc();
   lines.replaceChildren();
+  promo.replaceChildren();
+  promo.hidden = true;
   if (input.area < 1 || input.area > 500) {
     lastCalc = null;
     total.textContent = '—';
@@ -260,7 +263,8 @@ function renderCalc() {
   }
   let result;
   try {
-    if (input.corners > 40 || input.perimeter > 400 || input.items.spotLight > 100 || input.items.chandelier > 20 || input.items.pipe > 40) {
+    if (input.corners > 40 || input.perimeter > 400 || input.items.spotLight > 100 || input.items.chandelier > 20 ||
+        input.items.pipe > 40 || input.items.lightLineM > 500 || input.items.secondLevelM > 500) {
       throw new RangeError();
     }
     result = calculate(input, calcPricing);
@@ -276,6 +280,22 @@ function renderCalc() {
   metaEl.textContent = result.minOrderApplied
     ? `${input.area} м², ${per}. Смета меньше минимального заказа — ${rub(calcPricing.minOrder)}.`
     : `${input.area} м², ${per}. Точную смету посчитает замерщик.`;
+  if (result.promotions?.length) {
+    promo.hidden = false;
+    const saving = Math.max(0, result.subtotal - result.total);
+    const label = document.createElement('span');
+    label.textContent = saving ? `Скидка ${rub(saving)} по акциям` : 'Действующие акции для расчёта';
+    const list = document.createElement('ul');
+    for (const record of result.promotions) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `akcii/${encodeURIComponent(record.slug)}/`;
+      link.textContent = record.title;
+      item.append(link);
+      list.append(item);
+    }
+    promo.append(label, list);
+  }
   for (const line of result.lines) {
     const li = document.createElement('li');
     const name = document.createElement('span');
@@ -305,6 +325,8 @@ function fillCalcFields(form) {
     calc_lights: input.items.spotLight,
     calc_chandeliers: input.items.chandelier,
     calc_pipes: input.items.pipe,
+    calc_light_line_m: input.items.lightLineM,
+    calc_second_level_m: input.items.secondLevelM,
     calc_estimate: result.total,
   };
   for (const [k, v] of Object.entries(values)) setHidden(form, k, String(v));
@@ -321,6 +343,15 @@ if (calcForm) {
   }
   const item = params.get('item');
   if (['spotLight', 'chandelier', 'pipe'].includes(item)) calcForm.elements.namedItem(item).value = '1';
+  for (const name of ['area', 'perimeter', 'corners', 'spotLight', 'chandelier', 'pipe', 'lightLineM', 'secondLevelM']) {
+    const field = calcForm.elements.namedItem(name);
+    const value = params.get(name);
+    if (value !== null && /^\d+(?:\.\d+)?$/.test(value) && Number(value) >= Number(field.min) && Number(value) <= Number(field.max)) {
+      field.value = value;
+    }
+  }
+  const high = params.get('heightOver3m');
+  if (high === '0' || high === '1') calcForm.elements.namedItem('heightOver3m').checked = high === '1';
   if (area.value !== '') slider.value = area.value;
   slider.hidden = false;
   function updateCalc(event) {
@@ -331,6 +362,9 @@ if (calcForm) {
   calcForm.addEventListener('input', updateCalc);
   calcForm.addEventListener('change', updateCalc);
   calcForm.addEventListener('submit', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && calcPricing.promotions?.length) renderCalc();
+  });
   renderCalc();
   fetch('index.php?route=api/np/calculator', { headers: { Accept: 'application/json' } })
     .then((response) => response.ok ? response.json() : null)

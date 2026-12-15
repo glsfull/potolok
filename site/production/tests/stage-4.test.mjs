@@ -42,6 +42,8 @@ test('рабочая 3D-сцена публикуется отдельно, со
   const dest = join(w.home, 'potolok-v-razreze');
   const html = read(join(dest, 'index.html'));
   assert.match(html, /<body data-storefront>/);
+  assert.match(html, /<head>\s*<script>[^<]+get\('embedded'\) === '1'[^<]+classList\.add\('is-embedded'\);<\/script>/);
+  assert.match(html, /<style>\.is-embedded \.hero \{ display: none; \}<\/style>/);
   assert.doesNotMatch(html, /Прототип|\/prototip\//);
   const script = html.match(/src="(scene\/app\.mjs)\?v=[0-9a-f]{10}"/)?.[1];
   assert.ok(script);
