@@ -27,7 +27,7 @@ function rng(seed) {
 }
 
 function canvasTexture(w, h, draw, { repeat = [1, 1], srgb = true } = {}) {
-  const c = document.createElement('canvas');
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas');
   c.width = w;
   c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -790,8 +790,10 @@ export async function createRoom3d(container, cfg, {
   renderer.shadowMap.needsUpdate = true;
   const cut = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100);
   renderer.clippingPlanes = [cut]; // плоскость всегда одна (уводим далеко, когда разреза нет) — без перекомпиляции шейдеров
-  container.append(renderer.domElement);
-  renderer.domElement.setAttribute('aria-hidden', 'true');
+  if (container) {
+    container.append(renderer.domElement);
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+  }
 
   const { scene, film, filmMesh, filmMat, reflector } = buildRoom(cfg, compact);
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -820,7 +822,8 @@ export async function createRoom3d(container, cfg, {
   let view = null;
   let active = true;
 
-  function resize() {
+  function resize(dimensions) {
+    if (!container) size = dimensions || size;
     const [width, height] = size || [container.clientWidth, container.clientHeight];
     if (!width || !height) return;
     const ratio = size ? 1 : Math.min(window.devicePixelRatio || 1, maxPixelRatio);

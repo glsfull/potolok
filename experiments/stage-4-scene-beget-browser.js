@@ -28,6 +28,7 @@ async (page) => {
           if (reason === 'low-memory') {
             Object.defineProperty(navigator, 'deviceMemory', { get: () => 1 });
           } else {
+            Object.defineProperty(window, 'OffscreenCanvas', { value: undefined });
             const getContext = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function (type, ...args) {
               return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);

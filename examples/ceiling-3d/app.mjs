@@ -95,8 +95,10 @@ const baseFallback = posterStep || photoMode ? null : fallbackReason({
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   deviceMemory: navigator.deviceMemory,
 });
-const webgl = posterStep || photoMode || baseFallback ? null : getWebgl();
-const reason = baseFallback || (!posterStep && !photoMode && !webgl ? 'no-3d' : null);
+const workerMode = storefront && innerWidth <= 760 && typeof Worker !== 'undefined'
+  && typeof OffscreenCanvas !== 'undefined' && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function';
+let webgl = posterStep || photoMode || baseFallback || workerMode ? null : getWebgl();
+const reason = baseFallback || (!posterStep && !photoMode && !workerMode && !webgl ? 'no-3d' : null);
 
 let lastFocused = null;
 let selectedPoint = entryPoint;
@@ -424,6 +426,51 @@ function start2d(why) {
 }
 
 // ---------- 3D-вариант ----------
+async function createWorkerRoom(viewport, onFrame, onMoving) {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  const size = () => [viewport.clientWidth, viewport.clientHeight];
+  [canvas.width, canvas.height] = size();
+  const surface = canvas.transferControlToOffscreen();
+  const worker = new Worker(new URL('./room-worker.mjs', import.meta.url), { type: 'module' });
+  let view;
+  let painted;
+  const firstFrame = new Promise(resolve => { painted = resolve; });
+  try {
+    await new Promise((resolve, reject) => {
+      worker.onerror = reject;
+      worker.onmessage = ({ data }) => {
+        if (data.unavailable) reject(new Error('Worker unavailable'));
+        if (data.ready) resolve();
+        if (data.view) {
+          view = data.view;
+          onFrame(view);
+          painted();
+        }
+        if ('moving' in data) onMoving(data.moving);
+      };
+      worker.postMessage({ init: true, canvas: surface, cfg, size: size() }, [surface]);
+    });
+  } catch (error) {
+    worker.terminate();
+    throw error;
+  }
+  worker.onerror = () => {
+    worker.terminate();
+    const fallback = new URL(location.href);
+    fallback.searchParams.set('mode', '2d');
+    location.replace(fallback);
+  };
+  canvas.dataset.renderer = 'worker';
+  viewport.append(canvas);
+  const call = method => (...args) => worker.postMessage({ method, args });
+  return {
+    firstFrame, get view() { return view; },
+    setActive: call('setActive'), setLayout: call('setLayout'), setTarget: call('setTarget'),
+    setTexture: call('setTexture'), resize: () => call('resize')(size()),
+  };
+}
+
 async function start3d() {
   const section = $('ceiling3d');
   const viewport = $('viewport');
@@ -450,25 +497,33 @@ async function start3d() {
     }
   };
 
+  const onMoving = moving => { document.documentElement.dataset.moving = String(moving); };
+  if (workerMode) {
+    try {
+      room = await createWorkerRoom(viewport, onFrame, onMoving);
+    } catch {
+      webgl = getWebgl();
+    }
+  }
   try {
-    const { createRoom3d } = await import('./room3d.mjs');
-    const mobile = innerWidth <= 760;
-    const compact = storefront && mobile;
-    room = await createRoom3d(viewport, cfg, {
-      context: webgl,
-      compact,
-      onFrame,
-      onMoving: (m) => { document.documentElement.dataset.moving = String(m); }, // для автотестов и скриншотов
-      maxPixelRatio: compact ? 1 : mobile ? 1.5 : 1.75,
-    });
+    if (!room) {
+      if (!webgl) throw new Error('WebGL unavailable');
+      const { createRoom3d } = await import('./room3d.mjs');
+      const mobile = innerWidth <= 760;
+      const compact = storefront && mobile;
+      room = await createRoom3d(viewport, cfg, {
+        context: webgl, compact, onFrame, onMoving,
+        maxPixelRatio: compact ? 1 : mobile ? 1.5 : 1.75,
+      });
+    }
   } catch (err) {
     console.warn('3D-сцена недоступна, показываем 2D:', err);
     room = null;
-    webgl.getExtension('WEBGL_lose_context')?.loseContext();
+    webgl?.getExtension('WEBGL_lose_context')?.loseContext();
     viewport.querySelector('canvas')?.remove();
     layer.replaceChildren();
     poster.hidden = true;
-    start2d('load-error');
+    start2d(webgl ? 'load-error' : 'no-3d');
     return;
   }
   room.setTexture(texture);
@@ -510,6 +565,7 @@ async function start3d() {
   scrollToEntryStep(section);
   scroll.update();
   immediate = false;
+  if (room.firstFrame) await room.firstFrame;
   viewport.classList.add('is-ready');
   document.documentElement.dataset.mode = '3d';
   poster.hidden = true;

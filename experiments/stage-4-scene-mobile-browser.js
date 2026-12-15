@@ -21,6 +21,20 @@ async (page) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       window.webglContexts = 0;
       window.drawCalls = 0;
+      window.workerFrames = 0;
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          super(url, options);
+          if (new URL(url, location.href).pathname.endsWith('/room-worker.mjs')) {
+            this.addEventListener('message', ({ data }) => {
+              if (data.view) {
+                window.workerFrames++;
+                window.drawCalls++;
+              }
+            });
+          }
+        }
+      };
       const Observer = window.IntersectionObserver;
       window.IntersectionObserver = class extends Observer {
         constructor(callback, options) {
@@ -48,6 +62,8 @@ async (page) => {
     const tab = await context.newPage();
     const opened = await tab.goto(base, { waitUntil: 'domcontentloaded' });
     if (!opened.ok()) throw new Error(`Storefront returned ${opened.status()}`);
+    const necessary = tab.getByRole('button', { name: 'Только необходимые', exact: true });
+    if (await necessary.isVisible()) await Promise.all([tab.waitForNavigation(), necessary.click()]);
     const scene = tab.locator('[data-np-scene]');
     const start = Date.now();
     await scene.evaluate(node => {
@@ -64,14 +80,16 @@ async (page) => {
     const elapsed = Date.now() - start;
     const canvas = frame.locator('#viewport canvas');
     const specs = await canvas.evaluate(node => ({
+      worker: node.dataset.renderer === 'worker' && window.workerFrames > 0,
       contexts: window.webglContexts, width: node.width, displayedWidth: node.clientWidth,
       postProcessingModules: performance.getEntriesByType('resource')
         .filter(({ name }) => new URL(name).pathname.includes('/postprocessing/')).length,
     }));
-    if (specs.contexts !== 1 || specs.width !== specs.displayedWidth || specs.postProcessingModules !== 0) {
+    if (!specs.worker || specs.contexts !== 0 || specs.width !== specs.displayedWidth || specs.postProcessingModules !== 0) {
       throw new Error(`Unexpected mobile scene resources ${JSON.stringify(specs)}`);
     }
     await tab.waitForFunction(() => document.querySelector('[data-np-scene] iframe').contentWindow.sceneInView === true);
+    await canvas.screenshot({ scale: 'css', path: 'docs/screenshots/issue-29-scene-worker.jpg', type: 'jpeg', quality: 85});
     const stationary = await root.evaluate(async () => {
       const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await nextPaint();

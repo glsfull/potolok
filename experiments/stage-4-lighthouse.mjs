@@ -71,6 +71,7 @@ try {
         }
         assert.equal(preflight.status, 200);
       }
+      const workerScripts = new Set();
       const request = async () => {
         const response = await page.goto(target.href, { waitUntil: 'domcontentloaded' });
         assert.equal(response.status(), 200);
@@ -82,6 +83,16 @@ try {
           const frame = await iframe.contentFrame();
           await frame.waitForSelector('html[data-ready="true"]', { timeout: 60000 });
           assert.equal(await frame.$eval('html', node => node.dataset.mode), '3d', 'Expected the WebGL scene');
+          const renderer = await frame.$eval('#viewport canvas', node => node.dataset.renderer || 'main');
+          console.log('WebGL renderer', renderer);
+          if (renderer === 'worker') {
+            const worker = page.workers().find(item => new URL(item.url()).pathname.endsWith('/room-worker.mjs'));
+            assert(worker, 'Expected a running scene worker');
+            workerScripts.add(worker.url());
+            for (const url of await worker.evaluate(() => performance.getEntriesByType('resource').map(item => item.name))) {
+              if (url.startsWith(new URL('potolok-v-razreze/', base).href) && /\.m?js$/.test(new URL(url).pathname)) workerScripts.add(url);
+            }
+          }
         }
       };
       const { lhr } = await navigation(page, name === 'home-with-scene' ? request : target.href, {
@@ -104,8 +115,10 @@ try {
         const scripts = new Set(lhr.audits['network-requests'].details.items
           .filter(item => item.resourceType === 'Script' && item.url.startsWith(new URL('potolok-v-razreze/', base).href))
           .map(item => item.url));
+        for (const url of workerScripts) scripts.add(url);
         let bytes = 0;
         for (const url of scripts) {
+          assert(url.startsWith(new URL('potolok-v-razreze/', base).href));
           const response = await fetch(url, { redirect: 'error', headers: authorization ? { authorization } : {} });
           assert(response.ok, url);
           bytes += gzipSync(Buffer.from(await response.arrayBuffer()), { level: 9 }).length;

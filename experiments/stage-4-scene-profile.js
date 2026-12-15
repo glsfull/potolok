@@ -16,6 +16,8 @@ async (page) => {
   const modulePath = new URL('potolok-v-razreze/scene/room3d.mjs', base).pathname;
   let step = 'load storefront';
   try {
+    // This diagnostic instruments the synchronous renderer used without OffscreenCanvas.
+    await context.addInitScript(() => Object.defineProperty(window, 'OffscreenCanvas', { value: undefined }));
     await context.route('**/*', async route => {
       const url = route.request().url();
       if (!url.startsWith(base)) return route.abort();
