@@ -74,6 +74,7 @@ if [ "$1" != -l ]; then printf '%s\\n' "$@" > "$NP_DEPLOY_FIXTURE/worker-args"; 
   assert.match(access, /Header always set Cache-Control "private, no-store".*np_crm/);
   const scene = readFileSync(join(site, 'potolok-v-razreze/index.html'), 'utf8');
   assert.match(scene, /<link rel="canonical" href="\.\/"/);
+  assert.doesNotMatch(scene, /https:\/\/natyazhnyye-potolki\.ru\/potolok-v-razreze\//);
   assert.doesNotMatch(scene, /<meta name="robots" content="noindex/);
   assert.equal((scene.match(/<section><h2>/g) ?? []).length, 5);
   const sql = readFileSync(join(root, 'applied.sql'), 'utf8');

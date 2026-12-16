@@ -55,7 +55,7 @@ fi
 # Версии статики («?v=ХЕШ»), как на боевом.
 command -v node >/dev/null || { echo "нужен node (версии статики: stamp-assets.mjs)" >&2; exit 1; }
 node "$ROOT/site/production/stamp-assets.mjs" "$STAGE/theme/potolki"
-node "$ROOT/site/production/build-scene.mjs" "$STAGE/potolok-v-razreze"
+node "$ROOT/site/production/build-scene.mjs" "$STAGE/potolok-v-razreze" --staging
 sed "s/\`oc_/\`$DB_PREFIX/g" "$HERE/sql/remove-ocstore-demo.sql" > "$STAGE/sql/remove-ocstore-demo.sql"
 sed "s/\`oc_/\`$DB_PREFIX/g" "$ROOT/site/production/sql/stage-4.sql" > "$STAGE/sql/stage-4.sql"
 if [ "$WITH_SQL" = 1 ]; then

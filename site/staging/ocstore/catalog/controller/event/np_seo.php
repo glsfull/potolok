@@ -57,6 +57,13 @@ class ControllerEventNpSeo extends Controller {
 				break;
 			}
 		}
+		if (empty($data['description'])) {
+			if ($requestRoute === 'information/contact') {
+				$data['description'] = 'Контакты компании «Натяжные потолки» в Москве. Узнайте адрес, позвоните или оставьте заявку на бесплатный замер.';
+			} elseif ($requestRoute === 'blog/category') {
+				$data['description'] = $data['title'] . ' — статьи о выборе материалов, проектировании и монтаже натяжных потолков с примерами и советами.';
+			}
+		}
 		if ($requestRoute === 'common/home') {
 			$canonical = $base;
 			$data['home'] = $base;
@@ -68,7 +75,7 @@ class ControllerEventNpSeo extends Controller {
 			$this->load->model('catalog/information');
 			$id = (int)$this->request->get['information_id'];
 			if ($this->model_catalog_information->getInformation($id)) {
-				$canonical = $canonical ?: $this->urlValue($this->url->link('information/information', 'information_id=' . $id, true));
+				$canonical = $this->informationCanonical($id) ?: $canonical ?: $this->urlValue($this->url->link('information/information', 'information_id=' . $id, true));
 			}
 		} elseif (in_array($requestRoute, array('blog/latest', 'blog/category'), true)) {
 			$parameters = array();
@@ -105,6 +112,9 @@ class ControllerEventNpSeo extends Controller {
 		$nodes = array();
 		$breadcrumbs = $this->breadcrumbs($data['breadcrumbs'] ?? array());
 		if (count($breadcrumbs) >= 2) {
+			if ($route === 'information/information' && ($canonical = $this->informationCanonical((int)($this->request->get['information_id'] ?? 0)))) {
+				$breadcrumbs[count($breadcrumbs) - 1]['item'] = $canonical;
+			}
 			if ($route === 'information/contact' && ($canonical = $this->contactCanonical())) {
 				$breadcrumbs[count($breadcrumbs) - 1]['item'] = $canonical;
 			}
@@ -209,8 +219,17 @@ class ControllerEventNpSeo extends Controller {
 		return $publication;
 	}
 
+	private function informationCanonical($id) {
+		$store = (int)$this->config->get('config_store_id');
+		$language = (int)$this->config->get('config_language_id');
+		$result = $this->db->query("SELECT keyword FROM " . DB_PREFIX . "seo_url WHERE store_id = $store
+			AND language_id = $language AND `query` = 'information_id=$id' ORDER BY seo_url_id LIMIT 1");
+		$slug = $result->row['keyword'] ?? '';
+		return preg_match('/^[a-z0-9-]+$/D', $slug) ? $this->base() . $slug . '/' : '';
+	}
+
 	private function contactCanonical() {
-		if (!$this->config->get('config_seo_url') || (int)$this->config->get('config_store_id') !== 0) {
+		if ((int)$this->config->get('config_store_id') !== 0) {
 			return '';
 		}
 		$languageId = (int)$this->config->get('config_language_id');

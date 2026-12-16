@@ -37,6 +37,14 @@
           <div class="content">
 		   <h1>{{ heading_title }}</h1>
             <div class="tab-pane active np-article np-blog-copy" id="tab-description">{{ description }}</div>
+            <aside class="np-blog-copy" aria-label="Расчёт стоимости потолка">
+              <h2>Сколько будет стоить потолок в вашей комнате?</h2>
+              <p>Укажите площадь и выберите освещение в калькуляторе или пригласите замерщика бесплатно.</p>
+              <div class="np-btns">
+                <a class="np-btn np-btn--cta" href="index.php?route=common/home#calc">Рассчитать стоимость</a>
+                <a class="np-btn np-btn--dark np-lead-open" href="index.php?route=information/contact" data-form="zamer">Вызвать замерщика</a>
+              </div>
+            </aside>
 			{% if review_status %}
           <div class="rating">
             <p>{% for i in 1..5 %}

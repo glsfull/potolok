@@ -44,6 +44,23 @@ test('рабочая 3D-сцена публикуется отдельно, со
   assert.match(html, /<body data-storefront>/);
   assert.match(html, /<head>\s*<script>[^<]+get\('embedded'\) === '1'[^<]+classList\.add\('is-embedded'\);<\/script>/);
   assert.match(html, /<style>\.is-embedded \.hero \{ display: none; \}<\/style>/);
+  assert.doesNotMatch(html, /noindex/i);
+  const sceneUrl = 'https://natyazhnyye-potolki.ru/potolok-v-razreze/';
+  assert.ok(html.slice(0, 4096).includes(`rel="canonical" href="${sceneUrl}"`));
+  const crumbs = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)</)[1]);
+  assert.equal(crumbs['@type'], 'BreadcrumbList');
+  assert.equal(crumbs.itemListElement[1].item, sceneUrl);
+  const sceneCount = () => {
+    const result = spawnSync('php', ['experiments/scene-sitemap.php', w.home], { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const urls = result.stdout.trim().split('\n');
+    assert.ok(urls.includes('https://natyazhnyye-potolki.ru/'));
+    return urls.filter((url) => url === sceneUrl).length;
+  };
+  assert.equal(sceneCount(), 1);
+  writeFileSync(join(dest, 'index.html'), html.replace('<head>', '<head><meta name="robots" content="noindex">'));
+  assert.equal(sceneCount(), 0);
+  writeFileSync(join(dest, 'index.html'), html);
   const critical = html.split('<link rel="stylesheet"')[0];
   assert.match(critical, /\.is-embedded body \{ margin: 0;/);
   assert.match(critical, /\.is-embedded \.c3d__stage \{[^}]*height: 100vh;/);
@@ -131,4 +148,17 @@ test('deploy staging архивирует макеты и штатные дем�
   assert.match(replay, /DELETE FROM `qa_np_lead`/);
   assert.doesNotMatch(replay, /DELETE FROM `qa_product`|CREATE TABLE/);
   assert.equal(readdirSync(join(w.home, 'storage')).filter((p) => p.endsWith('.sql.gz')).length, 1);
+});
+
+test('public launch permits crawling and offers calculation and measurement after every article', () => {
+  const robots = readFileSync(join(root, 'site/production/robots.txt'), 'utf8');
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/$/m);
+  assert.ok(robots.includes('Sitemap: https://natyazhnyye-potolki.ru/sitemap.xml'));
+  const templates = join(root, 'site/staging/theme/potolki/template');
+  const article = readFileSync(join(templates, 'blog/article.twig'), 'utf8');
+  const after = article.split('{{ description }}')[1].split('{% if review_status')[0];
+  assert.match(after, /href="index.php\?route=common\/home#calc"/);
+  assert.match(after, /np-lead-open[^>]+data-form="zamer"/);
+  assert.match(readFileSync(join(templates, 'np/calculator.twig'), 'utf8'), /id="calc"/);
 });
