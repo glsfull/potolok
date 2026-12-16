@@ -50,6 +50,17 @@ test('рабочая 3D-сцена публикуется отдельно, со
   const crumbs = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)</)[1]);
   assert.equal(crumbs['@type'], 'BreadcrumbList');
   assert.equal(crumbs.itemListElement[1].item, sceneUrl);
+  const sceneCount = () => {
+    const result = spawnSync('php', ['experiments/scene-sitemap.php', w.home], { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const urls = result.stdout.trim().split('\n');
+    assert.ok(urls.includes('https://natyazhnyye-potolki.ru/'));
+    return urls.filter((url) => url === sceneUrl).length;
+  };
+  assert.equal(sceneCount(), 1);
+  writeFileSync(join(dest, 'index.html'), html.replace('<head>', '<head><meta name="robots" content="noindex">'));
+  assert.equal(sceneCount(), 0);
+  writeFileSync(join(dest, 'index.html'), html);
   const critical = html.split('<link rel="stylesheet"')[0];
   assert.match(critical, /\.is-embedded body \{ margin: 0;/);
   assert.match(critical, /\.is-embedded \.c3d__stage \{[^}]*height: 100vh;/);
