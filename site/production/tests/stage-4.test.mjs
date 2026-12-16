@@ -132,3 +132,16 @@ test('deploy staging архивирует макеты и штатные дем�
   assert.doesNotMatch(replay, /DELETE FROM `qa_product`|CREATE TABLE/);
   assert.equal(readdirSync(join(w.home, 'storage')).filter((p) => p.endsWith('.sql.gz')).length, 1);
 });
+
+test('public launch permits crawling and offers calculation and measurement after every article', () => {
+  const robots = readFileSync(join(root, 'site/production/robots.txt'), 'utf8');
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/$/m);
+  assert.ok(robots.includes('Sitemap: https://natyazhnyye-potolki.ru/sitemap.xml'));
+  const templates = join(root, 'site/staging/theme/potolki/template');
+  const article = readFileSync(join(templates, 'blog/article.twig'), 'utf8');
+  const after = article.split('{{ description }}')[1].split('{% if review_status')[0];
+  assert.match(after, /href="index.php\?route=common\/home#calc"/);
+  assert.match(after, /np-lead-open[^>]+data-form="zamer"/);
+  assert.match(readFileSync(join(templates, 'np/calculator.twig'), 'utf8'), /id="calc"/);
+});

@@ -1,0 +1,11 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /system/
+Disallow: /storage/
+Disallow: /api/
+Disallow: /*?route=api/
+Disallow: /*?route=account/
+Disallow: /*?route=checkout/
+Disallow: /*?route=product/search
+
+Sitemap: https://natyazhnyye-potolki.ru/sitemap.xml
