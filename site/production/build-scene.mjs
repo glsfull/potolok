@@ -46,8 +46,9 @@ const fallback = config.steps.map((step) => {
   return `<section><h2>${escape(step.title)}</h2><p>${escape(step.text)}</p><ul>${links.join('')}</ul></section>`;
 }).join('\n');
 
-const home = 'https://natyazhnyye-potolki.ru/';
-const canonical = home + 'potolok-v-razreze/';
+const staging = process.argv.includes('--staging');
+const home = staging ? '../' : 'https://natyazhnyye-potolki.ru/';
+const canonical = staging ? './' : home + 'potolok-v-razreze/';
 const breadcrumbs = {
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: [
