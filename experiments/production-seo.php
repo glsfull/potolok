@@ -23,6 +23,13 @@ $urls = [];
 foreach (locations($base.'sitemap.xml') as $map) $urls = array_merge($urls, locations($map));
 if (!in_array($base, $urls) || count(array_unique($urls)) !== count($urls)) throw new Exception('Invalid inventory');
 $errors = 0;
+foreach (['karta-sayta/', 'potolok-v-razreze/'] as $path) {
+    if (!in_array($base.$path, $urls, true)) {
+        echo "$path missing from sitemap\n";
+        $errors++;
+        $urls[] = $base.$path;
+    }
+}
 foreach ($urls as $url) {
     $html = fetchPublic($url);
     $doc = new DOMDocument();

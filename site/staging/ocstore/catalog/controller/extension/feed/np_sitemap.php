@@ -101,6 +101,10 @@ class ControllerExtensionFeedNpSitemap extends Controller {
 		}
 		if (!$services) {
 			yield array('path' => '', 'title' => 'Главная');
+			$scene = dirname(DIR_APPLICATION) . '/potolok-v-razreze/index.html';
+			if (is_readable($scene) && strpos(file_get_contents($scene, false, null, 0, 4096), 'rel="canonical" href="' . $this->base() . 'potolok-v-razreze/"') !== false) {
+				yield array('path' => 'potolok-v-razreze/', 'title' => 'Потолок в разрезе');
+			}
 			$contact = $this->query("SELECT keyword FROM `" . DB_PREFIX . "seo_url` WHERE `query` = 'information/contact'
 				AND store_id = %d AND language_id = %d ORDER BY seo_url_id LIMIT 1");
 			if ($contact && $this->slug($contact[0]['keyword'])) {

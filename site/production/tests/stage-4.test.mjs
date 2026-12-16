@@ -44,6 +44,12 @@ test('рабочая 3D-сцена публикуется отдельно, со
   assert.match(html, /<body data-storefront>/);
   assert.match(html, /<head>\s*<script>[^<]+get\('embedded'\) === '1'[^<]+classList\.add\('is-embedded'\);<\/script>/);
   assert.match(html, /<style>\.is-embedded \.hero \{ display: none; \}<\/style>/);
+  assert.doesNotMatch(html, /noindex/i);
+  const sceneUrl = 'https://natyazhnyye-potolki.ru/potolok-v-razreze/';
+  assert.ok(html.slice(0, 4096).includes(`rel="canonical" href="${sceneUrl}"`));
+  const crumbs = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)</)[1]);
+  assert.equal(crumbs['@type'], 'BreadcrumbList');
+  assert.equal(crumbs.itemListElement[1].item, sceneUrl);
   const critical = html.split('<link rel="stylesheet"')[0];
   assert.match(critical, /\.is-embedded body \{ margin: 0;/);
   assert.match(critical, /\.is-embedded \.c3d__stage \{[^}]*height: 100vh;/);

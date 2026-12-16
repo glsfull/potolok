@@ -46,6 +46,15 @@ const fallback = config.steps.map((step) => {
   return `<section><h2>${escape(step.title)}</h2><p>${escape(step.text)}</p><ul>${links.join('')}</ul></section>`;
 }).join('\n');
 
+const home = 'https://natyazhnyye-potolki.ru/';
+const canonical = home + 'potolok-v-razreze/';
+const breadcrumbs = {
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Главная', item: home },
+    { '@type': 'ListItem', position: 2, name: 'Потолок в разрезе', item: canonical },
+  ],
+};
 const html = readFileSync(join(source, 'index.html'), 'utf8')
   .replace('<body>', '<body data-storefront>')
   .replace('<head>', `<head>
@@ -56,7 +65,10 @@ const html = readFileSync(join(source, 'index.html'), 'utf8')
     .is-embedded .c3d__stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: linear-gradient(#2a2f38, #151920 70%); }
     .is-embedded .c3d__textures:not(.is-visible) { opacity: 0; }
   </style>`)
-  .replace('<meta name="robots" content="noindex, nofollow">', '<link rel="canonical" href="./">')
+  .replace('<meta name="robots" content="noindex, nofollow">', `<link rel="canonical" href="${canonical}">
+  <script type="application/ld+json">${JSON.stringify(breadcrumbs)}</script>`)
+  .replace('<header class="hero">', `<header class="hero">
+    <nav aria-label="Хлебные крошки"><a href="../">Главная</a> / <span aria-current="page">Потолок в разрезе</span></nav>`)
   .replace(/ — прототип np_ceiling3d(?=<\/title>)/, '')
   .replace('Прототип сцены «Потолок в разрезе» (ТЗ 2.6.11):', 'Интерактивная сцена «Потолок в разрезе»:')
   .replace('href="style.css"', 'href="scene/style.css"')
