@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 15
     services:
       mariadb:
-        image: mariadb:10.11
+        image: public.ecr.aws/docker/library/mariadb:10.11
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
         ports:
