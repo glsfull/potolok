@@ -479,8 +479,23 @@ SQL после резервной копии можно использовать
 
 Первичная установка по-прежнему закрыта до удаления демонстрационных данных. Для рабочей витрины после резервной копии и проверки домена в config.php нужны тема potolki, обработчик np_seo, контроллер np_sitemap и библиотеки landing и promo из site/staging/ocstore. До активации событий проверьте наличие таблиц цен, посадочных, метро, портфолио и акций. На витрине с пустыми ценами применены через sql.sh файлы np-calc-prices.sql, np-seo.sql и np-sitemap.sql из site/staging/sql. Не перезаписывайте изменённые менеджером цены.
 
-После очистки кэша выполните из корня репозитория `php experiments/production-seo.php` с расширениями curl, DOM и SimpleXML. Сверьте число URL с публикациями CMS. При успешной проверке разместите site/production/robots.txt в корне только рабочего домена и сравните публичный ответ с файлом. Для отката восстановите закрытый robots.txt из резервной копии. Закрытый стенд сохраняет Basic Auth и X-Robots-Tag.
+При первом запуске после очистки кэша выполните из корня репозитория `php experiments/production-seo.php --before-launch` с расширениями curl, DOM и SimpleXML. Этот режим пропускает сверку ещё закрытого robots.txt. Сверьте число URL с публикациями CMS. При успешной проверке разместите site/production/robots.txt в корне только рабочего домена и повторите проверку без флага. Для отката восстановите закрытый robots.txt из резервной копии. Закрытый стенд сохраняет Basic Auth и X-Robots-Tag.
 
 В [Google](https://developers.google.com/search/docs/appearance/sitelinks) и [Яндексе](https://yandex.ru/support/webmaster/ru/search-results/quick-links.html) быстрые ссылки выбирают алгоритмы. Поддерживайте постоянную навигацию, краткие названия разделов и уникальные заголовки. После открытия проверьте обработку sitemap.xml, выбранные канонические адреса и исключённые страницы в кабинетах обоих поисковиков.
 
 Следующий этап по разделу 2.7 ТЗ — закрыть [приёмку F4](../../docs/stage-4/protokol-F4.md), включая доставку заявок при сбое, двухнедельную обкатку CRM, Lighthouse и FPS. Далее нужны наполнение по карте страниц, проверка модерации черновиков n8n, сквозное тестирование и мониторинг индексации и заявок (этапы 5–9).
+
+## Проверка индексации в Яндексе и Google (#38)
+
+Для поиска используйте **`site:natyazhnyye-potolki.ru`**. В [домене витрины](../../docs/stage-2/marshruty.md) две буквы `y` подряд. На снимке из #38 указан другой домен, `natyazhnye-potolki.ru`. При проверке 31.12.2026 его HTTP-версия отдавала `Disallow: /` в robots.txt и перенаправляла с главной на страницу продажи домена. Изменения на Beget для рабочей витрины на этот результат не повлияют.
+
+На рабочем домене HTTP перенаправляет на HTTPS с кодом 301. [robots.txt](https://natyazhnyye-potolki.ru/robots.txt) доступен без авторизации и указывает на [индекс карт сайта](https://natyazhnyye-potolki.ru/sitemap.xml). Для повторной проверки выполните из корня репозитория
+
+```bash
+php experiments/production-seo.php natyazhnyye-potolki.ru YandexBot
+php experiments/production-seo.php natyazhnyye-potolki.ru Googlebot
+```
+
+Скрипт проверяет ответы с указанным User-Agent, сверяет robots.txt с файлом выпуска и обходит страницы из карт. Для каждой страницы нужны HTTP 200, собственный canonical, title, описание и H1. Скрипт выявляет запреты индексации и показа описания в метатегах и заголовках X-Robots-Tag. Для вывода HTTP-кодов и адресов задайте `NP_SEO_TRACE=1`. Справки поисковиков описывают [правила robots.txt Яндекса](https://yandex.ru/support/webmaster/ru/controlling-robot/robots-txt), [директивы Яндекса](https://yandex.ru/support/webmaster/ru/controlling-robot/metatags), [требования Google](https://developers.google.com/search/docs/essentials/technical?hl=ru) и [правила показа сниппетов Google](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag?hl=ru).
+
+Реальный обход и выбор канонического адреса проверяйте в Яндекс Вебмастере и Google Search Console для `https://natyazhnyye-potolki.ru/`. Проверьте обработку `/sitemap.xml` и статус главной страницы. После изменений можно запросить [переобход в Яндексе](https://webmaster.yandex.ru/site/indexing/reindex/) и [повторное сканирование в Google](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl?hl=ru). Доступность страниц для обхода не гарантирует включения в индекс, конкретного описания или позиции в выдаче.
