@@ -162,3 +162,42 @@ test('public launch permits crawling and offers calculation and measurement afte
   assert.match(after, /np-lead-open[^>]+data-form="zamer"/);
   assert.match(readFileSync(join(templates, 'np/calculator.twig'), 'utf8'), /id="calc"/);
 });
+
+test('проверка индексации отклоняет домен из снимка #38 до запроса в сеть', () => {
+  const result = spawnSync('php', [
+    '-d', 'disable_functions=curl_init', 'experiments/production-seo.php', 'natyazhnye-potolki.ru',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /site:natyazhnyye-potolki\.ru/);
+});
+
+test('проверка индексации замечает закрытый robots.txt и запреты описания или индексации', () => {
+  const check = (input) => spawnSync('php', ['-d', 'disable_functions=curl_init', '-r', `
+    require 'experiments/production-seo.php';
+    $data = json_decode(stream_get_contents(STDIN), true);
+    checkRobots($data['robots'] ?? file_get_contents('site/production/robots.txt'));
+    checkHeaders($data['headers'] ?? '', $base);
+    $doc = new DOMDocument();
+    $doc->loadHTML('<html><head>'.($data['meta'] ?? '').'</head><body>OK</body></html>');
+    checkMeta(new DOMXPath($doc), $base);
+  `], { cwd: root, input: JSON.stringify(input), encoding: 'utf8' });
+  const allowed = check({
+    meta: '<meta name="robots" content="index,follow">',
+    headers: 'X-Robots-Tag: all\r\nX-Robots-Tag: otherbot: noindex',
+  });
+  assert.equal(allowed.status, 0, allowed.stdout + allowed.stderr);
+  for (const [input, reason] of [
+    [{ robots: 'User-agent: *\nDisallow: /\n' }, /Disallow in robots\.txt/],
+    [{ robots: 'User-agent: *\nDisallow: /blog/' }, /robots\.txt differs/],
+    [{ headers: 'X-Robots-Tag: all\r\nx-robots-tag: googlebot: NoSnippet' }, /nosnippet/i],
+    [{ headers: 'X-Robots-Tag: max-snippet:0' }, /max-snippet/i],
+    [{ headers: 'X-Robots-Tag: yandex:noindex' }, /noindex/i],
+    [{ meta: '<meta name="YANDEX" content="NOINDEX, follow">' }, /noindex/i],
+    [{ meta: '<meta name="Googlebot" content="none">' }, /none/i],
+    [{ meta: '<meta name="robots" content="max-snippet: 0">' }, /max-snippet/i],
+  ]) {
+    const denied = check(input);
+    assert.notEqual(denied.status, 0, JSON.stringify(input));
+    assert.match(denied.stdout + denied.stderr, reason);
+  }
+});
